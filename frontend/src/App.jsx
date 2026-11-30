@@ -1,0 +1,416 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { api } from './api';
+import { COPY } from './i18n';
+import Header from './components/Header';
+import AutoPopupModal from './components/AutoPopupModal';
+import Hero from './components/Hero';
+import CourseCatalog from './components/CourseCatalog';
+import SyllabusModal from './components/SyllabusModal';
+import PracticeLab from './components/PracticeLab';
+import FluencyQuiz from './components/FluencyQuiz';
+import MentorsSection from './components/MentorsSection';
+import ShowcaseSection from './components/ShowcaseSection';
+import BlogSection from './components/BlogSection';
+import ContactSection from './components/ContactSection';
+import CartDrawer from './components/CartDrawer';
+import AuthModal from './components/AuthModal';
+import StudentPortal from './components/StudentPortal';
+import AdminPanel from './components/AdminPanel';
+import Footer from './components/Footer';
+
+const VALID_ROUTES = [
+  '/',
+  '/courses',
+  '/practice',
+  '/quiz',
+  '/mentors',
+  '/showcase',
+  '/blog',
+  '/contact',
+  '/my-learning',
+  '/admin'
+];
+
+function normalizeRoute(pathname) {
+  const clean = pathname === '/' ? '/' : pathname.replace(/\/+$/, '');
+  return VALID_ROUTES.includes(clean) ? clean : '/';
+}
+
+export default function App() {
+  const [lang, setLang] = useState('en');
+  const [currentRoute, setCurrentRoute] = useState(() => normalizeRoute(window.location.pathname));
+
+  const [courses, setCourses] = useState([]);
+  const [mentors, setMentors] = useState([]);
+  const [videos, setVideos] = useState([]);
+  const [gallery, setGallery] = useState([]);
+  const [vocabulary, setVocabulary] = useState([]);
+  const [blogs, setBlogs] = useState([]);
+  const [settings, setSettings] = useState({
+    brand_name: 'Fluent Personality',
+    tagline: 'Think Better, Speak Better, Become Better.',
+    logo_url: '/logo.jpg',
+    trained_students_count: 18500,
+    announcement_active: true,
+    announcement_text: '',
+    announcement_cta_text: 'Explore Courses',
+    announcement_cta_link: '/courses',
+    popup_enabled: false,
+    popup_image: '',
+    popup_title: '',
+    popup_caption: '',
+    popup_duration_seconds: 5,
+    popup_link: '/courses',
+    hero_highlights: [],
+    social_links: []
+  });
+
+  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [syllabusCourse, setSyllabusCourse] = useState(null);
+
+  const [cart, setCart] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('fp_cart') || '[]');
+    } catch {
+      return [];
+    }
+  });
+  const [cartOpen, setCartOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+
+  const [user, setUser] = useState(null);
+  const [progress, setProgress] = useState(null);
+  const [practiceLogs, setPracticeLogs] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [toast, setToast] = useState('');
+
+  const showToast = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 3400);
+  };
+
+  useEffect(() => {
+    const onPop = () => setCurrentRoute(normalizeRoute(window.location.pathname));
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('fp_cart', JSON.stringify(cart));
+  }, [cart]);
+
+  const loadPublicData = useCallback(async () => {
+    try {
+      const [cRes, sRes, mRes, vRes, gRes, vocRes, bRes] = await Promise.all([
+        api.getCourses(),
+        api.getSettings(),
+        api.getMentors(),
+        api.getStudentVideos(),
+        api.getGallery(),
+        api.getVocabulary(),
+        api.getBlogs(false)
+      ]);
+      setCourses(cRes.courses || []);
+      if (sRes.settings) setSettings((prev) => ({ ...prev, ...sRes.settings }));
+      setMentors(mRes.mentors || []);
+      setVideos(vRes.videos || []);
+      setGallery(gRes.photos || []);
+      setVocabulary(vocRes.words || []);
+      setBlogs(bRes.blogs || []);
+    } catch (err) {
+      console.error('Failed to load site data:', err);
+    }
+  }, []);
+
+  const loadUserData = useCallback(async () => {
+    const token = localStorage.getItem('fp_token');
+    if (!token) return;
+    try {
+      const meRes = await api.me();
+      setUser(meRes.user);
+      const [progRes, pracRes, ordRes] = await Promise.all([
+        api.getProgress(),
+        api.getPracticeLogs(),
+        api.getMyOrders()
+      ]);
+      setProgress(progRes);
+      setPracticeLogs(pracRes.logs || []);
+      setOrders(ordRes.orders || []);
+    } catch {
+      localStorage.removeItem('fp_token');
+      setUser(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPublicData();
+    loadUserData();
+  }, [loadPublicData, loadUserData]);
+
+  const handleNavigate = (path) => {
+    const target = normalizeRoute(path);
+    if (window.location.pathname !== target) {
+      window.history.pushState({}, '', target);
+    }
+    setCurrentRoute(target);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleAddToCart = (course) => {
+    if (course.is_free || course.price_inr === 0) {
+      handleEnrollFree(course);
+      return;
+    }
+    setCart((prev) => {
+      if (prev.find((item) => item.id === course.id)) return prev;
+      return [...prev, { id: course.id, title: course.title, price_inr: course.price_inr, qty: 1 }];
+    });
+    showToast(`Added "${course.title.split(':')[0]}" to cart`);
+    setCartOpen(true);
+  };
+
+  const handleEnrollFree = async (course) => {
+    if (!user) {
+      showToast('Please login or register quickly to unlock your Free course!');
+      setAuthOpen(true);
+      return;
+    }
+    try {
+      await api.createOrder({
+        items: [{ courseId: course.id, qty: 1 }],
+        paymentMethod: 'free_enrollment'
+      });
+      await loadUserData();
+      showToast(`Enrolled FREE in "${course.title.split(':')[0]}"! Confirmation email sent.`);
+      handleNavigate('/my-learning');
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
+
+  const handleUpdateQty = (id, nextQty) => {
+    if (nextQty <= 0) {
+      setCart((prev) => prev.filter((item) => item.id !== id));
+      return;
+    }
+    setCart((prev) => prev.map((item) => (item.id === id ? { ...item, qty: nextQty } : item)));
+  };
+
+  const handleRemoveCart = (id) => {
+    setCart((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const handleLogout = (redirectPath = '/') => {
+    localStorage.removeItem('fp_token');
+    setUser(null);
+    setProgress(null);
+    setPracticeLogs([]);
+    setOrders([]);
+    if (redirectPath) handleNavigate(redirectPath);
+    showToast('Logged out successfully.');
+  };
+
+  const copy = COPY[lang] || COPY.en;
+  const enrolledIds = (progress?.enrolledCourses || []).map((c) => c.courseId);
+  const masteredWords = progress?.masteredWords || [];
+
+  const renderPage = () => {
+    switch (currentRoute) {
+      case '/courses':
+        return (
+          <CourseCatalog
+            copy={copy}
+            lang={lang}
+            courses={courses}
+            selectedCategory={selectedCategory}
+            setSelectedCategory={setSelectedCategory}
+            searchQuery={searchQuery}
+            setSearchQuery={setSearchQuery}
+            onViewSyllabus={setSyllabusCourse}
+            onAddToCart={handleAddToCart}
+            onEnrollFree={handleEnrollFree}
+            enrolledIds={enrolledIds}
+          />
+        );
+      case '/practice':
+        return (
+          <PracticeLab
+            copy={copy}
+            user={user}
+            vocabCards={vocabulary}
+            masteredWords={masteredWords}
+            onMasteredChange={() => loadUserData()}
+            onRequireAuth={() => setAuthOpen(true)}
+            onLogSaved={() => loadUserData()}
+          />
+        );
+      case '/quiz':
+        return <FluencyQuiz copy={copy} onAddToCart={handleAddToCart} />;
+      case '/mentors':
+        return <MentorsSection copy={copy} mentors={mentors} />;
+      case '/showcase':
+        return <ShowcaseSection copy={copy} videos={videos} photos={gallery} />;
+      case '/blog':
+        return <BlogSection copy={copy} blogs={blogs} previewMode={false} />;
+      case '/contact':
+        return <ContactSection copy={copy} courses={courses} />;
+      case '/my-learning':
+        return (
+          <StudentPortal
+            user={user}
+            progress={progress}
+            practiceLogs={practiceLogs}
+            orders={orders}
+            settings={settings}
+            onOpenAuth={() => setAuthOpen(true)}
+            onLogout={() => handleLogout('/')}
+            onRefreshProgress={loadUserData}
+            onNavigateCourses={() => handleNavigate('/courses')}
+          />
+        );
+      case '/admin':
+        return (
+          <AdminPanel
+            user={user}
+            courses={courses}
+            mentors={mentors}
+            videos={videos}
+            gallery={gallery}
+            vocabulary={vocabulary}
+            settings={settings}
+            onRefreshAll={() => {
+              loadPublicData();
+              loadUserData();
+            }}
+            onLoginSuccess={(loggedInUser) => {
+              setUser(loggedInUser);
+              loadUserData();
+              showToast(`Welcome, ${loggedInUser.name}!`);
+            }}
+            onLogout={() => handleLogout(null)}
+            onBackHome={() => handleNavigate('/')}
+          />
+        );
+      case '/':
+      default:
+        return (
+          <>
+            <Hero copy={copy} settings={settings} onNavigate={handleNavigate} />
+            <CourseCatalog
+              copy={copy}
+              lang={lang}
+              courses={courses}
+              selectedCategory={selectedCategory}
+              setSelectedCategory={setSelectedCategory}
+              searchQuery={searchQuery}
+              setSearchQuery={setSearchQuery}
+              onViewSyllabus={setSyllabusCourse}
+              onAddToCart={handleAddToCart}
+              onEnrollFree={handleEnrollFree}
+              enrolledIds={enrolledIds}
+            />
+            <MentorsSection copy={copy} mentors={mentors} />
+            <ShowcaseSection copy={copy} videos={videos} photos={gallery} />
+            <PracticeLab
+              copy={copy}
+              user={user}
+              vocabCards={vocabulary}
+              masteredWords={masteredWords}
+              onMasteredChange={() => loadUserData()}
+              onRequireAuth={() => setAuthOpen(true)}
+              onLogSaved={() => loadUserData()}
+            />
+            <BlogSection
+              copy={copy}
+              blogs={blogs}
+              previewMode={true}
+              onExploreMore={() => handleNavigate('/blog')}
+            />
+            <FluencyQuiz copy={copy} onAddToCart={handleAddToCart} />
+            <ContactSection copy={copy} courses={courses} />
+          </>
+        );
+    }
+  };
+
+  return (
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <Header
+        copy={copy}
+        lang={lang}
+        setLang={setLang}
+        cartCount={cart.reduce((a, b) => a + b.qty, 0)}
+        onOpenCart={() => setCartOpen(true)}
+        user={user}
+        onOpenAuth={() => setAuthOpen(true)}
+        currentRoute={currentRoute}
+        onNavigate={handleNavigate}
+        settings={settings}
+      />
+
+      <main style={{ flex: 1 }}>{renderPage()}</main>
+
+      {currentRoute !== '/admin' && (
+        <AutoPopupModal settings={settings} onNavigate={handleNavigate} />
+      )}
+
+      <Footer settings={settings} onNavigate={handleNavigate} />
+
+      <SyllabusModal
+        course={syllabusCourse}
+        onClose={() => setSyllabusCourse(null)}
+        onAddToCart={handleAddToCart}
+      />
+
+      <CartDrawer
+        isOpen={cartOpen}
+        onClose={() => {
+          setCartOpen(false);
+          if (user) loadUserData();
+        }}
+        cart={cart}
+        onUpdateQty={handleUpdateQty}
+        onRemove={handleRemoveCart}
+        onClearCart={() => setCart([])}
+        user={user}
+        onOpenAuth={() => setAuthOpen(true)}
+        onOrderSuccess={() => {
+          loadUserData();
+          handleNavigate('/my-learning');
+        }}
+      />
+
+      <AuthModal
+        isOpen={authOpen}
+        onClose={() => setAuthOpen(false)}
+        onSuccess={(loggedInUser) => {
+          setUser(loggedInUser);
+          loadUserData();
+          showToast(`Welcome, ${loggedInUser.name}!`);
+        }}
+      />
+
+      {toast && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: 20,
+            right: 20,
+            zIndex: 90,
+            background: 'var(--navy)',
+            color: '#fff',
+            padding: '12px 18px',
+            borderRadius: 12,
+            boxShadow: 'var(--shadow-lg)',
+            borderLeft: '4px solid var(--amber)',
+            fontWeight: 600,
+            fontSize: '0.9rem'
+          }}
+        >
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}

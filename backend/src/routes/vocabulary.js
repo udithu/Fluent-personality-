@@ -1,0 +1,73 @@
+import express from 'express';
+import { queryAll, queryOne, runSql } from '../db.js';
+import { requireAuth, requireAdmin } from '../middleware/auth.js';
+
+const router = express.Router();
+
+router.get('/', (req, res) => {
+  try {
+    const words = queryAll('SELECT * FROM vocabulary ORDER BY id ASC');
+    res.json({ words });
+  } catch (err) {
+    console.error('Get vocabulary error:', err);
+    res.status(500).json({ error: 'Failed to load vocabulary cards.' });
+  }
+});
+
+router.post('/', requireAuth, requireAdmin, (req, res) => {
+  try {
+    const { word, pos, phonetic = '', meaning, example = '' } = req.body || {};
+    if (!word || !pos || !meaning) {
+      return res.status(400).json({ error: 'word, part of speech (pos), and meaning are required.' });
+    }
+    const { lastInsertRowid } = runSql(
+      'INSERT INTO vocabulary (word, pos, phonetic, meaning, example) VALUES (?, ?, ?, ?, ?)',
+      [String(word).trim(), String(pos).trim(), String(phonetic).trim(), String(meaning).trim(), String(example).trim()]
+    );
+    const created = queryOne('SELECT * FROM vocabulary WHERE id = ?', [lastInsertRowid]);
+    res.status(201).json({ word: created });
+  } catch (err) {
+    console.error('Create vocabulary error:', err);
+    res.status(500).json({ error: 'Failed to add vocabulary word (word may already exist).' });
+  }
+});
+
+router.put('/:id', requireAuth, requireAdmin, (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = queryOne('SELECT * FROM vocabulary WHERE id = ?', [id]);
+    if (!existing) {
+      return res.status(404).json({ error: 'Vocabulary word not found.' });
+    }
+    const body = req.body || {};
+    runSql(
+      'UPDATE vocabulary SET word = ?, pos = ?, phonetic = ?, meaning = ?, example = ? WHERE id = ?',
+      [
+        body.word ?? existing.word,
+        body.pos ?? existing.pos,
+        body.phonetic ?? existing.phonetic,
+        body.meaning ?? existing.meaning,
+        body.example ?? existing.example,
+        id
+      ]
+    );
+    const updated = queryOne('SELECT * FROM vocabulary WHERE id = ?', [id]);
+    res.json({ word: updated });
+  } catch (err) {
+    console.error('Update vocabulary error:', err);
+    res.status(500).json({ error: 'Failed to update vocabulary word.' });
+  }
+});
+
+router.delete('/:id', requireAuth, requireAdmin, (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    runSql('DELETE FROM vocabulary WHERE id = ?', [id]);
+    res.json({ deleted: true, id });
+  } catch (err) {
+    console.error('Delete vocabulary error:', err);
+    res.status(500).json({ error: 'Failed to delete vocabulary word.' });
+  }
+});
+
+export default router;

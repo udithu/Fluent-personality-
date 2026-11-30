@@ -1,0 +1,110 @@
+import nodemailer from 'nodemailer';
+import { runSql } from '../db.js';
+
+function buildOrderEmailHtml({ user, order }) {
+  const portalUrl = `${process.env.CLIENT_URL || 'http://localhost:5173'}/my-learning`;
+  const itemsHtml = order.items
+    .map(
+      (i) =>
+        `<tr>
+          <td style="padding:10px;border-bottom:1px solid #E2E8F0;font-weight:600;color:#0B2545;">
+            ${i.title}
+            ${
+              i.course_link
+                ? `<div style="margin-top:4px;font-size:12px;"><a href="${i.course_link}" style="color:#D97706;">${i.course_link_label || 'Access Course Link'}</a></div>`
+                : ''
+            }
+          </td>
+          <td style="padding:10px;border-bottom:1px solid #E2E8F0;text-align:right;color:#0B2545;">${
+            i.price_inr === 0 ? 'FREE' : `₹${Number(i.price_inr).toLocaleString('en-IN')}`
+          }</td>
+        </tr>`
+    )
+    .join('');
+
+  return `
+    <div style="font-family:Arial,sans-serif;background:#FAF8F5;padding:24px;color:#0B2545;">
+      <div style="max-width:600px;margin:0 auto;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;overflow:hidden;">
+        <div style="background:#0B2545;color:#FFFFFF;padding:24px;text-align:center;">
+          <h1 style="margin:0;font-size:22px;color:#F59E0B;">Fluent Personality</h1>
+          <p style="margin:6px 0 0;font-size:13px;color:#CBD5E1;">Think Better, Speak Better, Become Better.</p>
+        </div>
+        <div style="padding:24px;">
+          <h2 style="margin-top:0;">Welcome aboard, ${user.name}!</h2>
+          <p style="color:#475569;line-height:1.6;">
+            Your enrollment is confirmed. Below is your official order summary and instant access details.
+          </p>
+          <p style="font-size:14px;"><strong>Order Number:</strong> ${order.order_number}</p>
+          <table style="width:100%;border-collapse:collapse;margin:16px 0;">
+            <thead>
+              <tr style="background:#FAF8F5;">
+                <th style="padding:10px;text-align:left;font-size:13px;">Course</th>
+                <th style="padding:10px;text-align:right;font-size:13px;">Amount</th>
+              </tr>
+            </thead>
+            <tbody>${itemsHtml}</tbody>
+          </table>
+          <p style="text-align:right;font-size:16px;font-weight:bold;">
+            Total Paid: ${order.total_inr === 0 ? '₹0 (Free Enrollment)' : `₹${Number(order.total_inr).toLocaleString('en-IN')}`}
+          </p>
+          <div style="margin:24px 0;text-align:center;">
+            <a href="${portalUrl}" style="display:inline-block;background:#F59E0B;color:#0B2545;padding:12px 24px;border-radius:8px;font-weight:bold;text-decoration:none;">
+              Open My Learning Portal
+            </a>
+          </div>
+          <p style="font-size:12px;color:#475569;">
+            Login Email: ${user.email}<br/>
+            Need help? Reply to this email or visit our Contact Us page.
+          </p>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+export async function sendPurchaseConfirmationEmail({ user, order }) {
+  const subject = `Enrollment Confirmed (${order.order_number}) — Fluent Personality`;
+  const html = buildOrderEmailHtml({ user, order });
+  const hasSmtp = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+
+  if (!hasSmtp) {
+    console.log(`[Email Service - Sandbox Log] To: ${user.email} | Subject: ${subject}`);
+    runSql(
+      'INSERT INTO email_logs (to_email, subject, order_number, status) VALUES (?, ?, ?, ?)',
+      [user.email, subject, order.order_number, 'sandbox_logged']
+    );
+    return { sent: true, mode: 'sandbox_logged', to: user.email, subject };
+  }
+
+  try {
+    const transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: Number(process.env.SMTP_PORT || 587),
+      secure: Number(process.env.SMTP_PORT || 587) === 465,
+      auth: {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS
+      }
+    });
+
+    await transporter.sendMail({
+      from: process.env.SMTP_FROM || `"Fluent Personality" <${process.env.SMTP_USER}>`,
+      to: user.email,
+      subject,
+      html
+    });
+
+    runSql(
+      'INSERT INTO email_logs (to_email, subject, order_number, status) VALUES (?, ?, ?, ?)',
+      [user.email, subject, order.order_number, 'smtp_sent']
+    );
+    return { sent: true, mode: 'smtp_sent', to: user.email, subject };
+  } catch (err) {
+    console.error('SMTP send error:', err);
+    runSql(
+      'INSERT INTO email_logs (to_email, subject, order_number, status) VALUES (?, ?, ?, ?)',
+      [user.email, subject, order.order_number, `failed: ${err.message}`]
+    );
+    return { sent: false, mode: 'error', error: err.message };
+  }
+}

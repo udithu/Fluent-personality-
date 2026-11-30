@@ -1,0 +1,1660 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  BookMarked,
+  BookOpen,
+  CheckCircle2,
+  CreditCard,
+  Edit3,
+  FileText,
+  GraduationCap,
+  Image,
+  KeyRound,
+  LogIn,
+  LogOut,
+  Megaphone,
+  PhoneCall,
+  Plus,
+  Save,
+  Search,
+  Shield,
+  Tag,
+  Trash2,
+  Users,
+  Video
+} from 'lucide-react';
+import { api } from '../api';
+
+function readFileAsDataUrl(file, cb) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onloadend = () => {
+    if (typeof reader.result === 'string') cb(reader.result);
+  };
+  reader.readAsDataURL(file);
+}
+
+export default function AdminPanel({
+  user,
+  courses,
+  mentors,
+  videos,
+  gallery,
+  vocabulary = [],
+  settings,
+  onRefreshAll,
+  onLoginSuccess,
+  onLogout,
+  onBackHome
+}) {
+  const [tab, setTab] = useState('purchases');
+  const [statusMsg, setStatusMsg] = useState('');
+
+  // Admin Auth / Forgot & Reset Password state
+  const [authMode, setAuthMode] = useState('login');
+  const [adminEmail, setAdminEmail] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
+  const [resetOtp, setResetOtp] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [devOtpHint, setDevOtpHint] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [authSuccess, setAuthSuccess] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
+
+  // Settings, Announcement, Auto-Popup, Hero Highlights & Socials
+  const [logoUrl, setLogoUrl] = useState(settings.logo_url || '/logo.jpg');
+  const [tagline, setTagline] = useState(settings.tagline || '');
+  const [trainedCount, setTrainedCount] = useState(settings.trained_students_count || 18500);
+  const [bannerActive, setBannerActive] = useState(Boolean(settings.announcement_active));
+  const [bannerText, setBannerText] = useState(settings.announcement_text || '');
+  const [bannerCtaText, setBannerCtaText] = useState(settings.announcement_cta_text || 'Explore Courses');
+  const [bannerCtaLink, setBannerCtaLink] = useState(settings.announcement_cta_link || '/courses');
+  const [popupEnabled, setPopupEnabled] = useState(Boolean(settings.popup_enabled));
+  const [popupImage, setPopupImage] = useState(settings.popup_image || '');
+  const [popupTitle, setPopupTitle] = useState(settings.popup_title || '');
+  const [popupCaption, setPopupCaption] = useState(settings.popup_caption || '');
+  const [popupDuration, setPopupDuration] = useState(settings.popup_duration_seconds || 5);
+  const [popupLink, setPopupLink] = useState(settings.popup_link || '/courses');
+  const [heroHighlights, setHeroHighlights] = useState(settings.hero_highlights || []);
+  const [socialLinks, setSocialLinks] = useState(settings.social_links || []);
+
+  // Lists
+  const [coupons, setCoupons] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [inquiries, setInquiries] = useState([]);
+  const [adminBlogs, setAdminBlogs] = useState([]);
+
+  // Purchases Search & Filter
+  const [purchaseSearch, setPurchaseSearch] = useState('');
+  const [purchaseCourseFilter, setPurchaseCourseFilter] = useState('All');
+  const [purchaseTypeFilter, setPurchaseTypeFilter] = useState('all');
+
+  // Course Create/Edit state
+  const [editingCourseId, setEditingCourseId] = useState(null);
+  const [courseTitle, setCourseTitle] = useState('');
+  const [courseCategory, setCourseCategory] = useState('Spoken English');
+  const [courseLevel, setCourseLevel] = useState('All Levels');
+  const [courseDuration, setCourseDuration] = useState('6 Weeks');
+  const [courseIsFree, setCourseIsFree] = useState(false);
+  const [coursePrice, setCoursePrice] = useState(2999);
+  const [courseLink, setCourseLink] = useState('');
+  const [courseLinkLabel, setCourseLinkLabel] = useState('Open Course / Join Class');
+  const [courseDesc, setCourseDesc] = useState('');
+
+  // Payment Gateway Settings
+  const [pgProvider, setPgProvider] = useState('razorpay');
+  const [pgEnabled, setPgEnabled] = useState(true);
+  const [pgSandbox, setPgSandbox] = useState(true);
+  const [pgKeyId, setPgKeyId] = useState('');
+  const [pgSecretKey, setPgSecretKey] = useState('');
+  const [pgWebhookSecret, setPgWebhookSecret] = useState('');
+
+  // Coupons
+  const [couponCode, setCouponCode] = useState('');
+  const [discountPct, setDiscountPct] = useState(15);
+
+  // Mentors (Add + Edit)
+  const [mentorEdits, setMentorEdits] = useState({});
+  const [newMentorName, setNewMentorName] = useState('');
+  const [newMentorRole, setNewMentorRole] = useState('');
+  const [newMentorExp, setNewMentorExp] = useState(5);
+  const [newMentorSig, setNewMentorSig] = useState('');
+  const [newMentorPhoto, setNewMentorPhoto] = useState('/mentors/girish.jpg');
+  const [newMentorBio, setNewMentorBio] = useState('');
+
+  // Videos (Add + Edit)
+  const [editingVideoId, setEditingVideoId] = useState(null);
+  const [vidStudent, setVidStudent] = useState('');
+  const [vidTitle, setVidTitle] = useState('');
+  const [vidCourse, setVidCourse] = useState('');
+  const [vidUrl, setVidUrl] = useState('');
+  const [vidCaption, setVidCaption] = useState('');
+
+  // Gallery
+  const [galTitle, setGalTitle] = useState('');
+  const [galTag, setGalTag] = useState('Live Workshop');
+  const [galCaption, setGalCaption] = useState('');
+  const [galUrl, setGalUrl] = useState('');
+
+  // Vocabulary (Add + Edit)
+  const [editingVocabId, setEditingVocabId] = useState(null);
+  const [vocWord, setVocWord] = useState('');
+  const [vocPos, setVocPos] = useState('Adjective');
+  const [vocPhonetic, setVocPhonetic] = useState('');
+  const [vocMeaning, setVocMeaning] = useState('');
+  const [vocExample, setVocExample] = useState('');
+
+  // Blog (Add + Edit)
+  const [editingBlogId, setEditingBlogId] = useState(null);
+  const [blogTitle, setBlogTitle] = useState('');
+  const [blogCategory, setBlogCategory] = useState('Spoken English');
+  const [blogTags, setBlogTags] = useState('');
+  const [blogAuthor, setBlogAuthor] = useState('Girish Pandey');
+  const [blogReadTime, setBlogReadTime] = useState('4 min read');
+  const [blogCover, setBlogCover] = useState('');
+  const [blogExcerpt, setBlogExcerpt] = useState('');
+  const [blogContent, setBlogContent] = useState('');
+  const [blogPublished, setBlogPublished] = useState(true);
+
+  useEffect(() => {
+    setLogoUrl(settings.logo_url || '/logo.jpg');
+    setTagline(settings.tagline || '');
+    setTrainedCount(settings.trained_students_count || 18500);
+    setBannerActive(Boolean(settings.announcement_active));
+    setBannerText(settings.announcement_text || '');
+    setBannerCtaText(settings.announcement_cta_text || 'Explore Courses');
+    setBannerCtaLink(settings.announcement_cta_link || '/courses');
+    setPopupEnabled(Boolean(settings.popup_enabled));
+    setPopupImage(settings.popup_image || '');
+    setPopupTitle(settings.popup_title || '');
+    setPopupCaption(settings.popup_caption || '');
+    setPopupDuration(settings.popup_duration_seconds || 5);
+    setPopupLink(settings.popup_link || '/courses');
+    setHeroHighlights(settings.hero_highlights || []);
+    setSocialLinks(settings.social_links || []);
+  }, [settings]);
+
+  useEffect(() => {
+    const map = {};
+    for (const m of mentors) {
+      map[m.id] = { ...m };
+    }
+    setMentorEdits(map);
+  }, [mentors]);
+
+  const loadAdminLists = () => {
+    if (user?.role !== 'admin') return;
+    api.getCoupons().then((r) => setCoupons(r.coupons || [])).catch(() => {});
+    api.getAllOrders().then((r) => setOrders(r.orders || [])).catch(() => {});
+    api.getInquiries().then((r) => setInquiries(r.inquiries || [])).catch(() => {});
+    api.getBlogs(true).then((r) => setAdminBlogs(r.blogs || [])).catch(() => {});
+    api.getPaymentSettings().then((r) => {
+      const p = r.paymentSettings;
+      if (!p) return;
+      setPgProvider(p.provider || 'razorpay');
+      setPgEnabled(Boolean(p.enabled));
+      setPgSandbox(Boolean(p.sandbox_mode));
+      setPgKeyId(p.key_id || '');
+      setPgSecretKey(p.secret_key || '');
+      setPgWebhookSecret(p.webhook_secret || '');
+    }).catch(() => {});
+  };
+
+  useEffect(() => {
+    loadAdminLists();
+  }, [user]);
+
+  const filteredOrders = useMemo(() => {
+    return orders.filter((o) => {
+      const isFree = Number(o.total_inr) === 0 || o.payment_method === 'free_enrollment';
+      if (purchaseTypeFilter === 'free' && !isFree) return false;
+      if (purchaseTypeFilter === 'paid' && isFree) return false;
+      if (purchaseCourseFilter !== 'All') {
+        const hasCourse = (o.items || []).some((i) => i.title === purchaseCourseFilter);
+        if (!hasCourse) return false;
+      }
+      if (purchaseSearch.trim()) {
+        const q = purchaseSearch.trim().toLowerCase();
+        const itemTitles = (o.items || []).map((i) => i.title).join(' ').toLowerCase();
+        const match =
+          (o.order_number || '').toLowerCase().includes(q) ||
+          (o.student_name || '').toLowerCase().includes(q) ||
+          (o.student_email || '').toLowerCase().includes(q) ||
+          (o.student_phone || '').toLowerCase().includes(q) ||
+          itemTitles.includes(q);
+        if (!match) return false;
+      }
+      return true;
+    });
+  }, [orders, purchaseSearch, purchaseCourseFilter, purchaseTypeFilter]);
+
+  const handleAdminLogin = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthSuccess('');
+    setAuthLoading(true);
+    try {
+      const res = await api.login({ email: adminEmail, password: adminPassword });
+      if (res.user?.role !== 'admin') {
+        setAuthError('This account does not have Admin privileges.');
+        return;
+      }
+      localStorage.setItem('fp_token', res.token);
+      setAdminPassword('');
+      if (onLoginSuccess) onLoginSuccess(res.user);
+    } catch (err) {
+      setAuthError(err.message);
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleForgotSubmit = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthSuccess('');
+    setDevOtpHint('');
+    setAuthLoading(true);
+    try {
+      const res = await api.forgotPassword(adminEmail);
+      setAuthSuccess(res.message);
+      if (res.devOtp) setDevOtpHint(res.devOtp);
+      setAuthMode('reset');
+    } catch (err) {
+      setAuthError(err.message);
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleResetSubmit = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthSuccess('');
+    if (newPassword.length < 6) {
+      setAuthError('New password must be at least 6 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setAuthError('New password and confirmation do not match.');
+      return;
+    }
+    setAuthLoading(true);
+    try {
+      const res = await api.resetPassword({
+        email: adminEmail,
+        otp: resetOtp,
+        newPassword
+      });
+      setAuthSuccess(res.message);
+      setResetOtp('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setDevOtpHint('');
+      setAuthMode('login');
+    } catch (err) {
+      setAuthError(err.message);
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  if (!user || user.role !== 'admin') {
+    return (
+      <section className="section">
+        <div className="container">
+          <div className="card animate-fade-up" style={{ maxWidth: 480, margin: '0 auto', padding: 32 }}>
+            <div style={{ textAlign: 'center', marginBottom: 18 }}>
+              <div
+                style={{
+                  width: 52,
+                  height: 52,
+                  borderRadius: 14,
+                  background: 'var(--navy)',
+                  color: 'var(--amber)',
+                  display: 'grid',
+                  placeItems: 'center',
+                  margin: '0 auto 12px'
+                }}
+              >
+                <Shield size={26} />
+              </div>
+              <h2 style={{ margin: '0 0 6px', fontSize: '1.55rem' }}>
+                {authMode === 'login'
+                  ? 'Admin Panel Login'
+                  : authMode === 'forgot'
+                  ? 'Forgot Admin Password'
+                  : 'Reset Admin Password'}
+              </h2>
+              <p style={{ margin: 0, color: 'var(--slate)', fontSize: '0.9rem' }}>
+                {authMode === 'login'
+                  ? 'Sign in with your administrator email and password.'
+                  : authMode === 'forgot'
+                  ? 'Enter your admin email to receive a 6-digit password reset OTP.'
+                  : 'Enter the 6-digit OTP and choose your new admin password.'}
+              </p>
+            </div>
+
+            {user && user.role !== 'admin' && (
+              <div style={{ background: '#FFE4E6', color: '#9F1239', padding: 10, borderRadius: 10, fontSize: '0.84rem', marginBottom: 14 }}>
+                Currently signed in as Student ({user.email}). Please log in with an Admin account below.
+              </div>
+            )}
+
+            {authSuccess && (
+              <div style={{ background: '#ECFDF5', color: '#065F46', padding: 10, borderRadius: 10, fontSize: '0.84rem', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <CheckCircle2 size={16} style={{ flexShrink: 0 }} /> {authSuccess}
+              </div>
+            )}
+
+            {devOtpHint && (
+              <div style={{ background: '#FEF3C7', color: '#92400E', padding: 10, borderRadius: 10, fontSize: '0.84rem', marginBottom: 14 }}>
+                <strong>Sandbox OTP:</strong> <code>{devOtpHint}</code> (enter this below)
+              </div>
+            )}
+
+            {authMode === 'login' && (
+              <form onSubmit={handleAdminLogin} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div>
+                  <label className="label">Admin Email</label>
+                  <input
+                    className="input"
+                    type="email"
+                    required
+                    value={adminEmail}
+                    onChange={(e) => setAdminEmail(e.target.value)}
+                    placeholder="Enter admin email"
+                  />
+                </div>
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <label className="label" style={{ marginBottom: 0 }}>Password</label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthMode('forgot');
+                        setAuthError('');
+                        setAuthSuccess('');
+                      }}
+                      style={{ background: 'none', border: 'none', color: 'var(--amber-hover)', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer', padding: 0 }}
+                    >
+                      Forgot Password?
+                    </button>
+                  </div>
+                  <input
+                    className="input"
+                    type="password"
+                    required
+                    value={adminPassword}
+                    onChange={(e) => setAdminPassword(e.target.value)}
+                    placeholder="Enter admin password"
+                  />
+                </div>
+
+                {authError && <div style={{ color: 'var(--rose)', fontSize: '0.86rem', fontWeight: 600 }}>{authError}</div>}
+
+                <button type="submit" className="btn btn-primary" disabled={authLoading}>
+                  <LogIn size={16} /> {authLoading ? 'Signing in...' : 'Sign In to Admin Panel'}
+                </button>
+              </form>
+            )}
+
+            {authMode === 'forgot' && (
+              <form onSubmit={handleForgotSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div>
+                  <label className="label">Admin Email Address</label>
+                  <input
+                    className="input"
+                    type="email"
+                    required
+                    value={adminEmail}
+                    onChange={(e) => setAdminEmail(e.target.value)}
+                    placeholder="Enter admin email"
+                  />
+                </div>
+                {authError && <div style={{ color: 'var(--rose)', fontSize: '0.86rem', fontWeight: 600 }}>{authError}</div>}
+                <button type="submit" className="btn btn-primary" disabled={authLoading}>
+                  <KeyRound size={16} /> {authLoading ? 'Sending OTP...' : 'Request Reset OTP'}
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setAuthMode('login'); setAuthError(''); }}>
+                  <ArrowLeft size={14} /> Back to Admin Login
+                </button>
+              </form>
+            )}
+
+            {authMode === 'reset' && (
+              <form onSubmit={handleResetSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div>
+                  <label className="label">6-Digit OTP</label>
+                  <input className="input" required value={resetOtp} onChange={(e) => setResetOtp(e.target.value)} placeholder="Enter 6-digit OTP" />
+                </div>
+                <div>
+                  <label className="label">New Password</label>
+                  <input className="input" type="password" required value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Minimum 6 characters" />
+                </div>
+                <div>
+                  <label className="label">Confirm New Password</label>
+                  <input className="input" type="password" required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Re-enter new password" />
+                </div>
+                {authError && <div style={{ color: 'var(--rose)', fontSize: '0.86rem', fontWeight: 600 }}>{authError}</div>}
+                <button type="submit" className="btn btn-primary" disabled={authLoading}>
+                  {authLoading ? 'Updating Password...' : 'Reset Admin Password'}
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setAuthMode('login'); setAuthError(''); }}>
+                  <ArrowLeft size={14} /> Back to Admin Login
+                </button>
+              </form>
+            )}
+
+            <div style={{ marginTop: 18, textAlign: 'center' }}>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={onBackHome}>
+                Return to Website
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  const notify = (msg) => {
+    setStatusMsg(msg);
+    setTimeout(() => setStatusMsg(''), 3500);
+  };
+
+  const handleSaveSettings = async (e) => {
+    e.preventDefault();
+    try {
+      await api.updateSettings({
+        logo_url: logoUrl,
+        tagline,
+        trained_students_count: Number(trainedCount),
+        announcement_active: bannerActive,
+        announcement_text: bannerText,
+        announcement_cta_text: bannerCtaText,
+        announcement_cta_link: bannerCtaLink,
+        popup_enabled: popupEnabled,
+        popup_image: popupImage,
+        popup_title: popupTitle,
+        popup_caption: popupCaption,
+        popup_duration_seconds: Number(popupDuration),
+        popup_link: popupLink,
+        hero_highlights: heroHighlights,
+        social_links: socialLinks
+      });
+      notify('Settings, Announcement Banner, Popup, Hero Highlights & Social Links saved!');
+      onRefreshAll();
+    } catch (err) {
+      notify(err.message);
+    }
+  };
+
+  const resetCourseForm = () => {
+    setEditingCourseId(null);
+    setCourseTitle('');
+    setCourseCategory('Spoken English');
+    setCourseLevel('All Levels');
+    setCourseDuration('6 Weeks');
+    setCourseIsFree(false);
+    setCoursePrice(2999);
+    setCourseLink('');
+    setCourseLinkLabel('Open Course / Join Class');
+    setCourseDesc('');
+  };
+
+  const handleSaveCourse = async (e) => {
+    e.preventDefault();
+    try {
+      const payload = {
+        title: courseTitle,
+        category: courseCategory,
+        level: courseLevel,
+        duration: courseDuration,
+        is_free: courseIsFree,
+        price_inr: courseIsFree ? 0 : Number(coursePrice),
+        original_price_inr: courseIsFree ? 999 : Math.round(Number(coursePrice) * 1.4),
+        course_link: courseLink,
+        course_link_label: courseLinkLabel,
+        short_desc: courseDesc
+      };
+      if (editingCourseId) {
+        await api.updateCourse(editingCourseId, payload);
+        notify('Course updated successfully!');
+      } else {
+        await api.createCourse({
+          ...payload,
+          highlights: ['Live weekly practice', 'Downloadable templates', 'Certificate included'],
+          syllabus: [
+            {
+              moduleId: 'm-1',
+              title: 'Module 1: Core Foundations',
+              lessons: [{ id: 'l-1', title: 'Introduction & Fluency Blueprint', duration: '25 min' }]
+            }
+          ]
+        });
+        notify('New course created!');
+      }
+      resetCourseForm();
+      onRefreshAll();
+    } catch (err) {
+      notify(err.message);
+    }
+  };
+
+  const handleAddMentor = async (e) => {
+    e.preventDefault();
+    try {
+      await api.addMentor({
+        name: newMentorName,
+        role: newMentorRole,
+        experience_years: Number(newMentorExp),
+        signature_text: newMentorSig || newMentorName,
+        photo_url: newMentorPhoto,
+        bio: newMentorBio
+      });
+      setNewMentorName('');
+      setNewMentorRole('');
+      setNewMentorExp(5);
+      setNewMentorSig('');
+      setNewMentorBio('');
+      notify('New mentor added!');
+      onRefreshAll();
+    } catch (err) {
+      notify(err.message);
+    }
+  };
+
+  const handleSaveMentor = async (id) => {
+    try {
+      await api.updateMentor(id, mentorEdits[id]);
+      notify('Mentor profile updated!');
+      onRefreshAll();
+    } catch (err) {
+      notify(err.message);
+    }
+  };
+
+  const handleDeleteMentor = async (id) => {
+    if (!window.confirm('Delete this mentor profile?')) return;
+    try {
+      await api.deleteMentor(id);
+      notify('Mentor removed.');
+      onRefreshAll();
+    } catch (err) {
+      notify(err.message);
+    }
+  };
+
+  const resetVideoForm = () => {
+    setEditingVideoId(null);
+    setVidStudent('');
+    setVidTitle('');
+    setVidCourse('');
+    setVidUrl('');
+    setVidCaption('');
+  };
+
+  const handleSaveVideo = async (e) => {
+    e.preventDefault();
+    try {
+      const payload = {
+        student_name: vidStudent,
+        title: vidTitle,
+        course_name: vidCourse,
+        video_url: vidUrl,
+        caption: vidCaption
+      };
+      if (editingVideoId) {
+        await api.updateStudentVideo(editingVideoId, payload);
+        notify('Student video updated!');
+      } else {
+        await api.addStudentVideo(payload);
+        notify('Student video added!');
+      }
+      resetVideoForm();
+      onRefreshAll();
+    } catch (err) {
+      notify(err.message);
+    }
+  };
+
+  const handleAddPhoto = async (e) => {
+    e.preventDefault();
+    try {
+      await api.addGalleryPhoto({
+        title: galTitle,
+        tag: galTag,
+        caption: galCaption,
+        image_url: galUrl
+      });
+      setGalTitle('');
+      setGalCaption('');
+      setGalUrl('');
+      notify('Gallery photo added!');
+      onRefreshAll();
+    } catch (err) {
+      notify(err.message);
+    }
+  };
+
+  const resetVocabForm = () => {
+    setEditingVocabId(null);
+    setVocWord('');
+    setVocPos('Adjective');
+    setVocPhonetic('');
+    setVocMeaning('');
+    setVocExample('');
+  };
+
+  const handleSaveVocab = async (e) => {
+    e.preventDefault();
+    try {
+      const payload = {
+        word: vocWord,
+        pos: vocPos,
+        phonetic: vocPhonetic,
+        meaning: vocMeaning,
+        example: vocExample
+      };
+      if (editingVocabId) {
+        await api.updateVocabulary(editingVocabId, payload);
+        notify('Vocabulary card updated!');
+      } else {
+        await api.addVocabulary(payload);
+        notify('Vocabulary card added!');
+      }
+      resetVocabForm();
+      onRefreshAll();
+    } catch (err) {
+      notify(err.message);
+    }
+  };
+
+  const resetBlogForm = () => {
+    setEditingBlogId(null);
+    setBlogTitle('');
+    setBlogCategory('Spoken English');
+    setBlogTags('');
+    setBlogAuthor('Girish Pandey');
+    setBlogReadTime('4 min read');
+    setBlogCover('');
+    setBlogExcerpt('');
+    setBlogContent('');
+    setBlogPublished(true);
+  };
+
+  const handleSaveBlog = async (e) => {
+    e.preventDefault();
+    try {
+      const payload = {
+        title: blogTitle,
+        category: blogCategory,
+        tags: blogTags,
+        author: blogAuthor,
+        read_time: blogReadTime,
+        cover_image: blogCover,
+        excerpt: blogExcerpt,
+        content: blogContent,
+        is_published: blogPublished
+      };
+      if (editingBlogId) {
+        await api.updateBlog(editingBlogId, payload);
+        notify('Blog post updated!');
+      } else {
+        await api.createBlog(payload);
+        notify('Blog post published!');
+      }
+      resetBlogForm();
+      loadAdminLists();
+      onRefreshAll();
+    } catch (err) {
+      notify(err.message);
+    }
+  };
+
+  return (
+    <section className="section">
+      <div className="container">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 22 }}>
+          <div>
+            <div className="section-eyebrow" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Shield size={14} /> Admin Control Studio
+            </div>
+            <h2 className="section-title">Manage Fluent Personality</h2>
+          </div>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn-outline btn-sm" onClick={onBackHome}>
+              Back to Website
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ background: '#FFE4E6', color: '#9F1239', borderColor: '#FECDD3' }}
+              onClick={() => {
+                setAuthMode('login');
+                setAuthError('');
+                setAuthSuccess('You have been logged out safely.');
+                if (onLogout) onLogout();
+              }}
+            >
+              <LogOut size={15} /> Logout
+            </button>
+          </div>
+        </div>
+
+        {statusMsg && (
+          <div className="card" style={{ marginBottom: 18, background: '#ECFDF5', borderColor: 'var(--emerald)', color: '#065F46', padding: 14, fontWeight: 700 }}>
+            {statusMsg}
+          </div>
+        )}
+
+        <div className="tabs-bar">
+          <button type="button" className={`tab-btn ${tab === 'purchases' ? 'active' : ''}`} onClick={() => setTab('purchases')}>
+            <GraduationCap size={15} /> Purchases ({orders.length})
+          </button>
+          <button type="button" className={`tab-btn ${tab === 'settings' ? 'active' : ''}`} onClick={() => setTab('settings')}>
+            <Megaphone size={15} /> Banner, Splash & Socials
+          </button>
+          <button type="button" className={`tab-btn ${tab === 'courses' ? 'active' : ''}`} onClick={() => setTab('courses')}>
+            <BookOpen size={15} /> Courses & Coupons
+          </button>
+          <button type="button" className={`tab-btn ${tab === 'payment' ? 'active' : ''}`} onClick={() => setTab('payment')}>
+            <CreditCard size={15} /> Payment Gateway
+          </button>
+          <button type="button" className={`tab-btn ${tab === 'mentors' ? 'active' : ''}`} onClick={() => setTab('mentors')}>
+            <Users size={15} /> Mentors
+          </button>
+          <button type="button" className={`tab-btn ${tab === 'showcase' ? 'active' : ''}`} onClick={() => setTab('showcase')}>
+            <Video size={15} /> Videos & Gallery
+          </button>
+          <button type="button" className={`tab-btn ${tab === 'vocabulary' ? 'active' : ''}`} onClick={() => setTab('vocabulary')}>
+            <BookMarked size={15} /> Vocabulary ({vocabulary.length})
+          </button>
+          <button type="button" className={`tab-btn ${tab === 'blogs' ? 'active' : ''}`} onClick={() => setTab('blogs')}>
+            <FileText size={15} /> Blog ({adminBlogs.length})
+          </button>
+          <button type="button" className={`tab-btn ${tab === 'inquiries' ? 'active' : ''}`} onClick={() => setTab('inquiries')}>
+            <PhoneCall size={15} /> Inquiries ({inquiries.length})
+          </button>
+        </div>
+
+        {/* 1. PURCHASES / ENROLLMENTS WITH DELETE */}
+        {tab === 'purchases' && (
+          <div className="card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
+              <div>
+                <h3 style={{ margin: '0 0 4px' }}>Student Course Purchases & Enrollments</h3>
+                <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--slate)' }}>
+                  View or delete Paid orders and Free enrollments.
+                </p>
+              </div>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                <div style={{ position: 'relative', minWidth: 210 }}>
+                  <Search size={15} style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: 'var(--slate)' }} />
+                  <input
+                    className="input"
+                    style={{ paddingLeft: 34 }}
+                    value={purchaseSearch}
+                    onChange={(e) => setPurchaseSearch(e.target.value)}
+                    placeholder="Search student, email, order..."
+                  />
+                </div>
+                <select className="input" style={{ width: 'auto' }} value={purchaseCourseFilter} onChange={(e) => setPurchaseCourseFilter(e.target.value)}>
+                  <option value="All">All Courses</option>
+                  {courses.map((c) => (
+                    <option key={c.id} value={c.title}>{c.title.split(':')[0]}</option>
+                  ))}
+                </select>
+                <div className="lang-toggle">
+                  <button type="button" className={purchaseTypeFilter === 'all' ? 'active' : ''} onClick={() => setPurchaseTypeFilter('all')}>All</button>
+                  <button type="button" className={purchaseTypeFilter === 'paid' ? 'active' : ''} onClick={() => setPurchaseTypeFilter('paid')}>Paid</button>
+                  <button type="button" className={purchaseTypeFilter === 'free' ? 'active' : ''} onClick={() => setPurchaseTypeFilter('free')}>Free</button>
+                </div>
+              </div>
+            </div>
+
+            {filteredOrders.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: 32, color: 'var(--slate)' }}>
+                No matching student enrollments found.
+              </div>
+            ) : (
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Order #</th>
+                      <th>Student</th>
+                      <th>Contact</th>
+                      <th>Course / Bundle</th>
+                      <th>Amount Paid</th>
+                      <th>Status</th>
+                      <th>Date</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredOrders.map((o) => {
+                      const isFree = Number(o.total_inr) === 0 || o.payment_method === 'free_enrollment';
+                      return (
+                        <tr key={o.id}>
+                          <td><strong>{o.order_number}</strong></td>
+                          <td>{o.student_name}</td>
+                          <td>
+                            <div style={{ fontSize: '0.85rem' }}>{o.student_email}</div>
+                            {o.student_phone && <div style={{ fontSize: '0.78rem', color: 'var(--slate)' }}>{o.student_phone}</div>}
+                          </td>
+                          <td>
+                            {(o.items || []).map((i, idx) => (
+                              <div key={idx} style={{ fontSize: '0.86rem', fontWeight: 600 }}>• {i.title}</div>
+                            ))}
+                          </td>
+                          <td>
+                            <strong>{isFree ? 'FREE (₹0)' : `₹${Number(o.total_inr).toLocaleString('en-IN')}`}</strong>
+                            {o.coupon_code && (
+                              <div style={{ fontSize: '0.76rem', color: 'var(--emerald)', fontWeight: 700 }}>
+                                {o.coupon_code} (-₹{Number(o.discount_inr).toLocaleString('en-IN')})
+                              </div>
+                            )}
+                          </td>
+                          <td>
+                            <span className={`badge ${isFree ? 'badge-navy' : 'badge-emerald'}`}>
+                              {isFree ? 'FREE ENROLLED' : (o.payment_status || 'PAID').toUpperCase()}
+                            </span>
+                          </td>
+                          <td style={{ fontSize: '0.82rem', color: 'var(--slate)' }}>
+                            {new Date(o.created_at).toLocaleDateString('en-IN')}
+                          </td>
+                          <td>
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              title="Delete order & enrollment"
+                              onClick={async () => {
+                                if (!window.confirm(`Delete order ${o.order_number} and its enrollment?`)) return;
+                                await api.deleteOrder(o.id);
+                                notify(`Deleted order ${o.order_number}`);
+                                loadAdminLists();
+                                onRefreshAll();
+                              }}
+                            >
+                              <Trash2 size={15} color="var(--rose)" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 2. SETTINGS, ANNOUNCEMENT BANNER, TOP AUTO-HIDE SPLASH & SOCIALS */}
+        {tab === 'settings' && (
+          <form className="card" onSubmit={handleSaveSettings} style={{ display: 'grid', gap: 22 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>
+              <div>
+                <label className="label">Students Trained Counter</label>
+                <input className="input" type="number" value={trainedCount} onChange={(e) => setTrainedCount(e.target.value)} />
+              </div>
+              <div>
+                <label className="label">Brand Tagline</label>
+                <input className="input" value={tagline} onChange={(e) => setTagline(e.target.value)} />
+              </div>
+              <div>
+                <label className="label">Logo Image URL or Upload</label>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input className="input" value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} />
+                  <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
+                    Upload
+                    <input type="file" accept="image/*" hidden onChange={(e) => readFileAsDataUrl(e.target.files?.[0], setLogoUrl)} />
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div style={{ borderTop: '1px solid var(--border)', paddingTop: 18 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <h4 style={{ margin: 0 }}>Dynamic Announcement Banner (Below Header)</h4>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, cursor: 'pointer' }}>
+                  <input type="checkbox" checked={bannerActive} onChange={(e) => setBannerActive(e.target.checked)} />
+                  Banner Active
+                </label>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+                <input className="input" value={bannerText} onChange={(e) => setBannerText(e.target.value)} placeholder="Announcement text..." />
+                <input className="input" value={bannerCtaText} onChange={(e) => setBannerCtaText(e.target.value)} placeholder="Button label" />
+                <input className="input" value={bannerCtaLink} onChange={(e) => setBannerCtaLink(e.target.value)} placeholder="/courses" />
+              </div>
+            </div>
+
+            <div style={{ borderTop: '1px solid var(--border)', paddingTop: 18 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
+                <h4 style={{ margin: 0 }}>Auto-Dismissing Popup Modal</h4>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={popupEnabled} onChange={(e) => setPopupEnabled(e.target.checked)} />
+                    Popup Active
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={() => {
+                      setPopupEnabled(false);
+                      setPopupImage('');
+                      setPopupTitle('');
+                      setPopupCaption('');
+                    }}
+                  >
+                    Clear / Disable Popup
+                  </button>
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input className="input" value={popupImage} onChange={(e) => setPopupImage(e.target.value)} placeholder="Popup Image URL or Upload" />
+                  <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
+                    Upload
+                    <input type="file" accept="image/*" hidden onChange={(e) => readFileAsDataUrl(e.target.files?.[0], setPopupImage)} />
+                  </label>
+                </div>
+                <input className="input" value={popupTitle} onChange={(e) => setPopupTitle(e.target.value)} placeholder="Popup Heading" />
+                <input className="input" value={popupCaption} onChange={(e) => setPopupCaption(e.target.value)} placeholder="Popup Caption / Offer Text" />
+                <input className="input" type="number" min={2} max={30} value={popupDuration} onChange={(e) => setPopupDuration(e.target.value)} placeholder="Auto-close seconds (e.g. 5)" />
+                <input className="input" value={popupLink} onChange={(e) => setPopupLink(e.target.value)} placeholder="CTA Link (/courses)" />
+              </div>
+            </div>
+
+            <div style={{ borderTop: '1px solid var(--border)', paddingTop: 18 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+                <div>
+                  <h4 style={{ margin: '0 0 2px' }}>Hero Section Highlights (Edit or Delete)</h4>
+                  <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--slate)' }}>
+                    Controls Students Trained, Free + Paid, Years, and Offer Code badges on the Home Hero.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() =>
+                    setHeroHighlights((prev) => [
+                      ...prev,
+                      { id: `hl-${Date.now()}`, value: 'New Highlight', label: 'Description', type: 'metric', visible: true }
+                    ])
+                  }
+                >
+                  <Plus size={14} /> Add Highlight
+                </button>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {heroHighlights.map((hl, idx) => (
+                  <div
+                    key={hl.id || idx}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'auto 1.2fr 1.2fr 110px auto',
+                      gap: 8,
+                      alignItems: 'center',
+                      padding: 10,
+                      borderRadius: 10,
+                      background: 'var(--cream)'
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={hl.visible !== false}
+                      title="Show on Hero"
+                      onChange={(e) => {
+                        const next = [...heroHighlights];
+                        next[idx] = { ...hl, visible: e.target.checked };
+                        setHeroHighlights(next);
+                      }}
+                    />
+                    <input
+                      className="input"
+                      value={hl.value}
+                      placeholder="Value (e.g. 18,500+)"
+                      onChange={(e) => {
+                        const next = [...heroHighlights];
+                        next[idx] = { ...hl, value: e.target.value };
+                        setHeroHighlights(next);
+                      }}
+                    />
+                    <input
+                      className="input"
+                      value={hl.label}
+                      placeholder="Label (e.g. Students Trained)"
+                      onChange={(e) => {
+                        const next = [...heroHighlights];
+                        next[idx] = { ...hl, label: e.target.value };
+                        setHeroHighlights(next);
+                      }}
+                    />
+                    <select
+                      className="input"
+                      value={hl.type || 'metric'}
+                      onChange={(e) => {
+                        const next = [...heroHighlights];
+                        next[idx] = { ...hl, type: e.target.value };
+                        setHeroHighlights(next);
+                      }}
+                    >
+                      <option value="metric">Metric</option>
+                      <option value="offer">Offer Pill</option>
+                    </select>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      title="Delete highlight"
+                      onClick={() => setHeroHighlights((prev) => prev.filter((_, i) => i !== idx))}
+                    >
+                      <Trash2 size={15} color="var(--rose)" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ borderTop: '1px solid var(--border)', paddingTop: 18 }}>
+              <h4 style={{ margin: '0 0 12px' }}>Social Media Links</h4>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 10 }}>
+                {socialLinks.map((s, idx) => (
+                  <div key={s.platform} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: 10, borderRadius: 10, background: 'var(--cream)' }}>
+                    <input
+                      type="checkbox"
+                      checked={s.enabled}
+                      onChange={(e) => {
+                        const next = [...socialLinks];
+                        next[idx] = { ...s, enabled: e.target.checked };
+                        setSocialLinks(next);
+                      }}
+                    />
+                    <strong style={{ minWidth: 80, fontSize: '0.85rem' }}>{s.platform}</strong>
+                    <input
+                      className="input"
+                      value={s.url}
+                      onChange={(e) => {
+                        const next = [...socialLinks];
+                        next[idx] = { ...s, url: e.target.value };
+                        setSocialLinks(next);
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <button type="submit" className="btn btn-primary">
+                <Save size={16} /> Save All Settings
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* 3. COURSES (CREATE + EDIT + DELETE) & COUPONS */}
+        {tab === 'courses' && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 24 }}>
+            <form className="card" onSubmit={handleSaveCourse}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <h3 style={{ margin: 0 }}>
+                  {editingCourseId ? <><Edit3 size={18} /> Edit Course</> : <><Plus size={18} /> Add Paid or Free Course</>}
+                </h3>
+                {editingCourseId && (
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={resetCourseForm}>Cancel</button>
+                )}
+              </div>
+              <div style={{ display: 'grid', gap: 10 }}>
+                <input className="input" required value={courseTitle} onChange={(e) => setCourseTitle(e.target.value)} placeholder="Course Title" />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  <select className="input" value={courseCategory} onChange={(e) => setCourseCategory(e.target.value)}>
+                    <option>Spoken English</option>
+                    <option>English Writing</option>
+                    <option>Communication & Personality</option>
+                    <option>Value Combos</option>
+                  </select>
+                  <input className="input" value={courseDuration} onChange={(e) => setCourseDuration(e.target.value)} placeholder="Duration" />
+                </div>
+                <input className="input" value={courseLevel} onChange={(e) => setCourseLevel(e.target.value)} placeholder="Level (e.g. All Levels)" />
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={courseIsFree} onChange={(e) => setCourseIsFree(e.target.checked)} />
+                    Mark as FREE Course
+                  </label>
+                  {!courseIsFree && (
+                    <input className="input" style={{ maxWidth: 140 }} type="number" value={coursePrice} onChange={(e) => setCoursePrice(e.target.value)} placeholder="Price ₹" />
+                  )}
+                </div>
+                <input className="input" value={courseLink} onChange={(e) => setCourseLink(e.target.value)} placeholder="Course Access Link / Meet / Drive URL (https://...)" />
+                <input className="input" value={courseLinkLabel} onChange={(e) => setCourseLinkLabel(e.target.value)} placeholder="Link Button Label (e.g. Join Live Cohort & Drive)" />
+                <textarea className="input" required rows={3} value={courseDesc} onChange={(e) => setCourseDesc(e.target.value)} placeholder="Short description..." />
+                <button type="submit" className="btn btn-navy btn-sm">
+                  {editingCourseId ? 'Update Course' : 'Create Course'}
+                </button>
+              </div>
+            </form>
+
+            <div className="card">
+              <h3 style={{ marginTop: 0 }}>Existing Courses ({courses.length})</h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 340, overflowY: 'auto' }}>
+                {courses.map((c) => (
+                  <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: 10, borderRadius: 10, background: 'var(--cream)' }}>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>{c.title}</div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--slate)' }}>
+                        {c.category} • {c.is_free || c.price_inr === 0 ? 'FREE' : `₹${c.price_inr}`}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        title="Edit course"
+                        onClick={() => {
+                          setEditingCourseId(c.id);
+                          setCourseTitle(c.title);
+                          setCourseCategory(c.category);
+                          setCourseLevel(c.level);
+                          setCourseDuration(c.duration);
+                          setCourseIsFree(Boolean(c.is_free || c.price_inr === 0));
+                          setCoursePrice(c.price_inr || 2999);
+                          setCourseLink(c.course_link || '');
+                          setCourseLinkLabel(c.course_link_label || 'Open Course / Join Class');
+                          setCourseDesc(c.short_desc);
+                        }}
+                      >
+                        <Edit3 size={15} color="var(--navy)" />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        title="Delete course"
+                        onClick={async () => {
+                          if (!window.confirm('Delete this course?')) return;
+                          await api.deleteCourse(c.id);
+                          onRefreshAll();
+                        }}
+                      >
+                        <Trash2 size={15} color="var(--rose)" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="card">
+              <h3 style={{ marginTop: 0 }}><Tag size={18} /> Promo Coupons</h3>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!couponCode.trim()) return;
+                  await api.createCoupon({
+                    code: couponCode.trim().toUpperCase(),
+                    discount_percent: Number(discountPct),
+                    max_discount_inr: 3000,
+                    min_order_inr: 500
+                  });
+                  setCouponCode('');
+                  loadAdminLists();
+                }}
+                style={{ display: 'flex', gap: 8, marginBottom: 12 }}
+              >
+                <input className="input" value={couponCode} onChange={(e) => setCouponCode(e.target.value)} placeholder="CODE" />
+                <input className="input" style={{ maxWidth: 85 }} type="number" value={discountPct} onChange={(e) => setDiscountPct(e.target.value)} />
+                <button type="submit" className="btn btn-primary btn-sm">Add</button>
+              </form>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {coupons.map((cp) => (
+                  <div key={cp.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 8, borderRadius: 8, background: 'var(--cream)' }}>
+                    <span><strong>{cp.code}</strong> ({cp.discount_percent}% off)</span>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={async () => { await api.deleteCoupon(cp.id); loadAdminLists(); }}>
+                      <Trash2 size={14} color="var(--rose)" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* PAYMENT GATEWAY SETTINGS */}
+        {tab === 'payment' && (
+          <form
+            className="card"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              try {
+                await api.updatePaymentSettings({
+                  provider: pgProvider,
+                  enabled: pgEnabled,
+                  sandbox_mode: pgSandbox,
+                  key_id: pgKeyId,
+                  secret_key: pgSecretKey,
+                  webhook_secret: pgWebhookSecret
+                });
+                notify('Payment Gateway API settings saved & active immediately!');
+                onRefreshAll();
+              } catch (err) {
+                notify(err.message);
+              }
+            }}
+            style={{ maxWidth: 680, display: 'grid', gap: 16 }}
+          >
+            <div>
+              <h3 style={{ margin: '0 0 4px' }}>Payment Gateway API Configuration</h3>
+              <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--slate)' }}>
+                Configure Razorpay or Stripe API keys here. Saved credentials are used immediately for Paid course checkout; Free courses always enroll directly without payment.
+              </p>
+            </div>
+
+            <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, cursor: 'pointer' }}>
+                <input type="checkbox" checked={pgEnabled} onChange={(e) => setPgEnabled(e.target.checked)} />
+                Gateway Enabled
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, cursor: 'pointer' }}>
+                <input type="checkbox" checked={pgSandbox} onChange={(e) => setPgSandbox(e.target.checked)} />
+                Test / Sandbox Mode Fallback (when keys are empty)
+              </label>
+            </div>
+
+            <div>
+              <label className="label">Payment Provider</label>
+              <select className="input" value={pgProvider} onChange={(e) => setPgProvider(e.target.value)}>
+                <option value="razorpay">Razorpay (INR UPI / Cards / NetBanking)</option>
+                <option value="stripe">Stripe (Global Cards)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="label">API Key ID / Public Key</label>
+              <input
+                className="input"
+                value={pgKeyId}
+                onChange={(e) => setPgKeyId(e.target.value)}
+                placeholder="e.g. rzp_test_... or pk_test_..."
+              />
+            </div>
+
+            <div>
+              <label className="label">API Secret Key (Stored securely on backend only)</label>
+              <input
+                className="input"
+                type="password"
+                value={pgSecretKey}
+                onChange={(e) => setPgSecretKey(e.target.value)}
+                placeholder="Enter secret key"
+              />
+            </div>
+
+            <div>
+              <label className="label">Webhook Secret (Optional)</label>
+              <input
+                className="input"
+                type="password"
+                value={pgWebhookSecret}
+                onChange={(e) => setPgWebhookSecret(e.target.value)}
+                placeholder="Enter webhook secret"
+              />
+            </div>
+
+            <div>
+              <button type="submit" className="btn btn-primary">
+                <Save size={16} /> Save Payment Gateway Settings
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* 4. MENTORS (ADD + EDIT + DELETE + IMAGE UPLOAD) */}
+        {tab === 'mentors' && (
+          <div style={{ display: 'grid', gap: 24 }}>
+            <form className="card" onSubmit={handleAddMentor}>
+              <h3 style={{ marginTop: 0 }}><Plus size={18} /> Add New Mentor</h3>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                <input className="input" required value={newMentorName} onChange={(e) => setNewMentorName(e.target.value)} placeholder="Mentor Name" />
+                <input className="input" required value={newMentorRole} onChange={(e) => setNewMentorRole(e.target.value)} placeholder="Role / Title" />
+                <input className="input" type="number" value={newMentorExp} onChange={(e) => setNewMentorExp(e.target.value)} placeholder="Years Experience" />
+                <input className="input" value={newMentorSig} onChange={(e) => setNewMentorSig(e.target.value)} placeholder="Cursive Signature Text" />
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input className="input" value={newMentorPhoto} onChange={(e) => setNewMentorPhoto(e.target.value)} placeholder="Photo URL or Upload" />
+                  <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
+                    Upload
+                    <input type="file" accept="image/*" hidden onChange={(e) => readFileAsDataUrl(e.target.files?.[0], setNewMentorPhoto)} />
+                  </label>
+                </div>
+                <input className="input" value={newMentorBio} onChange={(e) => setNewMentorBio(e.target.value)} placeholder="Short bio..." />
+              </div>
+              <button type="submit" className="btn btn-navy btn-sm" style={{ marginTop: 12 }}>
+                <Plus size={14} /> Add Mentor
+              </button>
+            </form>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 20 }}>
+              {mentors.map((m) => {
+                const edit = mentorEdits[m.id] || m;
+                const setField = (k, val) =>
+                  setMentorEdits((prev) => ({ ...prev, [m.id]: { ...edit, [k]: val } }));
+
+                return (
+                  <div key={m.id} className="card">
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <img src={edit.photo_url} alt={edit.name} style={{ width: 60, height: 60, borderRadius: '50%', objectFit: 'cover', objectPosition: 'top' }} />
+                        <div>
+                          <div style={{ fontWeight: 800 }}>{edit.name}</div>
+                          <div className="mentor-signature" style={{ fontSize: '1.35rem' }}>{edit.signature_text}</div>
+                        </div>
+                      </div>
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => handleDeleteMentor(m.id)} title="Delete mentor">
+                        <Trash2 size={16} color="var(--rose)" />
+                      </button>
+                    </div>
+                    <div style={{ display: 'grid', gap: 8 }}>
+                      <input className="input" value={edit.name} onChange={(e) => setField('name', e.target.value)} placeholder="Name" />
+                      <input className="input" value={edit.role} onChange={(e) => setField('role', e.target.value)} placeholder="Role / Title" />
+                      <input className="input" type="number" value={edit.experience_years} onChange={(e) => setField('experience_years', e.target.value)} placeholder="Years Experience" />
+                      <input className="input" value={edit.signature_text} onChange={(e) => setField('signature_text', e.target.value)} placeholder="Cursive Signature Text" />
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <input className="input" value={edit.photo_url} onChange={(e) => setField('photo_url', e.target.value)} placeholder="Photo URL" />
+                        <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
+                          Upload
+                          <input type="file" accept="image/*" hidden onChange={(e) => readFileAsDataUrl(e.target.files?.[0], (url) => setField('photo_url', url))} />
+                        </label>
+                      </div>
+                      <textarea className="input" rows={2} value={edit.bio} onChange={(e) => setField('bio', e.target.value)} placeholder="Short bio" />
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => handleSaveMentor(m.id)}>
+                        <Save size={14} /> Update Mentor
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* 5. STUDENT VIDEOS (ADD + EDIT + DELETE) & PHOTO GALLERY */}
+        {tab === 'showcase' && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 24 }}>
+            <div className="card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <h3 style={{ margin: 0 }}><Video size={18} /> {editingVideoId ? 'Edit Student Video' : 'Add Student Video'}</h3>
+                {editingVideoId && <button type="button" className="btn btn-ghost btn-sm" onClick={resetVideoForm}>Cancel</button>}
+              </div>
+              <form onSubmit={handleSaveVideo} style={{ display: 'grid', gap: 8, marginBottom: 16 }}>
+                <input className="input" required value={vidStudent} onChange={(e) => setVidStudent(e.target.value)} placeholder="Student Name" />
+                <input className="input" required value={vidTitle} onChange={(e) => setVidTitle(e.target.value)} placeholder="Video Title" />
+                <input className="input" value={vidCourse} onChange={(e) => setVidCourse(e.target.value)} placeholder="Course Name (optional)" />
+                <input className="input" required value={vidUrl} onChange={(e) => setVidUrl(e.target.value)} placeholder="YouTube or MP4 Video URL" />
+                <input className="input" value={vidCaption} onChange={(e) => setVidCaption(e.target.value)} placeholder="Short caption" />
+                <button type="submit" className="btn btn-primary btn-sm">
+                  {editingVideoId ? 'Update Student Video' : 'Add Student Video'}
+                </button>
+              </form>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {videos.map((v) => (
+                  <div key={v.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: 8, borderRadius: 8, background: 'var(--cream)' }}>
+                    <span style={{ fontSize: '0.86rem' }}><strong>{v.student_name}</strong>: {v.title}</span>
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => {
+                          setEditingVideoId(v.id);
+                          setVidStudent(v.student_name);
+                          setVidTitle(v.title);
+                          setVidCourse(v.course_name || '');
+                          setVidUrl(v.video_url);
+                          setVidCaption(v.caption || '');
+                        }}
+                      >
+                        <Edit3 size={14} color="var(--navy)" />
+                      </button>
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={async () => { await api.deleteStudentVideo(v.id); onRefreshAll(); }}>
+                        <Trash2 size={14} color="var(--rose)" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="card">
+              <h3 style={{ marginTop: 0 }}><Image size={18} /> Homepage Photo Gallery ({gallery.length})</h3>
+              <form onSubmit={handleAddPhoto} style={{ display: 'grid', gap: 8, marginBottom: 16 }}>
+                <input className="input" required value={galTitle} onChange={(e) => setGalTitle(e.target.value)} placeholder="Photo Title" />
+                <input className="input" value={galTag} onChange={(e) => setGalTag(e.target.value)} placeholder="Tag (e.g. Workshop)" />
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input className="input" required value={galUrl} onChange={(e) => setGalUrl(e.target.value)} placeholder="Image URL or Upload" />
+                  <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
+                    Upload
+                    <input type="file" accept="image/*" hidden onChange={(e) => readFileAsDataUrl(e.target.files?.[0], setGalUrl)} />
+                  </label>
+                </div>
+                <input className="input" value={galCaption} onChange={(e) => setGalCaption(e.target.value)} placeholder="Caption" />
+                <button type="submit" className="btn btn-navy btn-sm">Add Photo to Gallery</button>
+              </form>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {gallery.map((g) => (
+                  <div key={g.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 8, borderRadius: 8, background: 'var(--cream)' }}>
+                    <span style={{ fontSize: '0.86rem' }}><strong>{g.title}</strong> ({g.tag})</span>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={async () => { await api.deleteGalleryPhoto(g.id); onRefreshAll(); }}>
+                      <Trash2 size={14} color="var(--rose)" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 6. VOCABULARY CRUD */}
+        {tab === 'vocabulary' && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 24 }}>
+            <form className="card" onSubmit={handleSaveVocab}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <h3 style={{ margin: 0 }}>{editingVocabId ? 'Edit Vocabulary Word' : 'Add Vocabulary Word'}</h3>
+                {editingVocabId && <button type="button" className="btn btn-ghost btn-sm" onClick={resetVocabForm}>Cancel</button>}
+              </div>
+              <div style={{ display: 'grid', gap: 10 }}>
+                <input className="input" required value={vocWord} onChange={(e) => setVocWord(e.target.value)} placeholder="Word (e.g. Eloquent)" />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  <input className="input" required value={vocPos} onChange={(e) => setVocPos(e.target.value)} placeholder="Part of Speech" />
+                  <input className="input" value={vocPhonetic} onChange={(e) => setVocPhonetic(e.target.value)} placeholder="Phonetic (/ˈel.ə.kwənt/)" />
+                </div>
+                <textarea className="input" required rows={2} value={vocMeaning} onChange={(e) => setVocMeaning(e.target.value)} placeholder="Meaning..." />
+                <textarea className="input" rows={2} value={vocExample} onChange={(e) => setVocExample(e.target.value)} placeholder="Example sentence..." />
+                <button type="submit" className="btn btn-primary btn-sm">
+                  {editingVocabId ? 'Update Word' : 'Add Word to Practice Lab'}
+                </button>
+              </div>
+            </form>
+
+            <div className="card">
+              <h3 style={{ marginTop: 0 }}>Practice Lab Vocabulary ({vocabulary.length})</h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 360, overflowY: 'auto' }}>
+                {vocabulary.map((v) => (
+                  <div key={v.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: 10, borderRadius: 10, background: 'var(--cream)' }}>
+                    <div>
+                      <strong>{v.word}</strong> <span style={{ fontSize: '0.78rem', color: 'var(--amber-hover)' }}>{v.phonetic}</span>
+                      <div style={{ fontSize: '0.82rem', color: 'var(--slate)' }}>{v.meaning}</div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => {
+                          setEditingVocabId(v.id);
+                          setVocWord(v.word);
+                          setVocPos(v.pos);
+                          setVocPhonetic(v.phonetic || '');
+                          setVocMeaning(v.meaning);
+                          setVocExample(v.example || '');
+                        }}
+                      >
+                        <Edit3 size={14} color="var(--navy)" />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={async () => {
+                          await api.deleteVocabulary(v.id);
+                          onRefreshAll();
+                        }}
+                      >
+                        <Trash2 size={14} color="var(--rose)" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 7. BLOG CRUD */}
+        {tab === 'blogs' && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 24 }}>
+            <form className="card" onSubmit={handleSaveBlog}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <h3 style={{ margin: 0 }}>{editingBlogId ? 'Edit Blog Article' : 'Publish New Blog Article'}</h3>
+                {editingBlogId && <button type="button" className="btn btn-ghost btn-sm" onClick={resetBlogForm}>Cancel</button>}
+              </div>
+              <div style={{ display: 'grid', gap: 10 }}>
+                <input className="input" required value={blogTitle} onChange={(e) => setBlogTitle(e.target.value)} placeholder="Article Title" />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  <input className="input" value={blogCategory} onChange={(e) => setBlogCategory(e.target.value)} placeholder="Category" />
+                  <input className="input" value={blogTags} onChange={(e) => setBlogTags(e.target.value)} placeholder="Tags (comma separated)" />
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  <input className="input" value={blogAuthor} onChange={(e) => setBlogAuthor(e.target.value)} placeholder="Author" />
+                  <input className="input" value={blogReadTime} onChange={(e) => setBlogReadTime(e.target.value)} placeholder="Read Time (e.g. 5 min read)" />
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input className="input" value={blogCover} onChange={(e) => setBlogCover(e.target.value)} placeholder="Cover Image URL or Upload" />
+                  <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
+                    Upload
+                    <input type="file" accept="image/*" hidden onChange={(e) => readFileAsDataUrl(e.target.files?.[0], setBlogCover)} />
+                  </label>
+                </div>
+                <textarea className="input" required rows={2} value={blogExcerpt} onChange={(e) => setBlogExcerpt(e.target.value)} placeholder="Short excerpt..." />
+                <textarea className="input" required rows={5} value={blogContent} onChange={(e) => setBlogContent(e.target.value)} placeholder="Full article body..." />
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, cursor: 'pointer' }}>
+                  <input type="checkbox" checked={blogPublished} onChange={(e) => setBlogPublished(e.target.checked)} />
+                  Published (visible on website)
+                </label>
+                <button type="submit" className="btn btn-primary btn-sm">
+                  {editingBlogId ? 'Update Article' : 'Publish Article'}
+                </button>
+              </div>
+            </form>
+
+            <div className="card">
+              <h3 style={{ marginTop: 0 }}>All Blog Articles ({adminBlogs.length})</h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 440, overflowY: 'auto' }}>
+                {adminBlogs.map((b) => (
+                  <div key={b.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: 10, borderRadius: 10, background: 'var(--cream)' }}>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>{b.title}</div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--slate)' }}>
+                        {b.category} • {b.is_published ? 'Published' : 'Draft'}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => {
+                          setEditingBlogId(b.id);
+                          setBlogTitle(b.title);
+                          setBlogCategory(b.category);
+                          setBlogTags(b.tags || '');
+                          setBlogAuthor(b.author);
+                          setBlogReadTime(b.read_time);
+                          setBlogCover(b.cover_image || '');
+                          setBlogExcerpt(b.excerpt);
+                          setBlogContent(b.content);
+                          setBlogPublished(Boolean(b.is_published));
+                        }}
+                      >
+                        <Edit3 size={14} color="var(--navy)" />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={async () => {
+                          await api.deleteBlog(b.id);
+                          loadAdminLists();
+                          onRefreshAll();
+                        }}
+                      >
+                        <Trash2 size={14} color="var(--rose)" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 8. INQUIRIES */}
+        {tab === 'inquiries' && (
+          <div className="card">
+            <h3 style={{ marginTop: 0 }}>Contact Inquiries & Phone Quick-Join Requests</h3>
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Type</th>
+                    <th>Name & Phone</th>
+                    <th>Course / Message</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {inquiries.map((inq) => (
+                    <tr key={inq.id}>
+                      <td>
+                        <span className={`badge ${inq.inquiry_type === 'quick_join' ? 'badge-amber' : 'badge-navy'}`}>
+                          {inq.inquiry_type === 'quick_join' ? 'Phone Join' : 'Contact'}
+                        </span>
+                      </td>
+                      <td>
+                        <strong>{inq.name || 'Visitor'}</strong><br />
+                        <span style={{ fontSize: '0.84rem', color: 'var(--slate)' }}>{inq.phone} {inq.email ? `• ${inq.email}` : ''}</span>
+                      </td>
+                      <td style={{ fontSize: '0.85rem' }}>
+                        <strong>{inq.course_interest || inq.subject || 'General'}</strong><br />
+                        {inq.message}
+                      </td>
+                      <td>
+                        <select
+                          className="input"
+                          style={{ padding: '6px 8px', fontSize: '0.82rem' }}
+                          value={inq.status}
+                          onChange={async (e) => {
+                            await api.updateInquiryStatus(inq.id, e.target.value);
+                            loadAdminLists();
+                          }}
+                        >
+                          <option value="New">New</option>
+                          <option value="Called">Called</option>
+                          <option value="Joined">Joined</option>
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

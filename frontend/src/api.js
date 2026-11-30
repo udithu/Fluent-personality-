@@ -1,0 +1,113 @@
+const API_BASE = import.meta.env.VITE_API_URL || '/api';
+
+function getAuthHeaders() {
+  const token = localStorage.getItem('fp_token');
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+async function request(path, options = {}) {
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+      ...(options.headers || {})
+    }
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || `Request failed (${res.status})`);
+  }
+  return data;
+}
+
+export const api = {
+  health: () => request('/health'),
+  getSettings: () => request('/settings'),
+  updateSettings: (payload) => request('/admin/settings', { method: 'PUT', body: JSON.stringify(payload) }),
+
+  getCourses: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.category && params.category !== 'All') qs.set('category', params.category);
+    if (params.pricing) qs.set('pricing', params.pricing);
+    if (params.search) qs.set('search', params.search);
+    const query = qs.toString();
+    return request(`/courses${query ? `?${query}` : ''}`);
+  },
+  getCourse: (id) => request(`/courses/${id}`),
+  createCourse: (payload) => request('/admin/courses', { method: 'POST', body: JSON.stringify(payload) }),
+  updateCourse: (id, payload) => request(`/admin/courses/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteCourse: (id) => request(`/admin/courses/${id}`, { method: 'DELETE' }),
+
+  getMentors: () => request('/mentors'),
+  addMentor: (payload) => request('/admin/mentors', { method: 'POST', body: JSON.stringify(payload) }),
+  updateMentor: (id, payload) => request(`/admin/mentors/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteMentor: (id) => request(`/admin/mentors/${id}`, { method: 'DELETE' }),
+
+  getStudentVideos: () => request('/student-videos'),
+  addStudentVideo: (payload) => request('/admin/student-videos', { method: 'POST', body: JSON.stringify(payload) }),
+  updateStudentVideo: (id, payload) => request(`/admin/student-videos/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteStudentVideo: (id) => request(`/admin/student-videos/${id}`, { method: 'DELETE' }),
+
+  getVocabulary: () => request('/vocabulary'),
+  addVocabulary: (payload) => request('/admin/vocabulary', { method: 'POST', body: JSON.stringify(payload) }),
+  updateVocabulary: (id, payload) => request(`/admin/vocabulary/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteVocabulary: (id) => request(`/admin/vocabulary/${id}`, { method: 'DELETE' }),
+
+  getBlogs: (all = false) => request(`/blogs${all ? '?all=true' : ''}`),
+  getBlog: (slugOrId) => request(`/blogs/${slugOrId}`),
+  createBlog: (payload) => request('/admin/blogs', { method: 'POST', body: JSON.stringify(payload) }),
+  updateBlog: (id, payload) => request(`/admin/blogs/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteBlog: (id) => request(`/admin/blogs/${id}`, { method: 'DELETE' }),
+
+  getGallery: () => request('/gallery'),
+  addGalleryPhoto: (payload) => request('/admin/gallery', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteGalleryPhoto: (id) => request(`/admin/gallery/${id}`, { method: 'DELETE' }),
+
+  submitInquiry: (payload) => request('/inquiries', { method: 'POST', body: JSON.stringify(payload) }),
+  getInquiries: () => request('/admin/inquiries'),
+  updateInquiryStatus: (id, status) =>
+    request(`/admin/inquiries/${id}`, { method: 'PUT', body: JSON.stringify({ status }) }),
+
+  register: (payload) => request('/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
+  login: (payload) => request('/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
+  me: () => request('/auth/me'),
+  forgotPassword: (email) =>
+    request('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
+  resetPassword: (payload) =>
+    request('/auth/reset-password', { method: 'POST', body: JSON.stringify(payload) }),
+
+  validateCoupon: (code, subtotal) =>
+    request('/coupons/validate', { method: 'POST', body: JSON.stringify({ code, subtotal }) }),
+  getCoupons: () => request('/coupons'),
+  createCoupon: (payload) => request('/coupons', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteCoupon: (id) => request(`/coupons/${id}`, { method: 'DELETE' }),
+
+  getPaymentSettings: () => request('/admin/payment-settings'),
+  updatePaymentSettings: (payload) =>
+    request('/admin/payment-settings', { method: 'PUT', body: JSON.stringify(payload) }),
+  createPaymentOrder: (payload) =>
+    request('/payments/create-order', { method: 'POST', body: JSON.stringify(payload) }),
+  verifyPayment: (payload) =>
+    request('/payments/verify', { method: 'POST', body: JSON.stringify(payload) }),
+
+  createOrder: (payload) => request('/orders', { method: 'POST', body: JSON.stringify(payload) }),
+  getMyOrders: () => request('/orders/my'),
+  getAllOrders: () => request('/admin/orders'),
+  deleteOrder: (id) => request(`/admin/orders/${id}`, { method: 'DELETE' }),
+
+  getProgress: () => request('/progress'),
+  toggleLesson: (courseId, lessonId, completed) =>
+    request('/progress/lesson', { method: 'POST', body: JSON.stringify({ courseId, lessonId, completed }) }),
+  toggleVocab: (word, mastered) =>
+    request('/progress/vocab', { method: 'POST', body: JSON.stringify({ word, mastered }) }),
+  toggleHomework: (taskKey, title, completed) =>
+    request('/progress/homework', { method: 'POST', body: JSON.stringify({ taskKey, title, completed }) }),
+  useStreakFreeze: () => request('/progress/streak-freeze', { method: 'POST' }),
+
+  getPracticeLogs: () => request('/practice'),
+  savePracticeLog: (payload) => request('/practice', { method: 'POST', body: JSON.stringify(payload) }),
+
+  submitQuiz: (answers, goal) =>
+    request('/quiz/submit', { method: 'POST', body: JSON.stringify({ answers, goal }) })
+};
