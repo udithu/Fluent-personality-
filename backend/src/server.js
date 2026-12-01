@@ -17,6 +17,7 @@ import inquiryRoutes from './routes/inquiries.js';
 import vocabularyRoutes from './routes/vocabulary.js';
 import blogRoutes from './routes/blogs.js';
 import { paymentAdminRouter, paymentRouter } from './routes/payments.js';
+import emailSettingsRoutes from './routes/emailSettings.js';
 
 dotenv.config();
 
@@ -64,6 +65,7 @@ app.use('/api/blogs', blogRoutes);
 app.use('/api/admin/blogs', blogRoutes);
 app.use('/api/payments', paymentRouter);
 app.use('/api/admin/payment-settings', paymentAdminRouter);
+app.use('/api/admin/email-settings', emailSettingsRoutes);
 
 app.use('/api/*', (req, res) => {
   res.status(404).json({ error: `API route not found: ${req.method} ${req.originalUrl}` });

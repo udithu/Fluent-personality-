@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  Award,
   BookMarked,
   BookOpen,
   CheckCircle2,
@@ -12,6 +13,7 @@ import {
   KeyRound,
   LogIn,
   LogOut,
+  Mail,
   Megaphone,
   PhoneCall,
   Plus,
@@ -76,8 +78,20 @@ export default function AdminPanel({
   const [popupCaption, setPopupCaption] = useState(settings.popup_caption || '');
   const [popupDuration, setPopupDuration] = useState(settings.popup_duration_seconds || 5);
   const [popupLink, setPopupLink] = useState(settings.popup_link || '/courses');
+  const [certSigText, setCertSigText] = useState(settings.certificate_signature_text || 'Girish Pandey');
+  const [certSigImage, setCertSigImage] = useState(settings.certificate_signature_image || '');
+  const [certSignatoryTitle, setCertSignatoryTitle] = useState(settings.certificate_signatory_title || 'Founder & Public Speaking Coach');
   const [heroHighlights, setHeroHighlights] = useState(settings.hero_highlights || []);
   const [socialLinks, setSocialLinks] = useState(settings.social_links || []);
+
+  // Email Settings & Logs
+  const [emailEnabled, setEmailEnabled] = useState(true);
+  const [smtpHost, setSmtpHost] = useState('');
+  const [smtpPort, setSmtpPort] = useState('587');
+  const [smtpUser, setSmtpUser] = useState('');
+  const [smtpPass, setSmtpPass] = useState('');
+  const [smtpFrom, setSmtpFrom] = useState('');
+  const [emailLogs, setEmailLogs] = useState([]);
 
   // Lists
   const [coupons, setCoupons] = useState([]);
@@ -171,6 +185,9 @@ export default function AdminPanel({
     setPopupCaption(settings.popup_caption || '');
     setPopupDuration(settings.popup_duration_seconds || 5);
     setPopupLink(settings.popup_link || '/courses');
+    setCertSigText(settings.certificate_signature_text || 'Girish Pandey');
+    setCertSigImage(settings.certificate_signature_image || '');
+    setCertSignatoryTitle(settings.certificate_signatory_title || 'Founder & Public Speaking Coach');
     setHeroHighlights(settings.hero_highlights || []);
     setSocialLinks(settings.social_links || []);
   }, [settings]);
@@ -198,6 +215,18 @@ export default function AdminPanel({
       setPgKeyId(p.key_id || '');
       setPgSecretKey(p.secret_key || '');
       setPgWebhookSecret(p.webhook_secret || '');
+    }).catch(() => {});
+    api.getEmailSettings().then((r) => {
+      const em = r.emailSettings;
+      if (em) {
+        setEmailEnabled(Boolean(em.email_enabled));
+        setSmtpHost(em.smtp_host || '');
+        setSmtpPort(em.smtp_port || '587');
+        setSmtpUser(em.smtp_user || '');
+        setSmtpPass(em.smtp_pass || '');
+        setSmtpFrom(em.smtp_from || '');
+      }
+      setEmailLogs(r.logs || []);
     }).catch(() => {});
   };
 
@@ -480,6 +509,9 @@ export default function AdminPanel({
         popup_caption: popupCaption,
         popup_duration_seconds: Number(popupDuration),
         popup_link: popupLink,
+        certificate_signature_text: certSigText,
+        certificate_signature_image: certSigImage,
+        certificate_signatory_title: certSignatoryTitle,
         hero_highlights: heroHighlights,
         social_links: socialLinks
       });
@@ -762,6 +794,9 @@ export default function AdminPanel({
           <button type="button" className={`tab-btn ${tab === 'payment' ? 'active' : ''}`} onClick={() => setTab('payment')}>
             <CreditCard size={15} /> Payment Gateway
           </button>
+          <button type="button" className={`tab-btn ${tab === 'email' ? 'active' : ''}`} onClick={() => setTab('email')}>
+            <Mail size={15} /> Email Settings
+          </button>
           <button type="button" className={`tab-btn ${tab === 'mentors' ? 'active' : ''}`} onClick={() => setTab('mentors')}>
             <Users size={15} /> Mentors
           </button>
@@ -829,6 +864,7 @@ export default function AdminPanel({
                       <th>Course / Bundle</th>
                       <th>Amount Paid</th>
                       <th>Status</th>
+                      <th>Certificate</th>
                       <th>Date</th>
                       <th>Action</th>
                     </tr>
@@ -861,6 +897,21 @@ export default function AdminPanel({
                             <span className={`badge ${isFree ? 'badge-navy' : 'badge-emerald'}`}>
                               {isFree ? 'FREE ENROLLED' : (o.payment_status || 'PAID').toUpperCase()}
                             </span>
+                          </td>
+                          <td>
+                            <button
+                              type="button"
+                              className={`btn btn-sm ${o.certificate_allowed ? 'btn-primary' : 'btn-outline'}`}
+                              style={{ padding: '4px 10px', fontSize: '0.76rem' }}
+                              onClick={async () => {
+                                const next = !o.certificate_allowed;
+                                await api.toggleOrderCertificate(o.id, next);
+                                notify(next ? `Certificate unlocked for ${o.student_name}` : `Certificate locked for ${o.student_name}`);
+                                loadAdminLists();
+                              }}
+                            >
+                              <Award size={13} /> {o.certificate_allowed ? 'Approved' : 'Allow'}
+                            </button>
                           </td>
                           <td style={{ fontSize: '0.82rem', color: 'var(--slate)' }}>
                             {new Date(o.created_at).toLocaleDateString('en-IN')}
@@ -964,6 +1015,36 @@ export default function AdminPanel({
                 <input className="input" value={popupCaption} onChange={(e) => setPopupCaption(e.target.value)} placeholder="Popup Caption / Offer Text" />
                 <input className="input" type="number" min={2} max={30} value={popupDuration} onChange={(e) => setPopupDuration(e.target.value)} placeholder="Auto-close seconds (e.g. 5)" />
                 <input className="input" value={popupLink} onChange={(e) => setPopupLink(e.target.value)} placeholder="CTA Link (/courses)" />
+              </div>
+            </div>
+
+            <div style={{ borderTop: '1px solid var(--border)', paddingTop: 18 }}>
+              <h4 style={{ margin: '0 0 10px' }}>Certificate Authorized Signature</h4>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                <input
+                  className="input"
+                  value={certSigText}
+                  onChange={(e) => setCertSigText(e.target.value)}
+                  placeholder="Cursive Signature Text (e.g. Girish Pandey)"
+                />
+                <input
+                  className="input"
+                  value={certSignatoryTitle}
+                  onChange={(e) => setCertSignatoryTitle(e.target.value)}
+                  placeholder="Signatory Title (e.g. Founder & Coach)"
+                />
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input
+                    className="input"
+                    value={certSigImage}
+                    onChange={(e) => setCertSigImage(e.target.value)}
+                    placeholder="Optional Signature Image URL / Upload"
+                  />
+                  <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
+                    Upload
+                    <input type="file" accept="image/*" hidden onChange={(e) => readFileAsDataUrl(e.target.files?.[0], setCertSigImage)} />
+                  </label>
+                </div>
               </div>
             </div>
 
@@ -1307,6 +1388,70 @@ export default function AdminPanel({
               </button>
             </div>
           </form>
+        )}
+
+        {/* EMAIL SETTINGS & LOGS */}
+        {tab === 'email' && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 24 }}>
+            <form
+              className="card"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                try {
+                  await api.updateEmailSettings({
+                    email_enabled: emailEnabled,
+                    smtp_host: smtpHost,
+                    smtp_port: smtpPort,
+                    smtp_user: smtpUser,
+                    smtp_pass: smtpPass,
+                    smtp_from: smtpFrom
+                  });
+                  notify('Email & SMTP settings saved!');
+                  loadAdminLists();
+                } catch (err) {
+                  notify(err.message);
+                }
+              }}
+              style={{ display: 'grid', gap: 12 }}
+            >
+              <h3 style={{ margin: 0 }}>Automated Purchase Email (SMTP)</h3>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, cursor: 'pointer' }}>
+                <input type="checkbox" checked={emailEnabled} onChange={(e) => setEmailEnabled(e.target.checked)} />
+                Send Confirmation Email Automatically on Enrollment
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 8 }}>
+                <input className="input" value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} placeholder="SMTP Host (e.g. smtp.gmail.com)" />
+                <input className="input" value={smtpPort} onChange={(e) => setSmtpPort(e.target.value)} placeholder="Port (587)" />
+              </div>
+              <input className="input" value={smtpUser} onChange={(e) => setSmtpUser(e.target.value)} placeholder="SMTP Username / Email" />
+              <input className="input" type="password" value={smtpPass} onChange={(e) => setSmtpPass(e.target.value)} placeholder="SMTP Password / App Password" />
+              <input className="input" value={smtpFrom} onChange={(e) => setSmtpFrom(e.target.value)} placeholder="From Header" />
+              <button type="submit" className="btn btn-primary btn-sm">
+                <Save size={15} /> Save Email Settings
+              </button>
+            </form>
+
+            <div className="card">
+              <h3 style={{ marginTop: 0 }}>Recent Email Delivery Logs ({emailLogs.length})</h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 340, overflowY: 'auto' }}>
+                {emailLogs.length === 0 ? (
+                  <p style={{ color: 'var(--slate)', fontSize: '0.88rem' }}>No emails triggered yet.</p>
+                ) : (
+                  emailLogs.map((log) => (
+                    <div key={log.id} style={{ padding: 10, borderRadius: 10, background: 'var(--cream)', fontSize: '0.84rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                        <strong>{log.to_email}</strong>
+                        <span className={`badge ${log.status === 'smtp_sent' ? 'badge-emerald' : 'badge-amber'}`}>
+                          {log.status}
+                        </span>
+                      </div>
+                      <div style={{ color: 'var(--slate)' }}>{log.subject}</div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
         )}
 
         {/* 4. MENTORS (ADD + EDIT + DELETE + IMAGE UPLOAD) */}

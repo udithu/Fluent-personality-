@@ -168,9 +168,15 @@ export default function StudentPortal({
                       <span className="badge badge-amber">Course link not yet added</span>
                     )}
                     <span className="badge badge-emerald">{course.progressPercent}% Complete</span>
-                    <button type="button" className="btn btn-primary btn-sm" onClick={() => setCertCourse(course)}>
-                      <Award size={15} /> Certificate Preview
-                    </button>
+                    {course.certificateAllowed ? (
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => setCertCourse(course)}>
+                        <Award size={15} /> Certificate Preview
+                      </button>
+                    ) : (
+                      <span className="badge badge-amber" title="Admin approval required to unlock certificate">
+                        <Award size={13} /> Certificate Pending Approval
+                      </span>
+                    )}
                   </div>
                 </div>
 

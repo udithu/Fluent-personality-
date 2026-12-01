@@ -3,6 +3,9 @@ import BrandLogo from './BrandLogo';
 import SocialIcons from './SocialIcons';
 
 export default function Footer({ settings, onNavigate }) {
+  const highlights = Array.isArray(settings.hero_highlights) ? settings.hero_highlights : [];
+  const offerItem = highlights.find((h) => h.visible !== false && h.type === 'offer');
+
   return (
     <footer className="site-footer">
       <div className="container">
@@ -42,10 +45,14 @@ export default function Footer({ settings, onNavigate }) {
           </div>
 
           <div>
-            <h4 style={{ color: '#fff', marginTop: 0, marginBottom: 12 }}>Student Support</h4>
+            <h4 style={{ color: '#fff', marginTop: 0, marginBottom: 12 }}>Company & Support</h4>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: '0.88rem' }}>
+              <a href="/about" style={{ color: '#CBD5E1', textDecoration: 'none' }} onClick={(e) => { e.preventDefault(); onNavigate('/about'); }}>About Fluent Personality</a>
+              <a href="/privacy-policy" style={{ color: '#CBD5E1', textDecoration: 'none' }} onClick={(e) => { e.preventDefault(); onNavigate('/privacy-policy'); }}>Privacy Policy</a>
               <span>support@fluentpersonality.in</span>
-              <span>Use code <strong>FLUENT20</strong> for 20% off</span>
+              {offerItem && (
+                <span style={{ color: '#FCD34D', fontWeight: 700 }}>{offerItem.value}</span>
+              )}
               <button
                 type="button"
                 className="btn btn-outline btn-sm"

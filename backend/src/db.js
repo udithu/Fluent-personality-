@@ -105,6 +105,7 @@ export async function initDb() {
       user_id INTEGER NOT NULL,
       course_id INTEGER NOT NULL,
       order_id INTEGER,
+      certificate_allowed INTEGER NOT NULL DEFAULT 0,
       enrolled_at TEXT NOT NULL DEFAULT (datetime('now')),
       UNIQUE(user_id, course_id),
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
@@ -273,6 +274,11 @@ export async function initDb() {
   }
   try {
     dbInstance.run("ALTER TABLE courses ADD COLUMN course_link_label TEXT DEFAULT 'Open Course / Join Class'");
+  } catch {
+    // Column already exists
+  }
+  try {
+    dbInstance.run('ALTER TABLE enrollments ADD COLUMN certificate_allowed INTEGER NOT NULL DEFAULT 0');
   } catch {
     // Column already exists
   }

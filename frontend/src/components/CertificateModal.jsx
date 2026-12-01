@@ -64,10 +64,20 @@ export default function CertificateModal({ course, studentName, settings, onClos
               </div>
             </div>
             <div style={{ textAlign: 'right' }}>
-              <div style={{ fontFamily: 'Playfair Display, serif', fontStyle: 'italic', fontSize: '1.1rem', fontWeight: 700 }}>
-                Fluent Personality Academy
+              {settings.certificate_signature_image ? (
+                <img
+                  src={settings.certificate_signature_image}
+                  alt="Authorized Signature"
+                  style={{ maxHeight: 50, maxWidth: 160, objectFit: 'contain', marginLeft: 'auto', marginBottom: 4 }}
+                />
+              ) : (
+                <div className="mentor-signature" style={{ fontSize: '1.85rem', color: '#0B2545' }}>
+                  {settings.certificate_signature_text || 'Girish Pandey'}
+                </div>
+              )}
+              <div style={{ fontSize: '0.75rem', color: 'var(--slate)' }}>
+                {settings.certificate_signatory_title || 'Founder & Academic Director'}
               </div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--slate)' }}>Academic Director</div>
             </div>
           </div>
         </div>

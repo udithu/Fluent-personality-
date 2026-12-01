@@ -94,7 +94,13 @@ export const api = {
   createOrder: (payload) => request('/orders', { method: 'POST', body: JSON.stringify(payload) }),
   getMyOrders: () => request('/orders/my'),
   getAllOrders: () => request('/admin/orders'),
+  toggleOrderCertificate: (id, allowed) =>
+    request(`/admin/orders/${id}/certificate`, { method: 'PUT', body: JSON.stringify({ allowed }) }),
   deleteOrder: (id) => request(`/admin/orders/${id}`, { method: 'DELETE' }),
+
+  getEmailSettings: () => request('/admin/email-settings'),
+  updateEmailSettings: (payload) =>
+    request('/admin/email-settings', { method: 'PUT', body: JSON.stringify(payload) }),
 
   getProgress: () => request('/progress'),
   toggleLesson: (courseId, lessonId, completed) =>

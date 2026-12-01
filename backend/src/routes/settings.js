@@ -37,6 +37,9 @@ function formatSettings() {
     popup_caption: raw.popup_caption || '',
     popup_duration_seconds: Number(raw.popup_duration_seconds || 5),
     popup_link: raw.popup_link || '/courses',
+    certificate_signature_text: raw.certificate_signature_text || 'Girish Pandey',
+    certificate_signature_image: raw.certificate_signature_image || '',
+    certificate_signatory_title: raw.certificate_signatory_title || 'Founder & Academic Director',
     hero_highlights: heroHighlights,
     social_links: socialLinks,
     payment_gateway: {
@@ -70,7 +73,10 @@ router.put('/', requireAuth, requireAdmin, (req, res) => {
       'popup_title',
       'popup_caption',
       'popup_duration_seconds',
-      'popup_link'
+      'popup_link',
+      'certificate_signature_text',
+      'certificate_signature_image',
+      'certificate_signatory_title'
     ];
 
     for (const key of scalarKeys) {

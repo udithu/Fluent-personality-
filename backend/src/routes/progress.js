@@ -7,7 +7,7 @@ const router = express.Router();
 router.get('/', requireAuth, (req, res) => {
   try {
     const enrollments = queryAll(
-      `SELECT e.course_id, e.enrolled_at, c.slug, c.title, c.category, c.level, c.duration, c.syllabus_json, c.course_link, c.course_link_label
+      `SELECT e.course_id, e.enrolled_at, e.certificate_allowed, c.slug, c.title, c.category, c.level, c.duration, c.syllabus_json, c.course_link, c.course_link_label
        FROM enrollments e
        JOIN courses c ON e.course_id = c.id
        WHERE e.user_id = ?
@@ -46,6 +46,7 @@ router.get('/', requireAuth, (req, res) => {
         duration: e.duration,
         courseLink: e.course_link || '',
         courseLinkLabel: e.course_link_label || 'Open Course / Join Class',
+        certificateAllowed: Boolean(e.certificate_allowed),
         enrolledAt: e.enrolled_at,
         syllabus,
         totalLessons,

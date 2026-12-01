@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, Megaphone, Menu, Shield, ShoppingCart, User, X } from 'lucide-react';
+import { ArrowRight, Megaphone, Menu, Moon, Shield, ShoppingCart, Sun, User, X } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import SocialIcons from './SocialIcons';
 
@@ -7,6 +7,8 @@ export default function Header({
   copy,
   lang,
   setLang,
+  theme,
+  onToggleTheme,
   cartCount,
   onOpenCart,
   user,
@@ -63,6 +65,17 @@ export default function Header({
           </nav>
 
           <div className="header-actions">
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={onToggleTheme}
+              title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              aria-label="Toggle dark mode"
+              style={{ padding: '7px 10px' }}
+            >
+              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
+
             <div className="lang-toggle" role="group" aria-label="Language toggle">
               <button type="button" className={lang === 'en' ? 'active' : ''} onClick={() => setLang('en')}>
                 EN

@@ -112,20 +112,40 @@ router.get('/my', requireAuth, (req, res) => {
 router.get('/', requireAuth, requireAdmin, (req, res) => {
   try {
     const orders = queryAll(
-      `SELECT o.*, u.name as student_name, u.email as student_email, u.phone as student_phone
+      `SELECT o.*, u.name as student_name, u.email as student_email, u.phone as student_phone,
+              COALESCE(MAX(e.certificate_allowed), 0) as certificate_allowed
        FROM orders o
        JOIN users u ON o.user_id = u.id
+       LEFT JOIN enrollments e ON e.order_id = o.id
+       GROUP BY o.id
        ORDER BY o.id DESC`
     );
     res.json({
       orders: orders.map((o) => ({
         ...o,
+        certificate_allowed: Boolean(o.certificate_allowed),
         items: JSON.parse(o.items_json || '[]')
       }))
     });
   } catch (err) {
     console.error('Admin orders error:', err);
     res.status(500).json({ error: 'Failed to load all orders.' });
+  }
+});
+
+router.put('/:id/certificate', requireAuth, requireAdmin, (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const { allowed } = req.body || {};
+    const existing = queryOne('SELECT id FROM orders WHERE id = ?', [id]);
+    if (!existing) {
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+    runSql('UPDATE enrollments SET certificate_allowed = ? WHERE order_id = ?', [allowed ? 1 : 0, id]);
+    res.json({ ok: true, orderId: id, certificate_allowed: Boolean(allowed) });
+  } catch (err) {
+    console.error('Toggle certificate error:', err);
+    res.status(500).json({ error: 'Failed to update certificate permission.' });
   }
 });
 

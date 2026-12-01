@@ -9,11 +9,56 @@
   --border: #E2E8F0;
   --emerald: #10B981;
   --rose: #F43F5E;
+  --surface-alt: #FFFFFF;
   --shadow-sm: 0 2px 8px rgba(11, 37, 69, 0.06);
   --shadow-md: 0 10px 30px rgba(11, 37, 69, 0.08);
   --shadow-lg: 0 20px 50px rgba(11, 37, 69, 0.14);
   --radius-md: 14px;
   --radius-lg: 20px;
+}
+
+[data-theme="dark"] {
+  --navy: #F8FAFC;
+  --navy-secondary: #0F2744;
+  --cream: #071324;
+  --white: #0E2038;
+  --slate: #94A3B8;
+  --border: #1E3A5F;
+  --surface-alt: #0A192F;
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme="dark"] .site-header {
+  background: rgba(11, 37, 69, 0.94);
+}
+
+[data-theme="dark"] .hero-section,
+[data-theme="dark"] .site-footer {
+  background: linear-gradient(135deg, #050E1C 0%, #0B2545 100%);
+}
+
+[data-theme="dark"] .hero-showcase-card {
+  background: #0E2038;
+  color: #F8FAFC;
+  border-color: #1E3A5F;
+}
+
+[data-theme="dark"] .btn-navy {
+  background: #1D4ED8;
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .btn-primary {
+  color: #0B2545;
+}
+
+[data-theme="dark"] .data-table th {
+  background: #0B2545;
+}
+
+[data-theme="dark"] .flip-card-back {
+  background: #050E1C;
 }
 
 *, *::before, *::after {
@@ -105,9 +150,8 @@ button, input, select, textarea {
 
 /* Announcement Banner */
 .announcement-bar {
-  background: linear-gradient(90deg, var(--navy) 0%, var(--navy-secondary) 100%);
+  background: linear-gradient(90deg, #0B2545 0%, #13315C 100%);
   color: #fff;
-  border-bottom: 2px solid var(--amber);
   font-size: 0.85rem;
   padding: 9px 0;
 }

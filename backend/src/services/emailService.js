@@ -1,5 +1,21 @@
 import nodemailer from 'nodemailer';
-import { runSql } from '../db.js';
+import { queryAll, runSql } from '../db.js';
+
+function getStoredEmailConfig() {
+  const rows = queryAll(
+    "SELECT key, value FROM site_settings WHERE key IN ('email_enabled','smtp_host','smtp_port','smtp_user','smtp_pass','smtp_from')"
+  );
+  const map = {};
+  for (const r of rows) map[r.key] = r.value;
+  return {
+    enabled: map.email_enabled !== 'false',
+    host: map.smtp_host || process.env.SMTP_HOST || '',
+    port: Number(map.smtp_port || process.env.SMTP_PORT || 587),
+    user: map.smtp_user || process.env.SMTP_USER || '',
+    pass: map.smtp_pass || process.env.SMTP_PASS || '',
+    from: map.smtp_from || process.env.SMTP_FROM || ''
+  };
+}
 
 function buildOrderEmailHtml({ user, order }) {
   const portalUrl = `${process.env.CLIENT_URL || 'http://localhost:5173'}/my-learning`;
@@ -65,7 +81,17 @@ function buildOrderEmailHtml({ user, order }) {
 export async function sendPurchaseConfirmationEmail({ user, order }) {
   const subject = `Enrollment Confirmed (${order.order_number}) — Fluent Personality`;
   const html = buildOrderEmailHtml({ user, order });
-  const hasSmtp = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+  const cfg = getStoredEmailConfig();
+
+  if (!cfg.enabled) {
+    runSql(
+      'INSERT INTO email_logs (to_email, subject, order_number, status) VALUES (?, ?, ?, ?)',
+      [user.email, subject, order.order_number, 'disabled_by_admin']
+    );
+    return { sent: false, mode: 'disabled_by_admin', to: user.email, subject };
+  }
+
+  const hasSmtp = Boolean(cfg.host && cfg.user && cfg.pass);
 
   if (!hasSmtp) {
     console.log(`[Email Service - Sandbox Log] To: ${user.email} | Subject: ${subject}`);
@@ -78,17 +104,17 @@ export async function sendPurchaseConfirmationEmail({ user, order }) {
 
   try {
     const transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT || 587),
-      secure: Number(process.env.SMTP_PORT || 587) === 465,
+      host: cfg.host,
+      port: cfg.port,
+      secure: cfg.port === 465,
       auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS
+        user: cfg.user,
+        pass: cfg.pass
       }
     });
 
     await transporter.sendMail({
-      from: process.env.SMTP_FROM || `"Fluent Personality" <${process.env.SMTP_USER}>`,
+      from: cfg.from || `"Fluent Personality" <${cfg.user}>`,
       to: user.email,
       subject,
       html

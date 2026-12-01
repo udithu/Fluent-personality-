@@ -376,7 +376,16 @@ export async function runSeed() {
     ['payment_sandbox_mode', 'true'],
     ['payment_key_id', ''],
     ['payment_secret_key', ''],
-    ['payment_webhook_secret', '']
+    ['payment_webhook_secret', ''],
+    ['certificate_signature_text', 'Girish Pandey'],
+    ['certificate_signature_image', ''],
+    ['certificate_signatory_title', 'Founder & Public Speaking Coach'],
+    ['email_enabled', 'true'],
+    ['smtp_host', ''],
+    ['smtp_port', '587'],
+    ['smtp_user', ''],
+    ['smtp_pass', ''],
+    ['smtp_from', 'Fluent Personality <no-reply@fluentpersonality.in>']
   ];
 
   for (const [key, value] of defaultSettings) {

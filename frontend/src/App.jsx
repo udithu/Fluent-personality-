@@ -16,6 +16,7 @@ import CartDrawer from './components/CartDrawer';
 import AuthModal from './components/AuthModal';
 import StudentPortal from './components/StudentPortal';
 import AdminPanel from './components/AdminPanel';
+import { AboutPage, PrivacyPolicyPage } from './components/StaticPages';
 import Footer from './components/Footer';
 
 const VALID_ROUTES = [
@@ -27,6 +28,8 @@ const VALID_ROUTES = [
   '/showcase',
   '/blog',
   '/contact',
+  '/about',
+  '/privacy-policy',
   '/my-learning',
   '/admin'
 ];
@@ -38,6 +41,7 @@ function normalizeRoute(pathname) {
 
 export default function App() {
   const [lang, setLang] = useState('en');
+  const [theme, setTheme] = useState(() => localStorage.getItem('fp_theme') || 'light');
   const [currentRoute, setCurrentRoute] = useState(() => normalizeRoute(window.location.pathname));
 
   const [courses, setCourses] = useState([]);
@@ -89,6 +93,11 @@ export default function App() {
     setToast(msg);
     setTimeout(() => setToast(''), 3400);
   };
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('fp_theme', theme);
+  }, [theme]);
 
   useEffect(() => {
     const onPop = () => setCurrentRoute(normalizeRoute(window.location.pathname));
@@ -255,6 +264,10 @@ export default function App() {
         return <BlogSection copy={copy} blogs={blogs} previewMode={false} />;
       case '/contact':
         return <ContactSection copy={copy} courses={courses} />;
+      case '/about':
+        return <AboutPage settings={settings} onNavigate={handleNavigate} />;
+      case '/privacy-policy':
+        return <PrivacyPolicyPage settings={settings} onNavigate={handleNavigate} />;
       case '/my-learning':
         return (
           <StudentPortal
@@ -340,6 +353,8 @@ export default function App() {
         copy={copy}
         lang={lang}
         setLang={setLang}
+        theme={theme}
+        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
         cartCount={cart.reduce((a, b) => a + b.qty, 0)}
         onOpenCart={() => setCartOpen(true)}
         user={user}
