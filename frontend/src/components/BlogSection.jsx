@@ -1,9 +1,20 @@
 import React, { useState } from 'react';
 import { ArrowRight, BookOpen, Calendar, Clock, User, X } from 'lucide-react';
 
-export default function BlogSection({ copy, blogs = [], previewMode = false, onExploreMore }) {
+export default function BlogSection({
+  copy,
+  blogs = [],
+  previewMode = false,
+  onExploreMore,
+  onActiveArticleChange
+}) {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [activeArticle, setActiveArticle] = useState(null);
+
+  const selectArticle = (article) => {
+    setActiveArticle(article);
+    if (onActiveArticleChange) onActiveArticleChange(article);
+  };
 
   const categories = ['All', ...Array.from(new Set(blogs.map((b) => b.category).filter(Boolean)))];
   const filtered = blogs.filter(
@@ -80,7 +91,7 @@ export default function BlogSection({ copy, blogs = [], previewMode = false, onE
                   <button
                     type="button"
                     className="btn btn-outline btn-sm"
-                    onClick={() => setActiveArticle(post)}
+                    onClick={() => selectArticle(post)}
                   >
                     <BookOpen size={14} /> Read Article
                   </button>
@@ -101,7 +112,7 @@ export default function BlogSection({ copy, blogs = [], previewMode = false, onE
       </div>
 
       {activeArticle && (
-        <div className="modal-backdrop" onClick={() => setActiveArticle(null)}>
+        <div className="modal-backdrop" onClick={() => selectArticle(null)}>
           <div className="modal-card" style={{ maxWidth: 780 }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 14 }}>
               <div>
@@ -119,7 +130,7 @@ export default function BlogSection({ copy, blogs = [], previewMode = false, onE
                   </span>
                 </div>
               </div>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setActiveArticle(null)}>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => selectArticle(null)}>
                 <X size={20} />
               </button>
             </div>

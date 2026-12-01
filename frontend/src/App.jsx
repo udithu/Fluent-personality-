@@ -18,6 +18,11 @@ import StudentPortal from './components/StudentPortal';
 import AdminPanel from './components/AdminPanel';
 import { AboutPage, PrivacyPolicyPage } from './components/StaticPages';
 import Footer from './components/Footer';
+import SeoHead, {
+  buildBlogPostingSchema,
+  buildCoursesSchema,
+  buildOrganizationSchema
+} from './components/SeoHead';
 
 const VALID_ROUTES = [
   '/',
@@ -88,6 +93,7 @@ export default function App() {
   const [practiceLogs, setPracticeLogs] = useState([]);
   const [orders, setOrders] = useState([]);
   const [toast, setToast] = useState('');
+  const [activeBlogArticle, setActiveBlogArticle] = useState(null);
 
   const showToast = (msg) => {
     setToast(msg);
@@ -162,6 +168,7 @@ export default function App() {
     if (window.location.pathname !== target) {
       window.history.pushState({}, '', target);
     }
+    setActiveBlogArticle(null);
     setCurrentRoute(target);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -261,7 +268,14 @@ export default function App() {
       case '/showcase':
         return <ShowcaseSection copy={copy} videos={videos} photos={gallery} />;
       case '/blog':
-        return <BlogSection copy={copy} blogs={blogs} previewMode={false} />;
+        return (
+          <BlogSection
+            copy={copy}
+            blogs={blogs}
+            previewMode={false}
+            onActiveArticleChange={setActiveBlogArticle}
+          />
+        );
       case '/contact':
         return <ContactSection copy={copy} courses={courses} />;
       case '/about':
@@ -339,6 +353,7 @@ export default function App() {
               blogs={blogs}
               previewMode={true}
               onExploreMore={() => handleNavigate('/blog')}
+              onActiveArticleChange={setActiveBlogArticle}
             />
             <FluencyQuiz copy={copy} onAddToCart={handleAddToCart} />
             <ContactSection copy={copy} courses={courses} />
@@ -347,8 +362,32 @@ export default function App() {
     }
   };
 
+  const isPrivateRoute = currentRoute === '/admin' || currentRoute === '/my-learning';
+  const orgSchema = buildOrganizationSchema(settings);
+  let seoProps = { route: currentRoute, structuredData: isPrivateRoute ? null : orgSchema };
+
+  if (activeBlogArticle) {
+    const blogSchema = buildBlogPostingSchema(activeBlogArticle, settings);
+    seoProps = {
+      route: '/blog',
+      title: `${activeBlogArticle.title} | Fluent Personality Blog`,
+      description: activeBlogArticle.excerpt || activeBlogArticle.title,
+      canonicalPath: `/blog${activeBlogArticle.slug ? `/${activeBlogArticle.slug}` : ''}`,
+      ogType: 'article',
+      ogImage: activeBlogArticle.cover_image,
+      structuredData: blogSchema ? [orgSchema, blogSchema] : orgSchema
+    };
+  } else if (currentRoute === '/courses') {
+    const coursesSchema = buildCoursesSchema(courses, settings);
+    seoProps = {
+      route: '/courses',
+      structuredData: coursesSchema ? [orgSchema, coursesSchema] : orgSchema
+    };
+  }
+
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <SeoHead {...seoProps} />
       <Header
         copy={copy}
         lang={lang}
