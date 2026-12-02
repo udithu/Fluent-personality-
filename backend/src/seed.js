@@ -344,6 +344,7 @@ export async function runSeed() {
     ['brand_name', 'Fluent Personality'],
     ['tagline', 'Think Better, Speak Better, Become Better.'],
     ['logo_url', '/logo.jpg'],
+    ['support_email', 'support@fluentpersonality.com'],
     ['trained_students_count', '18500'],
     ['announcement_active', 'true'],
     [
@@ -860,6 +861,34 @@ export async function runSeed() {
   }
   if (!adsSeeded) {
     await runSql("INSERT INTO site_settings (`key`, `value`) VALUES ('ghostchat_ads_seeded', 'true') ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)");
+  }
+
+  // Seed default About, Privacy Policy, and Cookie Policy pages (INSERT IGNORE preserves admin edits)
+  const defaultPages = [
+    [
+      'about',
+      'About Fluent Personality',
+      'Think Better, Speak Better, Become Better.',
+      `## Our Mission\nFluent Personality is an EdTech and communication coaching academy dedicated to helping students, job seekers, and working professionals overcome hesitation, master spoken & written English, and project confident leadership presence.\n\n## Core Learning Pillars\n• **Spoken English Fluency:** Break word-by-word translation habits and build spontaneous speaking confidence with 60-second daily drills.\n• **Professional English Writing:** Write clear, persuasive emails, proposals, and reports using proven corporate frameworks like BLUF.\n• **Personality & Public Speaking:** Master body language, vocal authority, interview storytelling, and stage poise under expert guidance.\n\n## Mentorship\nLearn directly with our mentors Girish Pandey, Ritu Singh, and Sweta Gupta across Free Starter and structured Paid cohorts.`
+    ],
+    [
+      'privacy-policy',
+      'Privacy Policy',
+      'How Fluent Personality protects your account, learning logs, and payment information.',
+      `## 1. Information We Collect\nWe collect only the information needed to deliver your courses and support: your name, email address, phone number (when registering or submitting an inquiry), course enrollment records, and optional Practice Lab logs.\n\n## 2. Payments & Security\nPaid course transactions are processed securely through configured payment gateways (such as Razorpay or Stripe). We never store raw credit/debit card numbers or CVV details on our servers.\n\n## 3. Microphone & Practice Lab Recordings\nBrowser microphone access in the Practice Lab or GhostChat voice notes is activated only when you explicitly click record and is used solely for your session.\n\n## 4. Automated Enrollment Emails & Inquiries\nWhen you enroll in a course, we send an automated order confirmation and course access email. Contact form inquiries are used strictly by our admissions counselors to assist you.`
+    ],
+    [
+      'cookie-policy',
+      'Cookie Policy',
+      'Details on essential cookies and local browser storage used on Fluent Personality.',
+      `## 1. What Are Cookies & Local Storage?\nCookies and browser local storage are small pieces of data stored on your device to keep you signed in, remember your preferences, and deliver a smooth learning experience.\n\n## 2. Essential Storage We Use\n• **Authentication Session (fp_token):** Keeps you securely logged in to My Learning Portal and Admin Studio.\n• **Learning Cart (fp_cart):** Preserves courses you added to your cart before checkout.\n• **GhostChat Guest ID (fp_ghostchat_guest_id):** Keeps your chosen Guest ID active in GhostChat across refreshes until you leave.\n\n## 3. Functional & Preference Storage\n• **Theme Preference (fp_theme):** Remembers your Light Mode or Dark Mode choice.\n\n## 4. Managing Your Preferences\nYou can clear or disable cookies and site storage anytime from your browser settings. Note that clearing essential storage will sign you out of your learning session.`
+    ]
+  ];
+  for (const [slug, title, subtitle, content] of defaultPages) {
+    await runSql(
+      'INSERT IGNORE INTO site_pages (slug, title, subtitle, content, updated_by) VALUES (?, ?, ?, ?, ?)',
+      [slug, title, subtitle, content, 'System']
+    );
   }
 
   await saveDb();

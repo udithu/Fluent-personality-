@@ -77,14 +77,23 @@ export default function SyllabusModal({ course, onClose, onAddToCart }) {
           </div>
           <button
             type="button"
-            className="btn btn-primary"
+            className={`btn ${course.is_coming_soon ? 'btn-outline' : 'btn-primary'}`}
+            disabled={Boolean(course.is_coming_soon)}
+            style={course.is_coming_soon ? { opacity: 0.65, cursor: 'not-allowed' } : undefined}
             onClick={() => {
+              if (course.is_coming_soon) return;
               onAddToCart(course);
               onClose();
             }}
           >
             <ShoppingCart size={16} />
-            <span>{course.is_free || course.price_inr === 0 ? 'Enroll Free Now' : 'Buy Now / Enroll'}</span>
+            <span>
+              {course.is_coming_soon
+                ? 'Coming Soon'
+                : course.is_free || course.price_inr === 0
+                ? 'Enroll Free Now'
+                : 'Buy Now / Enroll'}
+            </span>
           </button>
         </div>
       </div>

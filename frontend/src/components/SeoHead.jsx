@@ -199,6 +199,14 @@ export const ROUTE_SEO = {
     ogType: 'website',
     robots: 'index,follow'
   },
+  '/cookie-policy': {
+    title: 'Cookie Policy | Fluent Personality',
+    description:
+      'Read the Fluent Personality Cookie Policy covering essential session cookies, local storage, and theme preferences.',
+    canonicalPath: '/cookie-policy',
+    ogType: 'website',
+    robots: 'index,follow'
+  },
   '/contact': {
     title: 'Contact & Direct Course Enrollment | Fluent Personality',
     description:

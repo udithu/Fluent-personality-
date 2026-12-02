@@ -50,7 +50,13 @@ export default function Footer({ settings, onNavigate }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: '0.88rem' }}>
               <a href="/about" style={{ color: '#CBD5E1', textDecoration: 'none' }} onClick={(e) => { e.preventDefault(); onNavigate('/about'); }}>About Fluent Personality</a>
               <a href="/privacy-policy" style={{ color: '#CBD5E1', textDecoration: 'none' }} onClick={(e) => { e.preventDefault(); onNavigate('/privacy-policy'); }}>Privacy Policy</a>
-              <span>support@fluentpersonality.in</span>
+              <a href="/cookie-policy" style={{ color: '#CBD5E1', textDecoration: 'none' }} onClick={(e) => { e.preventDefault(); onNavigate('/cookie-policy'); }}>Cookie Policy</a>
+              <a
+                href={`mailto:${settings.support_email || 'support@fluentpersonality.com'}`}
+                style={{ color: '#CBD5E1', textDecoration: 'none', wordBreak: 'break-word' }}
+              >
+                {settings.support_email || 'support@fluentpersonality.com'}
+              </a>
               {offerItem && (
                 <span style={{ color: '#FCD34D', fontWeight: 700 }}>{offerItem.value}</span>
               )}

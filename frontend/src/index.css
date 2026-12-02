@@ -120,9 +120,33 @@
   border-color: var(--amber);
 }
 
+[data-theme="dark"] .tab-btn {
+  background: #0E2038;
+  color: #CBD5E1;
+  border-color: #1E3A5F;
+}
+
 [data-theme="dark"] .tab-btn.active {
   background: #1D4ED8;
   color: #FFFFFF;
+}
+
+[data-theme="dark"] .lang-toggle button.active {
+  background: #1D4ED8;
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .btn-ghost {
+  color: #CBD5E1;
+}
+
+[data-theme="dark"] .btn-ghost:hover {
+  color: #FFFFFF;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="dark"] .certificate-frame {
+  color: #0B2545;
 }
 
 *, *::before, *::after {
@@ -131,6 +155,8 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 body {
@@ -139,7 +165,8 @@ body {
   background-color: var(--cream);
   color: var(--navy);
   line-height: 1.6;
-  overflow-x: hidden;
+  overflow-x: clip;
+  max-width: 100%;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -301,7 +328,8 @@ button, input, select, textarea {
   gap: 10px;
   text-decoration: none;
   color: var(--navy);
-  flex-shrink: 0;
+  flex-shrink: 1;
+  min-width: 0;
 }
 
 .brand-logo-img {
@@ -393,7 +421,7 @@ button, input, select, textarea {
 
 .btn-primary:hover {
   background: var(--amber-hover);
-  color: var(--white);
+  color: #FFFFFF;
   transform: translateY(-1px);
 }
 
@@ -504,7 +532,7 @@ button, input, select, textarea {
 /* Hero Section */
 .hero-section {
   background: linear-gradient(135deg, var(--navy) 0%, var(--navy-secondary) 100%);
-  color: var(--white);
+  color: #FFFFFF;
   padding: 52px 0 64px;
   position: relative;
   overflow: hidden;
@@ -534,7 +562,7 @@ button, input, select, textarea {
 .hero-title {
   font-size: clamp(2.1rem, 4vw, 3.3rem);
   margin: 0 0 16px;
-  color: var(--white);
+  color: #FFFFFF;
 }
 
 .hero-title span {
@@ -957,5 +985,29 @@ button, input, select, textarea {
   }
   .section {
     padding: 44px 0;
+  }
+  .btn {
+    white-space: normal;
+    text-align: center;
+  }
+  .modal-card {
+    padding: 18px;
+  }
+}
+
+@media (max-width: 480px) {
+  .container {
+    padding: 0 14px;
+  }
+  .brand-logo-img {
+    height: 32px !important;
+    max-width: 104px;
+  }
+  .header-actions {
+    gap: 4px;
+  }
+  .header-actions .btn-sm {
+    padding: 6px 8px;
+    font-size: 0.78rem;
   }
 }

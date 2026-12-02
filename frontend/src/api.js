@@ -152,5 +152,9 @@ export const api = {
   updateGhostChatAd: (id, payload) => request(`/admin/ghostchat/ads/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteGhostChatAd: (id) => request(`/admin/ghostchat/ads/${id}`, { method: 'DELETE' }),
   getGhostChatBans: () => request('/admin/ghostchat/bans'),
-  deleteGhostChatBan: (id) => request(`/admin/ghostchat/bans/${id}`, { method: 'DELETE' })
+  deleteGhostChatBan: (id) => request(`/admin/ghostchat/bans/${id}`, { method: 'DELETE' }),
+
+  getPages: () => request('/pages'),
+  getPage: (slug) => request(`/pages/${slug}`),
+  updatePage: (slug, payload) => request(`/admin/pages/${slug}`, { method: 'PUT', body: JSON.stringify(payload) })
 };

@@ -134,15 +134,22 @@ export default function CourseCatalog({
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
                       <span className="badge badge-navy">{course.category}</span>
-                      {isFree ? (
-                        <span className="badge badge-emerald">
-                          <Zap size={12} /> FREE
-                        </span>
-                      ) : course.badge ? (
-                        <span className="badge badge-amber">
-                          <Sparkles size={12} /> {course.badge}
-                        </span>
-                      ) : null}
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                        {course.is_coming_soon && (
+                          <span className="badge badge-amber">
+                            <Clock size={12} /> Coming Soon
+                          </span>
+                        )}
+                        {isFree ? (
+                          <span className="badge badge-emerald">
+                            <Zap size={12} /> FREE
+                          </span>
+                        ) : course.badge ? (
+                          <span className="badge badge-amber">
+                            <Sparkles size={12} /> {course.badge}
+                          </span>
+                        ) : null}
+                      </div>
                     </div>
 
                     <h3 style={{ margin: '0 0 8px', fontSize: '1.22rem' }}>{title}</h3>
@@ -197,7 +204,17 @@ export default function CourseCatalog({
                         <span>Syllabus</span>
                       </button>
 
-                      {isEnrolled ? (
+                      {course.is_coming_soon ? (
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          disabled
+                          style={{ opacity: 0.65, cursor: 'not-allowed' }}
+                        >
+                          <Clock size={15} />
+                          <span>Coming Soon</span>
+                        </button>
+                      ) : isEnrolled ? (
                         <button type="button" className="btn btn-navy btn-sm" onClick={() => onViewSyllabus(course)}>
                           <Check size={15} />
                           <span>Enrolled</span>

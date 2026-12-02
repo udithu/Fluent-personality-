@@ -18,11 +18,14 @@ router.post('/', requireAuth, async (req, res) => {
 
     for (const item of items) {
       const course = await queryOne(
-        'SELECT id, title, price_inr, is_free, course_link, course_link_label FROM courses WHERE id = ?',
+        'SELECT id, title, price_inr, is_free, is_coming_soon, course_link, course_link_label FROM courses WHERE id = ?',
         [Number(item.courseId)]
       );
       if (!course) {
         return res.status(404).json({ error: `Course ID ${item.courseId} not found.` });
+      }
+      if (course.is_coming_soon) {
+        return res.status(400).json({ error: `"${course.title}" is coming soon and enrollment is not open yet.` });
       }
       const qty = Math.max(1, Number(item.qty || 1));
       const unitPrice = course.is_free ? 0 : Number(course.price_inr || 0);

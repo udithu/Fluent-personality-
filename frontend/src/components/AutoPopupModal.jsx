@@ -53,7 +53,9 @@ export default function AutoPopupModal({ settings, onNavigate }) {
       className="modal-backdrop"
       style={{
         opacity: closing ? 0 : 1,
-        transition: 'opacity 0.25s ease'
+        transition: 'opacity 0.25s ease',
+        zIndex: 95,
+        padding: 12
       }}
       onClick={dismiss}
       role="dialog"
@@ -64,8 +66,9 @@ export default function AutoPopupModal({ settings, onNavigate }) {
         className="modal-card animate-fade-up"
         style={{
           maxWidth: 500,
+          maxHeight: '90vh',
+          overflowY: 'auto',
           padding: 0,
-          overflow: 'hidden',
           position: 'relative',
           transform: closing ? 'scale(0.97)' : 'scale(1)',
           transition: 'transform 0.25s ease, opacity 0.25s ease'

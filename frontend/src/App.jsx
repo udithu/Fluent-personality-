@@ -16,7 +16,7 @@ import CartDrawer from './components/CartDrawer';
 import AuthModal from './components/AuthModal';
 import StudentPortal from './components/StudentPortal';
 import AdminPanel from './components/AdminPanel';
-import { AboutPage, PrivacyPolicyPage } from './components/StaticPages';
+import { AboutPage, CookiePolicyPage, PrivacyPolicyPage } from './components/StaticPages';
 import Footer from './components/Footer';
 import GhostChatBanner from './components/GhostChatBanner';
 import GhostChatRoom from './components/GhostChatRoom';
@@ -40,6 +40,7 @@ const VALID_ROUTES = [
   '/contact',
   '/about',
   '/privacy-policy',
+  '/cookie-policy',
   '/my-learning',
   '/admin'
 ];
@@ -188,6 +189,10 @@ export default function App() {
   };
 
   const handleAddToCart = (course) => {
+    if (course.is_coming_soon) {
+      showToast('This course is coming soon and enrollment is not open yet.');
+      return;
+    }
     if (course.is_free || course.price_inr === 0) {
       handleEnrollFree(course);
       return;
@@ -205,6 +210,10 @@ export default function App() {
   };
 
   const handleEnrollFree = async (course) => {
+    if (course.is_coming_soon) {
+      showToast('This course is coming soon and enrollment is not open yet.');
+      return;
+    }
     if (!user) {
       showToast('Please login or register quickly to unlock your Free course!');
       setAuthOpen(true);
@@ -311,6 +320,8 @@ export default function App() {
         return <AboutPage settings={settings} onNavigate={handleNavigate} />;
       case '/privacy-policy':
         return <PrivacyPolicyPage settings={settings} onNavigate={handleNavigate} />;
+      case '/cookie-policy':
+        return <CookiePolicyPage settings={settings} onNavigate={handleNavigate} />;
       case '/my-learning':
         return (
           <StudentPortal

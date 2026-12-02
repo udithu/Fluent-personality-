@@ -48,6 +48,7 @@ function formatCourse(row) {
     syllabus: safeJsonParse(row.syllabus_json, []),
     outcomes: safeJsonParse(row.outcomes_json, []),
     is_featured: Boolean(row.is_featured),
+    is_coming_soon: Boolean(row.is_coming_soon),
     created_at: row.created_at
   };
 }
@@ -125,7 +126,8 @@ router.post('/', requireAuth, requireAdmin, async (req, res) => {
       highlights = [],
       syllabus = [],
       outcomes = [],
-      is_featured = false
+      is_featured = false,
+      is_coming_soon = false
     } = req.body || {};
 
     if (!title || !category || !level || !duration || !short_desc) {
@@ -170,8 +172,8 @@ router.post('/', requireAuth, requireAdmin, async (req, res) => {
         slug, title, title_hi, category, level, duration, price_inr, original_price_inr,
         is_free, course_link, course_link_label, course_links_json, course_images_json, course_videos_json,
         badge, short_desc, short_desc_hi, highlights_json, syllabus_json, outcomes_json,
-        comparison_json, is_featured
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '{}', ?)`,
+        comparison_json, is_featured, is_coming_soon
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '{}', ?, ?)`,
       [
         finalSlug,
         title,
@@ -193,7 +195,8 @@ router.post('/', requireAuth, requireAdmin, async (req, res) => {
         JSON.stringify(highlights),
         JSON.stringify(syllabus),
         JSON.stringify(outcomes),
-        is_featured ? 1 : 0
+        is_featured ? 1 : 0,
+        is_coming_soon ? 1 : 0
       ]
     );
 
@@ -264,7 +267,7 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res) => {
         price_inr = ?, original_price_inr = ?, is_free = ?, course_link = ?, course_link_label = ?,
         course_links_json = ?, course_images_json = ?, course_videos_json = ?,
         badge = ?, short_desc = ?, short_desc_hi = ?,
-        highlights_json = ?, syllabus_json = ?, outcomes_json = ?, is_featured = ?
+        highlights_json = ?, syllabus_json = ?, outcomes_json = ?, is_featured = ?, is_coming_soon = ?
        WHERE id = ?`,
       [
         body.title ?? existing.title,
@@ -287,6 +290,7 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res) => {
         body.syllabus ? JSON.stringify(body.syllabus) : existing.syllabus_json,
         body.outcomes ? JSON.stringify(body.outcomes) : existing.outcomes_json,
         body.is_featured !== undefined ? (body.is_featured ? 1 : 0) : existing.is_featured,
+        body.is_coming_soon !== undefined ? (body.is_coming_soon ? 1 : 0) : (existing.is_coming_soon || 0),
         id
       ]
     );

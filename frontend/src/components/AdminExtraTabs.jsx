@@ -14,6 +14,7 @@ import {
   Trash2
 } from 'lucide-react';
 import { api } from '../api';
+import { RichPageContent } from './StaticPages';
 
 export default function AdminExtraTabs({ tab, onRefreshAll, notify }) {
   // Topics state
@@ -64,6 +65,15 @@ export default function AdminExtraTabs({ tab, onRefreshAll, notify }) {
   // Bin (Trash) state
   const [binItems, setBinItems] = useState([]);
 
+  // Pages / Legal CMS state
+  const [cmsPages, setCmsPages] = useState([]);
+  const [selectedSlug, setSelectedSlug] = useState('about');
+  const [pageTitle, setPageTitle] = useState('');
+  const [pageSubtitle, setPageSubtitle] = useState('');
+  const [pageContent, setPageContent] = useState('');
+  const [pagePreview, setPagePreview] = useState(false);
+  const [savingPage, setSavingPage] = useState(false);
+
   const loadTabData = useCallback(async () => {
     try {
       if (tab === 'topics') {
@@ -85,6 +95,17 @@ export default function AdminExtraTabs({ tab, onRefreshAll, notify }) {
       } else if (tab === 'bin') {
         const res = await api.getBinItems();
         setBinItems(res.items || []);
+      } else if (tab === 'pages') {
+        const res = await api.getPages();
+        const list = res.pages || [];
+        setCmsPages(list);
+        const found = list.find((p) => p.slug === selectedSlug) || list[0];
+        if (found) {
+          setSelectedSlug(found.slug);
+          setPageTitle(found.title || '');
+          setPageSubtitle(found.subtitle || '');
+          setPageContent(found.content || '');
+        }
       }
     } catch (err) {
       notify(err.message || 'Failed to load data.');
@@ -880,6 +901,115 @@ export default function AdminExtraTabs({ tab, onRefreshAll, notify }) {
               </div>
             ))}
           </div>
+        )}
+      </div>
+    );
+  }
+
+  if (tab === 'pages') {
+    const selectCmsPage = (slug) => {
+      setSelectedSlug(slug);
+      const found = cmsPages.find((p) => p.slug === slug);
+      setPageTitle(found?.title || '');
+      setPageSubtitle(found?.subtitle || '');
+      setPageContent(found?.content || '');
+    };
+
+    const handleSaveCmsPage = async (e) => {
+      e.preventDefault();
+      setSavingPage(true);
+      try {
+        await api.updatePage(selectedSlug, {
+          title: pageTitle,
+          subtitle: pageSubtitle,
+          content: pageContent
+        });
+        notify(`Saved "${pageTitle}" (${selectedSlug}) to MySQL database!`);
+        await loadTabData();
+      } catch (err) {
+        notify(err.message);
+      } finally {
+        setSavingPage(false);
+      }
+    };
+
+    return (
+      <div className="card">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
+          <div>
+            <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <FileText size={18} color="var(--amber-hover)" /> Pages / Legal CMS Editor
+            </h3>
+            <p style={{ margin: '4px 0 0', fontSize: '0.86rem', color: 'var(--slate)' }}>
+              Edit About, Privacy Policy, and Cookie Policy pages dynamically with Live Preview.
+            </p>
+          </div>
+          <button
+            type="button"
+            className={`btn btn-sm ${pagePreview ? 'btn-primary' : 'btn-outline'}`}
+            onClick={() => setPagePreview((v) => !v)}
+          >
+            {pagePreview ? 'Back to Editor' : 'Live Preview'}
+          </button>
+        </div>
+
+        <div className="filter-pills" style={{ marginBottom: 18 }}>
+          {[
+            { slug: 'about', label: 'About (/about)' },
+            { slug: 'privacy-policy', label: 'Privacy Policy (/privacy-policy)' },
+            { slug: 'cookie-policy', label: 'Cookie Policy (/cookie-policy)' }
+          ].map((item) => (
+            <button
+              key={item.slug}
+              type="button"
+              className={`filter-pill ${selectedSlug === item.slug ? 'active' : ''}`}
+              onClick={() => selectCmsPage(item.slug)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        {pagePreview ? (
+          <div className="card" style={{ background: 'var(--cream)' }}>
+            <h2 style={{ marginTop: 0 }}>{pageTitle}</h2>
+            {pageSubtitle && <p style={{ color: 'var(--slate)' }}>{pageSubtitle}</p>}
+            <RichPageContent content={pageContent} />
+          </div>
+        ) : (
+          <form onSubmit={handleSaveCmsPage} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div>
+              <label className="label">Page Title</label>
+              <input className="input" required value={pageTitle} onChange={(e) => setPageTitle(e.target.value)} />
+            </div>
+            <div>
+              <label className="label">Subtitle / Summary</label>
+              <input className="input" value={pageSubtitle} onChange={(e) => setPageSubtitle(e.target.value)} />
+            </div>
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 6 }}>
+                <label className="label" style={{ marginBottom: 0 }}>Main Content (supports ## Headings, **Bold**, • Bullets, [Links](url))</label>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => setPageContent((p) => `${p}\n\n## Section Heading\n`)}>+ Heading</button>
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => setPageContent((p) => `${p}**Bold Text**`)}>+ Bold</button>
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => setPageContent((p) => `${p}\n• Bullet point`)}>+ Bullet</button>
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => setPageContent((p) => `${p}[Contact Support](mailto:support@fluentpersonality.com)`)}>+ Support Link</button>
+                </div>
+              </div>
+              <textarea
+                className="input"
+                rows={12}
+                required
+                value={pageContent}
+                onChange={(e) => setPageContent(e.target.value)}
+              />
+            </div>
+            <div>
+              <button type="submit" className="btn btn-primary" disabled={savingPage}>
+                <Save size={15} /> {savingPage ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
         )}
       </div>
     );

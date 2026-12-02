@@ -73,6 +73,7 @@ export default function AdminPanel({
   // Settings, Announcement, Auto-Popup, Hero Highlights & Socials
   const [logoUrl, setLogoUrl] = useState(settings.logo_url || '/logo.jpg');
   const [tagline, setTagline] = useState(settings.tagline || '');
+  const [supportEmail, setSupportEmail] = useState(settings.support_email || 'support@fluentpersonality.com');
   const [trainedCount, setTrainedCount] = useState(settings.trained_students_count || 18500);
   const [bannerActive, setBannerActive] = useState(Boolean(settings.announcement_active));
   const [bannerText, setBannerText] = useState(settings.announcement_text || '');
@@ -117,6 +118,7 @@ export default function AdminPanel({
   const [courseLevel, setCourseLevel] = useState('All Levels');
   const [courseDuration, setCourseDuration] = useState('6 Weeks');
   const [courseIsFree, setCourseIsFree] = useState(false);
+  const [courseIsComingSoon, setCourseIsComingSoon] = useState(false);
   const [coursePrice, setCoursePrice] = useState(2999);
   const [courseLink, setCourseLink] = useState('');
   const [courseLinkLabel, setCourseLinkLabel] = useState('Open Course / Join Class');
@@ -185,6 +187,7 @@ export default function AdminPanel({
   useEffect(() => {
     setLogoUrl(settings.logo_url || '/logo.jpg');
     setTagline(settings.tagline || '');
+    setSupportEmail(settings.support_email || 'support@fluentpersonality.com');
     setTrainedCount(settings.trained_students_count || 18500);
     setBannerActive(Boolean(settings.announcement_active));
     setBannerText(settings.announcement_text || '');
@@ -511,6 +514,7 @@ export default function AdminPanel({
       await api.updateSettings({
         logo_url: logoUrl,
         tagline,
+        support_email: supportEmail,
         trained_students_count: Number(trainedCount),
         announcement_active: bannerActive,
         announcement_text: bannerText,
@@ -542,6 +546,7 @@ export default function AdminPanel({
     setCourseLevel('All Levels');
     setCourseDuration('6 Weeks');
     setCourseIsFree(false);
+    setCourseIsComingSoon(false);
     setCoursePrice(2999);
     setCourseLink('');
     setCourseLinkLabel('Open Course / Join Class');
@@ -560,6 +565,7 @@ export default function AdminPanel({
         level: courseLevel,
         duration: courseDuration,
         is_free: courseIsFree,
+        is_coming_soon: courseIsComingSoon,
         price_inr: courseIsFree ? 0 : Number(coursePrice),
         original_price_inr: courseIsFree ? 999 : Math.round(Number(coursePrice) * 1.4),
         course_link: courseLink,
@@ -846,6 +852,9 @@ export default function AdminPanel({
           <button type="button" className={`tab-btn ${tab === 'ghostchat' ? 'active' : ''}`} onClick={() => setTab('ghostchat')}>
             <MessageCircle size={15} /> Live Chat Ads
           </button>
+          <button type="button" className={`tab-btn ${tab === 'pages' ? 'active' : ''}`} onClick={() => setTab('pages')}>
+            <FileText size={15} /> Pages / Legal CMS
+          </button>
           <button type="button" className={`tab-btn ${tab === 'bin' ? 'active' : ''}`} onClick={() => setTab('bin')}>
             <Trash2 size={15} /> Bin (Trash)
           </button>
@@ -1056,6 +1065,16 @@ export default function AdminPanel({
               <div>
                 <label className="label">Brand Tagline</label>
                 <input className="input" value={tagline} onChange={(e) => setTagline(e.target.value)} />
+              </div>
+              <div>
+                <label className="label">Footer Support Email</label>
+                <input
+                  className="input"
+                  type="email"
+                  value={supportEmail}
+                  onChange={(e) => setSupportEmail(e.target.value)}
+                  placeholder="support@fluentpersonality.com"
+                />
               </div>
               <div>
                 <label className="label">Logo Image URL or Upload</label>
@@ -1304,10 +1323,14 @@ export default function AdminPanel({
                   <input className="input" value={courseDuration} onChange={(e) => setCourseDuration(e.target.value)} placeholder="Duration" />
                 </div>
                 <input className="input" value={courseLevel} onChange={(e) => setCourseLevel(e.target.value)} placeholder="Level (e.g. All Levels)" />
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, cursor: 'pointer' }}>
                     <input type="checkbox" checked={courseIsFree} onChange={(e) => setCourseIsFree(e.target.checked)} />
                     Mark as FREE Course
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, cursor: 'pointer', color: 'var(--amber-hover)' }}>
+                    <input type="checkbox" checked={courseIsComingSoon} onChange={(e) => setCourseIsComingSoon(e.target.checked)} />
+                    Coming Soon (Disable Enrollment)
                   </label>
                   {!courseIsFree && (
                     <input className="input" style={{ maxWidth: 140 }} type="number" value={coursePrice} onChange={(e) => setCoursePrice(e.target.value)} placeholder="Price ₹" />
@@ -1380,12 +1403,27 @@ export default function AdminPanel({
                 {courses.map((c) => (
                   <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: 10, borderRadius: 10, background: 'var(--cream)' }}>
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>{c.title}</div>
+                      <div style={{ fontWeight: 700, fontSize: '0.88rem', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span>{c.title}</span>
+                        {c.is_coming_soon && <span className="badge badge-amber">Coming Soon</span>}
+                      </div>
                       <div style={{ fontSize: '0.78rem', color: 'var(--slate)' }}>
                         {c.category} • {c.is_free || c.price_inr === 0 ? 'FREE' : `₹${c.price_inr}`}
                       </div>
                     </div>
-                    <div style={{ display: 'flex', gap: 4 }}>
+                    <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${c.is_coming_soon ? 'btn-primary' : 'btn-outline'}`}
+                        title="Toggle Coming Soon status"
+                        onClick={async () => {
+                          await api.updateCourse(c.id, { is_coming_soon: !c.is_coming_soon });
+                          notify(c.is_coming_soon ? `"${c.title}" is now Live for enrollment.` : `"${c.title}" marked as Coming Soon.`);
+                          onRefreshAll();
+                        }}
+                      >
+                        {c.is_coming_soon ? 'Make Live' : 'Coming Soon'}
+                      </button>
                       <button
                         type="button"
                         className="btn btn-ghost btn-sm"
@@ -1397,6 +1435,7 @@ export default function AdminPanel({
                           setCourseLevel(c.level);
                           setCourseDuration(c.duration);
                           setCourseIsFree(Boolean(c.is_free || c.price_inr === 0));
+                          setCourseIsComingSoon(Boolean(c.is_coming_soon));
                           setCoursePrice(c.price_inr || 2999);
                           setCourseLink(c.course_link || '');
                           setCourseLinkLabel(c.course_link_label || 'Open Course / Join Class');

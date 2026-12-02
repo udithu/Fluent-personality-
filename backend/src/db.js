@@ -71,6 +71,7 @@ export async function initDb() {
       outcomes_json LONGTEXT NOT NULL,
       comparison_json LONGTEXT NOT NULL,
       is_featured TINYINT(1) NOT NULL DEFAULT 0,
+      is_coming_soon TINYINT(1) NOT NULL DEFAULT 0,
       created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
@@ -319,6 +320,16 @@ export async function initDb() {
       badge_text VARCHAR(64) DEFAULT 'Sponsored',
       is_active TINYINT(1) NOT NULL DEFAULT 1,
       created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+    `CREATE TABLE IF NOT EXISTS site_pages (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      slug VARCHAR(64) NOT NULL UNIQUE,
+      title VARCHAR(255) NOT NULL,
+      subtitle TEXT,
+      content LONGTEXT NOT NULL,
+      last_updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_by VARCHAR(191) DEFAULT 'System'
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
   ];
 
@@ -329,6 +340,7 @@ export async function initDb() {
   // Safe migrations for pre-existing MySQL tables
   const columnMigrations = [
     ['courses', 'is_free', 'TINYINT(1) NOT NULL DEFAULT 0'],
+    ['courses', 'is_coming_soon', 'TINYINT(1) NOT NULL DEFAULT 0'],
     ['courses', 'course_link', 'TEXT'],
     ['courses', 'course_link_label', "VARCHAR(255) DEFAULT 'Open Course / Join Class'"],
     ['courses', 'course_links_json', 'LONGTEXT'],
