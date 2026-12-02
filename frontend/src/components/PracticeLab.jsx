@@ -76,6 +76,65 @@ const VOCAB_CARDS = [
   }
 ];
 
+const MULTI_WORD_FILLERS = [
+  'at the end of the day',
+  'you know',
+  'i mean',
+  'kind of',
+  'sort of'
+];
+
+const SINGLE_WORD_FILLERS = [
+  'um',
+  'uh',
+  'er',
+  'ah',
+  'like',
+  'actually',
+  'basically',
+  'literally',
+  'so',
+  'well',
+  'right',
+  'okay',
+  'hmm',
+  'mhm'
+];
+
+function analyzeFillerWords(rawText) {
+  const text = String(rawText || '').trim();
+  if (!text) return { total: 0, breakdown: [] };
+
+  const counts = {};
+  let remaining = text.toLowerCase();
+
+  for (const phrase of MULTI_WORD_FILLERS) {
+    const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`(?<![a-z0-9-])${escaped}(?![a-z0-9-])`, 'gi');
+    remaining = remaining.replace(re, (m) => {
+      const key = m.toLowerCase();
+      counts[key] = (counts[key] || 0) + 1;
+      return ' ';
+    });
+  }
+
+  const singleRe = new RegExp(
+    `(?<![a-z0-9-])(${SINGLE_WORD_FILLERS.join('|')})(?![a-z0-9-])`,
+    'gi'
+  );
+  const singleMatches = remaining.match(singleRe) || [];
+  for (const m of singleMatches) {
+    const key = m.toLowerCase();
+    counts[key] = (counts[key] || 0) + 1;
+  }
+
+  const breakdown = Object.entries(counts)
+    .sort((a, b) => b[1] - a[1])
+    .map(([word, count]) => ({ word, count }));
+  const total = breakdown.reduce((sum, item) => sum + item.count, 0);
+  return { total, breakdown };
+}
+
 export default function PracticeLab({
   copy,
   user,
@@ -105,6 +164,8 @@ export default function PracticeLab({
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
   const timerRef = useRef(null);
+  const recognitionRef = useRef(null);
+  const baseNotesRef = useRef('');
 
   // Writing state
   const [writingPrompt, setWritingPrompt] = useState(WRITING_TEMPLATES[0].prompt);
@@ -140,8 +201,42 @@ export default function PracticeLab({
   useEffect(() => {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {
+          // ignore cleanup error
+        }
+      }
     };
   }, []);
+
+  const startSpeechRecognition = () => {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) return;
+    try {
+      const rec = new SpeechRec();
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.lang = 'en-US';
+      baseNotesRef.current = spokenNotes.trim();
+      rec.onresult = (event) => {
+        let transcript = '';
+        for (let i = 0; i < event.results.length; i += 1) {
+          transcript += event.results[i][0].transcript + ' ';
+        }
+        const combined = [baseNotesRef.current, transcript.trim()].filter(Boolean).join(' ');
+        setSpokenNotes(combined);
+      };
+      rec.onerror = () => {
+        // Non-fatal: audio recording & manual transcript still work
+      };
+      recognitionRef.current = rec;
+      rec.start();
+    } catch {
+      // SpeechRecognition unavailable; continue with audio recording
+    }
+  };
 
   const startRecording = async () => {
     setSpeakStatus('');
@@ -149,6 +244,7 @@ export default function PracticeLab({
     setAudioData('');
     setElapsedSec(0);
     setSecondsLeft(60);
+    startSpeechRecognition();
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -205,17 +301,27 @@ export default function PracticeLab({
       clearInterval(timerRef.current);
       timerRef.current = null;
     }
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore stop error
+      }
+      recognitionRef.current = null;
+    }
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       mediaRecorderRef.current.stop();
     }
     setRecording(false);
   };
 
-  // Compute speaking metrics
+  // Compute speaking metrics dynamically on every transcript/notes or timer update
   const noteWords = spokenNotes.trim() ? spokenNotes.trim().split(/\s+/).length : 0;
-  const fillerMatches = spokenNotes.match(/\b(um|uh|like|actually|basically|you know)\b/gi) || [];
-  const durationUsed = Math.max(1, elapsedSec || (60 - secondsLeft));
-  const estimatedWpm = noteWords > 0 ? Math.round((noteWords / durationUsed) * 60) : elapsedSec > 5 ? 124 : 0;
+  const fillerAnalysis = analyzeFillerWords(spokenNotes);
+  const fillerCount = fillerAnalysis.total;
+  const durationUsed = elapsedSec > 0 ? elapsedSec : Math.max(0, 60 - secondsLeft);
+  const wpmBaseSec = durationUsed > 0 ? durationUsed : Math.max(5, Math.round(noteWords / 2));
+  const estimatedWpm = noteWords > 0 ? Math.round((noteWords / wpmBaseSec) * 60) : elapsedSec > 5 ? 124 : 0;
 
   const handleSaveSpeaking = async () => {
     if (!user) {
@@ -233,7 +339,7 @@ export default function PracticeLab({
         metrics: {
           durationSec: durationUsed,
           estimatedWpm,
-          fillerCount: fillerMatches.length
+          fillerCount
         },
         audioData
       });
@@ -385,12 +491,21 @@ export default function PracticeLab({
                     <div style={{ fontSize: '0.78rem', color: 'var(--slate)' }}>Est. WPM</div>
                   </div>
                   <div className="card" style={{ padding: 14, textAlign: 'center' }}>
-                    <div style={{ fontSize: '1.35rem', fontWeight: 800, color: fillerMatches.length > 2 ? 'var(--rose)' : 'var(--emerald)' }}>
-                      {fillerMatches.length}
+                    <div style={{ fontSize: '1.35rem', fontWeight: 800, color: fillerCount > 2 ? 'var(--rose)' : fillerCount > 0 ? 'var(--amber-hover)' : 'var(--emerald)' }}>
+                      {fillerCount}
                     </div>
                     <div style={{ fontSize: '0.78rem', color: 'var(--slate)' }}>Filler Words</div>
                   </div>
                 </div>
+                {fillerAnalysis.breakdown.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+                    {fillerAnalysis.breakdown.map((item) => (
+                      <span key={item.word} className="badge badge-amber" style={{ fontSize: '0.75rem' }}>
+                        {item.word}: {item.count}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <p style={{ fontSize: '0.88rem', color: 'var(--slate)', margin: 0 }}>
                   Tip: Aim for <strong>115–145 WPM</strong> with deliberate 1-second pauses instead of saying “um” or “actually”.
                 </p>
@@ -411,7 +526,7 @@ export default function PracticeLab({
         )}
 
         {tab === 'writing' && (
-          <div className="card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 28 }}>
+          <div className="card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 28 }}>
             <div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
                 {WRITING_TEMPLATES.map((tpl) => (
