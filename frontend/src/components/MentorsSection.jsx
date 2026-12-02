@@ -3,7 +3,7 @@ import { Award } from 'lucide-react';
 
 export default function MentorsSection({ copy, mentors = [] }) {
   return (
-    <section className="section" id="mentors" style={{ background: '#FFFFFF', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
+    <section className="section" id="mentors" style={{ background: 'var(--surface-alt)', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
       <div className="container">
         <div className="section-header">
           <div>

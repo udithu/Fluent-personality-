@@ -114,6 +114,43 @@ export const api = {
   getPracticeLogs: () => request('/practice'),
   savePracticeLog: (payload) => request('/practice', { method: 'POST', body: JSON.stringify(payload) }),
 
+  getQuizQuestions: () => request('/quiz/questions'),
+  addQuizQuestion: (payload) => request('/quiz/questions', { method: 'POST', body: JSON.stringify(payload) }),
+  updateQuizQuestion: (id, payload) => request(`/quiz/questions/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteQuizQuestion: (id) => request(`/quiz/questions/${id}`, { method: 'DELETE' }),
   submitQuiz: (answers, goal) =>
-    request('/quiz/submit', { method: 'POST', body: JSON.stringify({ answers, goal }) })
+    request('/quiz/submit', { method: 'POST', body: JSON.stringify({ answers, goal }) }),
+
+  getTopics: () => request('/topics'),
+  addTopic: (payload) => request('/admin/topics', { method: 'POST', body: JSON.stringify(payload) }),
+  updateTopic: (id, payload) => request(`/admin/topics/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteTopic: (id) => request(`/admin/topics/${id}`, { method: 'DELETE' }),
+
+  getCategories: () => request('/categories'),
+  addCategory: (payload) => request('/admin/categories', { method: 'POST', body: JSON.stringify(payload) }),
+  updateCategory: (id, payload) => request(`/admin/categories/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteCategory: (id) => request(`/admin/categories/${id}`, { method: 'DELETE' }),
+
+  getMaterials: (page = 1, limit = 5) => request(`/materials?page=${page}&limit=${limit}`),
+  addMaterial: (payload) => request('/admin/materials', { method: 'POST', body: JSON.stringify(payload) }),
+  updateMaterial: (id, payload) => request(`/admin/materials/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteMaterial: (id) => request(`/admin/materials/${id}`, { method: 'DELETE' }),
+
+  getBinItems: () => request('/admin/bin'),
+  restoreBinItem: (id) => request(`/admin/bin/${id}/restore`, { method: 'POST' }),
+  deleteBinItem: (id) => request(`/admin/bin/${id}`, { method: 'DELETE' }),
+  clearBin: () => request('/admin/bin/clear', { method: 'DELETE' }),
+
+  getGhostChatStatus: () => request('/ghostchat/status'),
+  joinGhostChat: (payload) => request('/ghostchat/join', { method: 'POST', body: JSON.stringify(payload) }),
+  getGhostChatMessages: (guestId) =>
+    request(`/ghostchat/messages${guestId ? `?guestId=${encodeURIComponent(guestId)}` : ''}`),
+  sendGhostChatMessage: (payload) =>
+    request('/ghostchat/messages', { method: 'POST', body: JSON.stringify(payload) }),
+  getGhostChatAds: () => request('/ghostchat/ads'),
+  addGhostChatAd: (payload) => request('/admin/ghostchat/ads', { method: 'POST', body: JSON.stringify(payload) }),
+  updateGhostChatAd: (id, payload) => request(`/admin/ghostchat/ads/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteGhostChatAd: (id) => request(`/admin/ghostchat/ads/${id}`, { method: 'DELETE' }),
+  getGhostChatBans: () => request('/admin/ghostchat/bans'),
+  deleteGhostChatBan: (id) => request(`/admin/ghostchat/bans/${id}`, { method: 'DELETE' })
 };

@@ -18,6 +18,9 @@ import StudentPortal from './components/StudentPortal';
 import AdminPanel from './components/AdminPanel';
 import { AboutPage, PrivacyPolicyPage } from './components/StaticPages';
 import Footer from './components/Footer';
+import GhostChatBanner from './components/GhostChatBanner';
+import GhostChatRoom from './components/GhostChatRoom';
+import SpeakingMaterialPage from './components/SpeakingMaterialPage';
 import SeoHead, {
   buildBlogPostingSchema,
   buildCoursesSchema,
@@ -32,6 +35,8 @@ const VALID_ROUTES = [
   '/mentors',
   '/showcase',
   '/blog',
+  '/speaking-material',
+  '/chat',
   '/contact',
   '/about',
   '/privacy-policy',
@@ -50,6 +55,9 @@ export default function App() {
   const [currentRoute, setCurrentRoute] = useState(() => normalizeRoute(window.location.pathname));
 
   const [courses, setCourses] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [speakingTopics, setSpeakingTopics] = useState([]);
+  const [quizQuestions, setQuizQuestions] = useState([]);
   const [mentors, setMentors] = useState([]);
   const [videos, setVideos] = useState([]);
   const [gallery, setGallery] = useState([]);
@@ -117,14 +125,17 @@ export default function App() {
 
   const loadPublicData = useCallback(async () => {
     try {
-      const [cRes, sRes, mRes, vRes, gRes, vocRes, bRes] = await Promise.all([
+      const [cRes, sRes, mRes, vRes, gRes, vocRes, bRes, catRes, topRes, quizRes] = await Promise.all([
         api.getCourses(),
         api.getSettings(),
         api.getMentors(),
         api.getStudentVideos(),
         api.getGallery(),
         api.getVocabulary(),
-        api.getBlogs(false)
+        api.getBlogs(false),
+        api.getCategories().catch(() => ({ categories: [] })),
+        api.getTopics().catch(() => ({ topics: [] })),
+        api.getQuizQuestions().catch(() => ({ questions: [] }))
       ]);
       setCourses(cRes.courses || []);
       if (sRes.settings) setSettings((prev) => ({ ...prev, ...sRes.settings }));
@@ -133,6 +144,9 @@ export default function App() {
       setGallery(gRes.photos || []);
       setVocabulary(vocRes.words || []);
       setBlogs(bRes.blogs || []);
+      setCategories(catRes.categories || []);
+      setSpeakingTopics(topRes.topics || []);
+      setQuizQuestions(quizRes.questions || []);
     } catch (err) {
       console.error('Failed to load site data:', err);
     }
@@ -193,12 +207,16 @@ export default function App() {
       return;
     }
     try {
-      await api.createOrder({
+      const res = await api.createOrder({
         items: [{ courseId: course.id, qty: 1 }],
         paymentMethod: 'free_enrollment'
       });
       await loadUserData();
-      showToast(`Enrolled FREE in "${course.title.split(':')[0]}"! Confirmation email sent.`);
+      if (res?.alreadyEnrolled) {
+        showToast(`You are already enrolled in "${course.title.split(':')[0]}"!`);
+      } else {
+        showToast(`Enrolled FREE in "${course.title.split(':')[0]}"! Confirmation email sent.`);
+      }
       handleNavigate('/my-learning');
     } catch (err) {
       showToast(err.message);
@@ -239,6 +257,7 @@ export default function App() {
             copy={copy}
             lang={lang}
             courses={courses}
+            categories={categories}
             selectedCategory={selectedCategory}
             setSelectedCategory={setSelectedCategory}
             searchQuery={searchQuery}
@@ -255,6 +274,7 @@ export default function App() {
             copy={copy}
             user={user}
             vocabCards={vocabulary}
+            speakingTopics={speakingTopics}
             masteredWords={masteredWords}
             onMasteredChange={() => loadUserData()}
             onRequireAuth={() => setAuthOpen(true)}
@@ -262,7 +282,11 @@ export default function App() {
           />
         );
       case '/quiz':
-        return <FluencyQuiz copy={copy} onAddToCart={handleAddToCart} />;
+        return <FluencyQuiz copy={copy} questions={quizQuestions} onAddToCart={handleAddToCart} />;
+      case '/speaking-material':
+        return <SpeakingMaterialPage />;
+      case '/chat':
+        return <GhostChatRoom onNavigate={handleNavigate} />;
       case '/mentors':
         return <MentorsSection copy={copy} mentors={mentors} />;
       case '/showcase':
@@ -301,6 +325,7 @@ export default function App() {
           <AdminPanel
             user={user}
             courses={courses}
+            categories={categories}
             mentors={mentors}
             videos={videos}
             gallery={gallery}
@@ -324,10 +349,12 @@ export default function App() {
         return (
           <>
             <Hero copy={copy} settings={settings} onNavigate={handleNavigate} />
+            <GhostChatBanner onOpenChat={() => handleNavigate('/chat')} />
             <CourseCatalog
               copy={copy}
               lang={lang}
               courses={courses}
+              categories={categories}
               selectedCategory={selectedCategory}
               setSelectedCategory={setSelectedCategory}
               searchQuery={searchQuery}
@@ -343,6 +370,7 @@ export default function App() {
               copy={copy}
               user={user}
               vocabCards={vocabulary}
+              speakingTopics={speakingTopics}
               masteredWords={masteredWords}
               onMasteredChange={() => loadUserData()}
               onRequireAuth={() => setAuthOpen(true)}
@@ -355,7 +383,7 @@ export default function App() {
               onExploreMore={() => handleNavigate('/blog')}
               onActiveArticleChange={setActiveBlogArticle}
             />
-            <FluencyQuiz copy={copy} onAddToCart={handleAddToCart} />
+            <FluencyQuiz copy={copy} questions={quizQuestions} onAddToCart={handleAddToCart} />
             <ContactSection copy={copy} courses={courses} />
           </>
         );

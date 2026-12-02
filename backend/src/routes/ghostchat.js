@@ -1,0 +1,307 @@
+import express from 'express';
+import { queryAll, queryOne, runSql } from '../db.js';
+import { requireAuth, requireAdmin } from '../middleware/auth.js';
+
+const router = express.Router();
+
+// Ephemeral in-memory rolling buffer (max 50 messages, NEVER persisted to DB/disk)
+const MAX_MESSAGES = 50;
+const liveMessages = [];
+const activeUsers = new Map(); // guestId -> { guestId, lastSeen }
+
+// Strict sexual/NSFW & spam moderation patterns
+const NSFW_PATTERNS = [
+  /\b(porn|xxx|nsfw|nude|nudes|naked|sex|sexual|hentai|erotic|blowjob|handjob|dick|cock|pussy|boobs|tits|vagina|penis|cum|orgasm|masturbate|horny|slut|whore|bitch|escort|onlyfans|camgirl|fuck|fucking)\b/i
+];
+
+const SPAM_PATTERNS = [
+  /(https?:\/\/\S+){3,}/i,
+  /(.)\1{9,}/i,
+  /\b(free\s*crypto|earn\s*\$\d+|click\s*here\s*to\s*win|whatsapp\s*me\s*for\s*loan|telegram\s*signal|casino|betting\s*tips)\b/i
+];
+
+function getClientIp(req) {
+  const fwd = req.headers['x-forwarded-for'];
+  if (fwd && typeof fwd === 'string') {
+    return fwd.split(',')[0].trim();
+  }
+  return req.ip || req.socket?.remoteAddress || '127.0.0.1';
+}
+
+async function getActiveIpBan(ip) {
+  await runSql('DELETE FROM ghostchat_bans WHERE expires_at <= NOW()');
+  return queryOne('SELECT * FROM ghostchat_bans WHERE ip = ? AND expires_at > NOW()', [ip]);
+}
+
+async function banIpFor24Hours(ip, reason) {
+  await runSql(
+    `INSERT INTO ghostchat_bans (ip, reason, expires_at)
+     VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 24 HOUR))
+     ON DUPLICATE KEY UPDATE
+       reason = VALUES(reason),
+       expires_at = DATE_ADD(NOW(), INTERVAL 24 HOUR)`,
+    [ip, reason]
+  );
+  return getActiveIpBan(ip);
+}
+
+function checkModeration(text) {
+  const str = String(text || '');
+  for (const re of NSFW_PATTERNS) {
+    if (re.test(str)) {
+      return { blocked: true, reason: 'Sexual / NSFW content is strictly prohibited in GhostChat.' };
+    }
+  }
+  for (const re of SPAM_PATTERNS) {
+    if (re.test(str)) {
+      return { blocked: true, reason: 'Spam or promotional flooding is strictly prohibited in GhostChat.' };
+    }
+  }
+  return { blocked: false };
+}
+
+function pruneActiveUsers() {
+  const cutoff = Date.now() - 10 * 60 * 1000;
+  for (const [k, v] of activeUsers.entries()) {
+    if (v.lastSeen < cutoff) activeUsers.delete(k);
+  }
+}
+
+router.get('/status', async (req, res) => {
+  try {
+    const ip = getClientIp(req);
+    const ban = await getActiveIpBan(ip);
+    const ads = await queryAll('SELECT * FROM ghostchat_ads WHERE is_active = 1 ORDER BY id DESC');
+    pruneActiveUsers();
+    res.json({
+      banned: Boolean(ban),
+      expiresAt: ban?.expires_at || null,
+      reason: ban?.reason || '',
+      activeAds: ads,
+      onlineCount: Math.max(1, activeUsers.size)
+    });
+  } catch (err) {
+    console.error('GhostChat status error:', err);
+    res.status(500).json({ error: 'Failed to check chat status.' });
+  }
+});
+
+router.post('/join', async (req, res) => {
+  try {
+    const ip = getClientIp(req);
+    const ban = await getActiveIpBan(ip);
+    if (ban) {
+      return res.status(403).json({
+        banned: true,
+        expiresAt: ban.expires_at,
+        error: `You are blocked from GhostChat for 24 hours (${ban.reason || 'policy violation'}).`
+      });
+    }
+
+    const { guestId, humanVerified } = req.body || {};
+    const cleanGuest = String(guestId || '')
+      .trim()
+      .replace(/[^a-zA-Z0-9_.-]/g, '')
+      .slice(0, 24);
+
+    if (!cleanGuest || cleanGuest.length < 2) {
+      return res.status(400).json({ error: 'Please enter a Guest ID (at least 2 characters).' });
+    }
+    if (!humanVerified) {
+      return res.status(400).json({ error: 'Please complete the "You are not a robot" verification first.' });
+    }
+
+    const mod = checkModeration(cleanGuest);
+    if (mod.blocked) {
+      const banRec = await banIpFor24Hours(ip, mod.reason);
+      return res.status(403).json({
+        kicked: true,
+        banned: true,
+        expiresAt: banRec?.expires_at || null,
+        error: `${mod.reason} Your IP has been blocked for 24 hours.`
+      });
+    }
+
+    activeUsers.set(cleanGuest, { guestId: cleanGuest, lastSeen: Date.now() });
+    res.json({ ok: true, guestId: cleanGuest });
+  } catch (err) {
+    console.error('GhostChat join error:', err);
+    res.status(500).json({ error: 'Failed to join chat room.' });
+  }
+});
+
+router.get('/messages', async (req, res) => {
+  try {
+    const ip = getClientIp(req);
+    const ban = await getActiveIpBan(ip);
+    if (ban) {
+      return res.status(403).json({
+        banned: true,
+        expiresAt: ban.expires_at,
+        error: `You are blocked from GhostChat for 24 hours (${ban.reason || 'policy violation'}).`
+      });
+    }
+
+    const guestId = String(req.query.guestId || '').trim();
+    if (guestId) {
+      activeUsers.set(guestId, { guestId, lastSeen: Date.now() });
+    }
+    pruneActiveUsers();
+
+    // Public room messages + private 1-on-1 messages involving this guestId
+    const visible = liveMessages.filter(
+      (m) => !m.recipientId || (guestId && (m.senderId === guestId || m.recipientId === guestId))
+    );
+
+    const ads = await queryAll('SELECT * FROM ghostchat_ads WHERE is_active = 1 ORDER BY id DESC');
+    res.json({
+      messages: visible,
+      activeUsers: Array.from(activeUsers.keys()),
+      activeAds: ads
+    });
+  } catch (err) {
+    console.error('GhostChat get messages error:', err);
+    res.status(500).json({ error: 'Failed to load messages.' });
+  }
+});
+
+router.post('/messages', async (req, res) => {
+  try {
+    const ip = getClientIp(req);
+    const ban = await getActiveIpBan(ip);
+    if (ban) {
+      return res.status(403).json({
+        kicked: true,
+        banned: true,
+        expiresAt: ban.expires_at,
+        error: `You are blocked from GhostChat for 24 hours (${ban.reason || 'policy violation'}).`
+      });
+    }
+
+    const { senderId, text = '', imageData = '', audioData = '', recipientId = null } = req.body || {};
+    const cleanSender = String(senderId || '').trim();
+    if (!cleanSender) {
+      return res.status(400).json({ error: 'Guest ID is required.' });
+    }
+    if (!String(text).trim() && !imageData && !audioData) {
+      return res.status(400).json({ error: 'Please enter a message, photo, or voice note.' });
+    }
+
+    const mod = checkModeration(text);
+    if (mod.blocked) {
+      const banRec = await banIpFor24Hours(ip, mod.reason);
+      return res.status(403).json({
+        kicked: true,
+        banned: true,
+        expiresAt: banRec?.expires_at || null,
+        error: `${mod.reason} You have been kicked and your IP is blocked for 24 hours.`
+      });
+    }
+
+    const msg = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      senderId: cleanSender,
+      recipientId: recipientId ? String(recipientId).trim() : null,
+      text: String(text || '').trim().slice(0, 1000),
+      imageData: String(imageData || ''),
+      audioData: String(audioData || ''),
+      createdAt: new Date().toISOString()
+    };
+
+    liveMessages.push(msg);
+    // Rolling 50-message limit: older messages scroll out and are permanently deleted from memory
+    if (liveMessages.length > MAX_MESSAGES) {
+      liveMessages.splice(0, liveMessages.length - MAX_MESSAGES);
+    }
+
+    activeUsers.set(cleanSender, { guestId: cleanSender, lastSeen: Date.now() });
+    res.status(201).json({ message: msg });
+  } catch (err) {
+    console.error('GhostChat post message error:', err);
+    res.status(500).json({ error: 'Failed to send message.' });
+  }
+});
+
+// Admin Ad Banners CRUD
+router.get('/ads', async (req, res) => {
+  try {
+    const ads = await queryAll('SELECT * FROM ghostchat_ads ORDER BY id DESC');
+    res.json({ ads });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load chat ads.' });
+  }
+});
+
+router.post('/ads', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const { title, subtitle = '', cta_text = 'Explore Courses', cta_link = '/courses', badge_text = 'Sponsored', is_active = true } = req.body || {};
+    if (!title || !String(title).trim()) {
+      return res.status(400).json({ error: 'Ad title is required.' });
+    }
+    const { lastInsertRowid } = await runSql(
+      `INSERT INTO ghostchat_ads (title, subtitle, cta_text, cta_link, badge_text, is_active)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [String(title).trim(), String(subtitle).trim(), String(cta_text).trim(), String(cta_link).trim(), String(badge_text).trim(), is_active ? 1 : 0]
+    );
+    const created = await queryOne('SELECT * FROM ghostchat_ads WHERE id = ?', [lastInsertRowid]);
+    res.status(201).json({ ad: created });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to create chat ad.' });
+  }
+});
+
+router.put('/ads/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = await queryOne('SELECT * FROM ghostchat_ads WHERE id = ?', [id]);
+    if (!existing) return res.status(404).json({ error: 'Ad not found.' });
+
+    const { title, subtitle, cta_text, cta_link, badge_text, is_active } = req.body || {};
+    await runSql(
+      `UPDATE ghostchat_ads SET title = ?, subtitle = ?, cta_text = ?, cta_link = ?, badge_text = ?, is_active = ? WHERE id = ?`,
+      [
+        title !== undefined ? String(title).trim() : existing.title,
+        subtitle !== undefined ? String(subtitle).trim() : existing.subtitle,
+        cta_text !== undefined ? String(cta_text).trim() : existing.cta_text,
+        cta_link !== undefined ? String(cta_link).trim() : existing.cta_link,
+        badge_text !== undefined ? String(badge_text).trim() : existing.badge_text,
+        is_active !== undefined ? (is_active ? 1 : 0) : existing.is_active,
+        id
+      ]
+    );
+    const updated = await queryOne('SELECT * FROM ghostchat_ads WHERE id = ?', [id]);
+    res.json({ ad: updated });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to update chat ad.' });
+  }
+});
+
+router.delete('/ads/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    await runSql('DELETE FROM ghostchat_ads WHERE id = ?', [id]);
+    res.json({ deleted: true, id });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to delete chat ad.' });
+  }
+});
+
+router.get('/bans', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const bans = await queryAll('SELECT * FROM ghostchat_bans WHERE expires_at > NOW() ORDER BY id DESC');
+    res.json({ bans });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load chat bans.' });
+  }
+});
+
+router.delete('/bans/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    await runSql('DELETE FROM ghostchat_bans WHERE id = ?', [Number(req.params.id)]);
+    res.json({ deleted: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to remove ban.' });
+  }
+});
+
+export default router;

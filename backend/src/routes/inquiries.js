@@ -4,7 +4,7 @@ import { requireAuth, requireAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
 
-router.post('/', (req, res) => {
+router.post('/', async (req, res) => {
   try {
     const {
       inquiry_type = 'contact',
@@ -20,7 +20,7 @@ router.post('/', (req, res) => {
       return res.status(400).json({ error: 'Phone number is required.' });
     }
 
-    const { lastInsertRowid } = runSql(
+    const { lastInsertRowid } = await runSql(
       `INSERT INTO inquiries (inquiry_type, name, email, phone, subject, course_interest, message, status)
        VALUES (?, ?, ?, ?, ?, ?, ?, 'New')`,
       [
@@ -34,7 +34,7 @@ router.post('/', (req, res) => {
       ]
     );
 
-    const created = queryOne('SELECT * FROM inquiries WHERE id = ?', [lastInsertRowid]);
+    const created = await queryOne('SELECT * FROM inquiries WHERE id = ?', [lastInsertRowid]);
     res.status(201).json({
       inquiry: created,
       message:
@@ -48,21 +48,21 @@ router.post('/', (req, res) => {
   }
 });
 
-router.get('/', requireAuth, requireAdmin, (req, res) => {
-  const inquiries = queryAll('SELECT * FROM inquiries ORDER BY id DESC');
+router.get('/', requireAuth, requireAdmin, async (req, res) => {
+  const inquiries = await queryAll('SELECT * FROM inquiries ORDER BY id DESC');
   res.json({ inquiries });
 });
 
-router.put('/:id', requireAuth, requireAdmin, (req, res) => {
+router.put('/:id', requireAuth, requireAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id);
     const { status } = req.body || {};
-    const existing = queryOne('SELECT * FROM inquiries WHERE id = ?', [id]);
+    const existing = await queryOne('SELECT * FROM inquiries WHERE id = ?', [id]);
     if (!existing) {
       return res.status(404).json({ error: 'Inquiry not found.' });
     }
-    runSql('UPDATE inquiries SET status = ? WHERE id = ?', [status || existing.status, id]);
-    const updated = queryOne('SELECT * FROM inquiries WHERE id = ?', [id]);
+    await runSql('UPDATE inquiries SET status = ? WHERE id = ?', [status || existing.status, id]);
+    const updated = await queryOne('SELECT * FROM inquiries WHERE id = ?', [id]);
     res.json({ inquiry: updated });
   } catch (err) {
     console.error('Update inquiry error:', err);

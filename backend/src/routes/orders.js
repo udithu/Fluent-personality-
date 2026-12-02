@@ -1,5 +1,5 @@
 import express from 'express';
-import { queryAll, queryOne, runSql } from '../db.js';
+import { queryAll, queryOne, runSql, withTransaction } from '../db.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
 import { calculateCouponDiscount } from './coupons.js';
 import { sendPurchaseConfirmationEmail } from '../services/emailService.js';
@@ -17,7 +17,10 @@ router.post('/', requireAuth, async (req, res) => {
     let subtotal = 0;
 
     for (const item of items) {
-      const course = queryOne('SELECT id, title, price_inr, is_free, course_link, course_link_label FROM courses WHERE id = ?', [Number(item.courseId)]);
+      const course = await queryOne(
+        'SELECT id, title, price_inr, is_free, course_link, course_link_label FROM courses WHERE id = ?',
+        [Number(item.courseId)]
+      );
       if (!course) {
         return res.status(404).json({ error: `Course ID ${item.courseId} not found.` });
       }
@@ -38,7 +41,7 @@ router.post('/', requireAuth, async (req, res) => {
     let appliedCode = '';
     if (subtotal > 0 && couponCode && String(couponCode).trim()) {
       const cleanCode = String(couponCode).trim().toUpperCase();
-      const coupon = queryOne('SELECT * FROM coupons WHERE code = ?', [cleanCode]);
+      const coupon = await queryOne('SELECT * FROM coupons WHERE code = ?', [cleanCode]);
       if (coupon) {
         const resDiscount = calculateCouponDiscount(coupon, subtotal);
         if (resDiscount.valid) {
@@ -50,39 +53,61 @@ router.post('/', requireAuth, async (req, res) => {
 
     const total = Math.max(0, subtotal - discount);
     const finalMethod = total === 0 ? 'free_enrollment' : paymentMethod;
-    const orderNumber = `FP-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    const { lastInsertRowid: orderId } = runSql(
-      `INSERT INTO orders (user_id, order_number, items_json, subtotal_inr, discount_inr, coupon_code, total_inr, payment_method, payment_status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'paid')`,
-      [
-        req.user.id,
-        orderNumber,
-        JSON.stringify(resolvedItems),
-        subtotal,
-        discount,
-        appliedCode,
-        total,
-        finalMethod
-      ]
-    );
-
-    for (const item of resolvedItems) {
-      runSql(
-        'INSERT OR IGNORE INTO enrollments (user_id, course_id, order_id) VALUES (?, ?, ?)',
-        [req.user.id, item.courseId, orderId]
+    if (total === 0) {
+      const alreadyEnrolledRows = await queryAll(
+        `SELECT course_id FROM enrollments WHERE user_id = ? AND course_id IN (${resolvedItems.map(() => '?').join(',')})`,
+        [req.user.id, ...resolvedItems.map((i) => i.courseId)]
       );
+      if (alreadyEnrolledRows.length === resolvedItems.length) {
+        return res.status(200).json({
+          alreadyEnrolled: true,
+          message: 'You are already enrolled in this course!',
+          order: null,
+          emailNotification: { sent: false, mode: 'already_enrolled' }
+        });
+      }
     }
 
-    const orderObj = {
-      ...queryOne('SELECT * FROM orders WHERE id = ?', [orderId]),
-      items: resolvedItems
-    };
+    const orderNumber = `FP-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}-${Math.floor(100 + Math.random() * 900)}`;
 
-    const emailNotification = await sendPurchaseConfirmationEmail({
-      user: req.user,
-      order: orderObj
+    const orderObj = await withTransaction(async (tx) => {
+      const { lastInsertRowid: orderId } = await tx.runSql(
+        `INSERT INTO orders (user_id, order_number, items_json, subtotal_inr, discount_inr, coupon_code, total_inr, payment_method, payment_status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'paid')`,
+        [
+          req.user.id,
+          orderNumber,
+          JSON.stringify(resolvedItems),
+          subtotal,
+          discount,
+          appliedCode,
+          total,
+          finalMethod
+        ]
+      );
+
+      for (const item of resolvedItems) {
+        await tx.runSql(
+          'INSERT IGNORE INTO enrollments (user_id, course_id, order_id) VALUES (?, ?, ?)',
+          [req.user.id, item.courseId, orderId]
+        );
+      }
+
+      const row = await tx.queryOne('SELECT * FROM orders WHERE id = ?', [orderId]);
+      return { ...row, items: resolvedItems };
     });
+
+    let emailNotification = { sent: false, mode: 'skipped' };
+    try {
+      emailNotification = await sendPurchaseConfirmationEmail({
+        user: req.user,
+        order: orderObj
+      });
+    } catch (emailErr) {
+      console.error('Order confirmation email warning:', emailErr);
+      emailNotification = { sent: false, mode: 'error', error: emailErr.message };
+    }
 
     res.status(201).json({
       order: orderObj,
@@ -94,9 +119,9 @@ router.post('/', requireAuth, async (req, res) => {
   }
 });
 
-router.get('/my', requireAuth, (req, res) => {
+router.get('/my', requireAuth, async (req, res) => {
   try {
-    const orders = queryAll('SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC', [req.user.id]);
+    const orders = await queryAll('SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC', [req.user.id]);
     res.json({
       orders: orders.map((o) => ({
         ...o,
@@ -109,9 +134,9 @@ router.get('/my', requireAuth, (req, res) => {
   }
 });
 
-router.get('/', requireAuth, requireAdmin, (req, res) => {
+router.get('/', requireAuth, requireAdmin, async (req, res) => {
   try {
-    const orders = queryAll(
+    const orders = await queryAll(
       `SELECT o.*, u.name as student_name, u.email as student_email, u.phone as student_phone,
               COALESCE(MAX(e.certificate_allowed), 0) as certificate_allowed
        FROM orders o
@@ -133,15 +158,15 @@ router.get('/', requireAuth, requireAdmin, (req, res) => {
   }
 });
 
-router.put('/:id/certificate', requireAuth, requireAdmin, (req, res) => {
+router.put('/:id/certificate', requireAuth, requireAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id);
     const { allowed } = req.body || {};
-    const existing = queryOne('SELECT id FROM orders WHERE id = ?', [id]);
+    const existing = await queryOne('SELECT id FROM orders WHERE id = ?', [id]);
     if (!existing) {
       return res.status(404).json({ error: 'Order not found.' });
     }
-    runSql('UPDATE enrollments SET certificate_allowed = ? WHERE order_id = ?', [allowed ? 1 : 0, id]);
+    await runSql('UPDATE enrollments SET certificate_allowed = ? WHERE order_id = ?', [allowed ? 1 : 0, id]);
     res.json({ ok: true, orderId: id, certificate_allowed: Boolean(allowed) });
   } catch (err) {
     console.error('Toggle certificate error:', err);
@@ -149,15 +174,17 @@ router.put('/:id/certificate', requireAuth, requireAdmin, (req, res) => {
   }
 });
 
-router.delete('/:id', requireAuth, requireAdmin, (req, res) => {
+router.delete('/:id', requireAuth, requireAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id);
-    const existing = queryOne('SELECT id FROM orders WHERE id = ?', [id]);
+    const existing = await queryOne('SELECT id FROM orders WHERE id = ?', [id]);
     if (!existing) {
       return res.status(404).json({ error: 'Order not found.' });
     }
-    runSql('DELETE FROM enrollments WHERE order_id = ?', [id]);
-    runSql('DELETE FROM orders WHERE id = ?', [id]);
+    await withTransaction(async (tx) => {
+      await tx.runSql('DELETE FROM enrollments WHERE order_id = ?', [id]);
+      await tx.runSql('DELETE FROM orders WHERE id = ?', [id]);
+    });
     res.json({ deleted: true, id });
   } catch (err) {
     console.error('Delete order error:', err);

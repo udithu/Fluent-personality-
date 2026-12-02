@@ -1,6 +1,8 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import fs from 'fs';
+import path from 'path';
 import { initDb } from './db.js';
 import { runSeed } from './seed.js';
 import authRoutes from './routes/auth.js';
@@ -18,6 +20,11 @@ import vocabularyRoutes from './routes/vocabulary.js';
 import blogRoutes from './routes/blogs.js';
 import { paymentAdminRouter, paymentRouter } from './routes/payments.js';
 import emailSettingsRoutes from './routes/emailSettings.js';
+import topicsRoutes from './routes/topics.js';
+import categoriesRoutes from './routes/categories.js';
+import materialsRoutes from './routes/materials.js';
+import binRoutes from './routes/bin.js';
+import ghostchatRoutes from './routes/ghostchat.js';
 
 dotenv.config();
 
@@ -30,7 +37,13 @@ app.use(
     credentials: true
   })
 );
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '25mb' }));
+
+const uploadsDir = path.resolve(process.cwd(), 'uploads');
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+app.use('/uploads', express.static(uploadsDir));
 
 app.get('/api/health', (req, res) => {
   res.json({
@@ -66,6 +79,15 @@ app.use('/api/admin/blogs', blogRoutes);
 app.use('/api/payments', paymentRouter);
 app.use('/api/admin/payment-settings', paymentAdminRouter);
 app.use('/api/admin/email-settings', emailSettingsRoutes);
+app.use('/api/topics', topicsRoutes);
+app.use('/api/admin/topics', topicsRoutes);
+app.use('/api/categories', categoriesRoutes);
+app.use('/api/admin/categories', categoriesRoutes);
+app.use('/api/materials', materialsRoutes);
+app.use('/api/admin/materials', materialsRoutes);
+app.use('/api/admin/bin', binRoutes);
+app.use('/api/ghostchat', ghostchatRoutes);
+app.use('/api/admin/ghostchat', ghostchatRoutes);
 
 app.use('/api/*', (req, res) => {
   res.status(404).json({ error: `API route not found: ${req.method} ${req.originalUrl}` });

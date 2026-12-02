@@ -4,8 +4,8 @@ import { requireAuth, requireAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
 
-function formatSettings() {
-  const rows = queryAll('SELECT key, value FROM site_settings');
+async function formatSettings() {
+  const rows = await queryAll('SELECT `key`, `value` FROM site_settings');
   const raw = {};
   for (const r of rows) {
     raw[r.key] = r.value;
@@ -52,11 +52,11 @@ function formatSettings() {
   };
 }
 
-router.get('/', (req, res) => {
-  res.json({ settings: formatSettings() });
+router.get('/', async (req, res) => {
+  res.json({ settings: await formatSettings() });
 });
 
-router.put('/', requireAuth, requireAdmin, (req, res) => {
+router.put('/', requireAuth, requireAdmin, async (req, res) => {
   try {
     const updates = req.body || {};
     const scalarKeys = [
@@ -82,36 +82,30 @@ router.put('/', requireAuth, requireAdmin, (req, res) => {
     for (const key of scalarKeys) {
       if (updates[key] !== undefined) {
         const val = String(updates[key]);
-        const existing = queryOne('SELECT key FROM site_settings WHERE key = ?', [key]);
-        if (existing) {
-          runSql('UPDATE site_settings SET value = ? WHERE key = ?', [val, key]);
-        } else {
-          runSql('INSERT INTO site_settings (key, value) VALUES (?, ?)', [key, val]);
-        }
+        await runSql(
+          'INSERT INTO site_settings (`key`, `value`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)',
+          [key, val]
+        );
       }
     }
 
     if (Array.isArray(updates.social_links)) {
       const val = JSON.stringify(updates.social_links);
-      const existing = queryOne('SELECT key FROM site_settings WHERE key = ?', ['social_links_json']);
-      if (existing) {
-        runSql('UPDATE site_settings SET value = ? WHERE key = ?', [val, 'social_links_json']);
-      } else {
-        runSql('INSERT INTO site_settings (key, value) VALUES (?, ?)', ['social_links_json', val]);
-      }
+      await runSql(
+        'INSERT INTO site_settings (`key`, `value`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)',
+        ['social_links_json', val]
+      );
     }
 
     if (Array.isArray(updates.hero_highlights)) {
       const val = JSON.stringify(updates.hero_highlights);
-      const existing = queryOne('SELECT key FROM site_settings WHERE key = ?', ['hero_highlights_json']);
-      if (existing) {
-        runSql('UPDATE site_settings SET value = ? WHERE key = ?', [val, 'hero_highlights_json']);
-      } else {
-        runSql('INSERT INTO site_settings (key, value) VALUES (?, ?)', ['hero_highlights_json', val]);
-      }
+      await runSql(
+        'INSERT INTO site_settings (`key`, `value`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)',
+        ['hero_highlights_json', val]
+      );
     }
 
-    res.json({ settings: formatSettings() });
+    res.json({ settings: await formatSettings() });
   } catch (err) {
     console.error('Update settings error:', err);
     res.status(500).json({ error: 'Failed to update settings.' });

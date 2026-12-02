@@ -167,6 +167,22 @@ export const ROUTE_SEO = {
     ogType: 'website',
     robots: 'index,follow'
   },
+  '/speaking-material': {
+    title: 'English Speaking Material & Fluency PDFs | Fluent Personality',
+    description:
+      'Browse and read curated English Speaking Material PDFs, daily conversation scripts, and fluency guides on Fluent Personality.',
+    canonicalPath: '/speaking-material',
+    ogType: 'website',
+    robots: 'index,follow'
+  },
+  '/chat': {
+    title: 'GhostChat — English Live Chat Room | Fluent Personality',
+    description:
+      'Join the moderated English Live Chat Room on Fluent Personality to practice speaking and writing in real time with fellow learners.',
+    canonicalPath: '/chat',
+    ogType: 'website',
+    robots: 'index,follow'
+  },
   '/about': {
     title: 'About Fluent Personality — Our Mission & Teaching Philosophy',
     description:

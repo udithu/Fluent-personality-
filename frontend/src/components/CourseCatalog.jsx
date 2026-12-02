@@ -13,6 +13,7 @@ export default function CourseCatalog({
   copy,
   lang,
   courses,
+  categories = [],
   selectedCategory,
   setSelectedCategory,
   searchQuery,
@@ -23,6 +24,10 @@ export default function CourseCatalog({
   enrolledIds = []
 }) {
   const [pricingFilter, setPricingFilter] = useState('all'); // 'all' | 'free' | 'paid'
+  const categoryList =
+    Array.isArray(categories) && categories.length > 0
+      ? ['All', ...categories.map((c) => (typeof c === 'string' ? c : c.name)).filter(Boolean)]
+      : CATEGORIES;
 
   const filtered = courses.filter((c) => {
     const matchesCategory = selectedCategory === 'All' || c.category === selectedCategory;
@@ -81,7 +86,7 @@ export default function CourseCatalog({
         </div>
 
         <div className="filter-pills" role="tablist" aria-label="Course categories">
-          {CATEGORIES.map((cat) => (
+          {categoryList.map((cat) => (
             <button
               key={cat}
               type="button"

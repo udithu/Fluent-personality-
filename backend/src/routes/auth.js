@@ -5,7 +5,7 @@ import { requireAuth, signToken } from '../middleware/auth.js';
 
 const router = express.Router();
 
-router.post('/register', (req, res) => {
+router.post('/register', async (req, res) => {
   try {
     const { name, email, password, phone = '' } = req.body || {};
     if (!name || !email || !password) {
@@ -16,14 +16,14 @@ router.post('/register', (req, res) => {
       return res.status(400).json({ error: 'Password must be at least 6 characters.' });
     }
 
-    const existing = queryOne('SELECT id FROM users WHERE email = ?', [cleanEmail]);
+    const existing = await queryOne('SELECT id FROM users WHERE email = ?', [cleanEmail]);
     if (existing) {
       return res.status(409).json({ error: 'An account with this email already exists.' });
     }
 
     const passwordHash = bcrypt.hashSync(password, 10);
     const today = new Date().toISOString().slice(0, 10);
-    const { lastInsertRowid } = runSql(
+    const { lastInsertRowid } = await runSql(
       `INSERT INTO users (name, email, password_hash, phone, role, streak_days, streak_freezes, last_active_date)
        VALUES (?, ?, ?, ?, 'student', 1, 2, ?)`,
       [String(name).trim(), cleanEmail, passwordHash, String(phone).trim(), today]
@@ -36,13 +36,13 @@ router.post('/register', (req, res) => {
       ['hw-3', 'Master 5 vocabulary flip cards']
     ];
     for (const [key, title] of starterTasks) {
-      runSql(
-        'INSERT OR IGNORE INTO homework_tasks (user_id, course_id, task_key, title, completed) VALUES (?, 0, ?, ?, 0)',
+      await runSql(
+        'INSERT IGNORE INTO homework_tasks (user_id, course_id, task_key, title, completed) VALUES (?, 0, ?, ?, 0)',
         [lastInsertRowid, key, title]
       );
     }
 
-    const user = queryOne(
+    const user = await queryOne(
       'SELECT id, name, email, phone, role, streak_days, streak_freezes, last_active_date, created_at FROM users WHERE id = ?',
       [lastInsertRowid]
     );
@@ -54,14 +54,14 @@ router.post('/register', (req, res) => {
   }
 });
 
-router.post('/login', (req, res) => {
+router.post('/login', async (req, res) => {
   try {
     const { email, password } = req.body || {};
     if (!email || !password) {
       return res.status(400).json({ error: 'Email and password are required.' });
     }
     const cleanEmail = String(email).trim().toLowerCase();
-    const userRow = queryOne('SELECT * FROM users WHERE email = ?', [cleanEmail]);
+    const userRow = await queryOne('SELECT * FROM users WHERE email = ?', [cleanEmail]);
     if (!userRow || !bcrypt.compareSync(password, userRow.password_hash)) {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
@@ -78,16 +78,16 @@ router.post('/login', (req, res) => {
       } else if (diffDays > 1) {
         nextStreak = 1;
       }
-      runSql('UPDATE users SET streak_days = ?, last_active_date = ? WHERE id = ?', [
+      await runSql('UPDATE users SET streak_days = ?, last_active_date = ? WHERE id = ?', [
         nextStreak,
         today,
         userRow.id
       ]);
     } else if (!userRow.last_active_date) {
-      runSql('UPDATE users SET last_active_date = ? WHERE id = ?', [today, userRow.id]);
+      await runSql('UPDATE users SET last_active_date = ? WHERE id = ?', [today, userRow.id]);
     }
 
-    const user = queryOne(
+    const user = await queryOne(
       'SELECT id, name, email, phone, role, streak_days, streak_freezes, last_active_date, created_at FROM users WHERE id = ?',
       [userRow.id]
     );
@@ -103,14 +103,14 @@ router.get('/me', requireAuth, (req, res) => {
   res.json({ user: req.user });
 });
 
-router.post('/forgot-password', (req, res) => {
+router.post('/forgot-password', async (req, res) => {
   try {
     const { email } = req.body || {};
     if (!email || !String(email).trim()) {
       return res.status(400).json({ error: 'Please enter your registered email address.' });
     }
     const cleanEmail = String(email).trim().toLowerCase();
-    const user = queryOne('SELECT id, name, email, role FROM users WHERE email = ?', [cleanEmail]);
+    const user = await queryOne('SELECT id, name, email, role FROM users WHERE email = ?', [cleanEmail]);
     if (!user) {
       return res.status(404).json({ error: 'No account found with this email address.' });
     }
@@ -118,8 +118,8 @@ router.post('/forgot-password', (req, res) => {
     const otp = String(Math.floor(100000 + Math.random() * 900000));
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
 
-    runSql('UPDATE password_resets SET used = 1 WHERE email = ? AND used = 0', [cleanEmail]);
-    runSql('INSERT INTO password_resets (email, otp, expires_at, used) VALUES (?, ?, ?, 0)', [
+    await runSql('UPDATE password_resets SET used = 1 WHERE email = ? AND used = 0', [cleanEmail]);
+    await runSql('INSERT INTO password_resets (email, otp, expires_at, used) VALUES (?, ?, ?, 0)', [
       cleanEmail,
       otp,
       expiresAt
@@ -138,7 +138,7 @@ router.post('/forgot-password', (req, res) => {
   }
 });
 
-router.post('/reset-password', (req, res) => {
+router.post('/reset-password', async (req, res) => {
   try {
     const { email, otp, newPassword } = req.body || {};
     if (!email || !otp || !newPassword) {
@@ -149,7 +149,7 @@ router.post('/reset-password', (req, res) => {
     }
 
     const cleanEmail = String(email).trim().toLowerCase();
-    const resetRow = queryOne(
+    const resetRow = await queryOne(
       'SELECT * FROM password_resets WHERE email = ? AND otp = ? AND used = 0 ORDER BY id DESC LIMIT 1',
       [cleanEmail, String(otp).trim()]
     );
@@ -162,8 +162,8 @@ router.post('/reset-password', (req, res) => {
     }
 
     const newHash = bcrypt.hashSync(String(newPassword), 10);
-    runSql('UPDATE users SET password_hash = ? WHERE email = ?', [newHash, cleanEmail]);
-    runSql('UPDATE password_resets SET used = 1 WHERE id = ?', [resetRow.id]);
+    await runSql('UPDATE users SET password_hash = ? WHERE email = ?', [newHash, cleanEmail]);
+    await runSql('UPDATE password_resets SET used = 1 WHERE id = ?', [resetRow.id]);
 
     res.json({
       ok: true,

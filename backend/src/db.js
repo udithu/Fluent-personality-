@@ -1,323 +1,410 @@
-import fs from 'fs';
-import path from 'path';
-import initSqlJs from 'sql.js';
+import mysql from 'mysql2/promise';
 import dotenv from 'dotenv';
 
 dotenv.config();
 
-const dbPath = path.resolve(process.cwd(), process.env.DB_PATH || './data/fluent_personality.db');
-let dbInstance = null;
+let pool = null;
 
-export function saveDb() {
-  if (!dbInstance) return;
-  const dir = path.dirname(dbPath);
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
+export function getPool() {
+  if (!pool) {
+    pool = mysql.createPool({
+      host: process.env.DB_HOST || 'srv1992.hstgr.io',
+      port: Number(process.env.DB_PORT || 3306),
+      user: process.env.DB_USER || 'u467191869_fluent48596',
+      password: process.env.DB_PASSWORD || 'Admin87569$',
+      database: process.env.DB_NAME || 'u467191869_fluentdb',
+      waitForConnections: true,
+      connectionLimit: 10,
+      queueLimit: 0,
+      charset: 'utf8mb4',
+      timezone: 'Z',
+      enableKeepAlive: true,
+      keepAliveInitialDelay: 10000
+    });
   }
-  const data = dbInstance.export();
-  fs.writeFileSync(dbPath, Buffer.from(data));
+  return pool;
+}
+
+export async function saveDb() {
+  // No-op for MySQL (kept for backward compatibility)
 }
 
 export async function initDb() {
-  if (dbInstance) return dbInstance;
-  const SQL = await initSqlJs();
+  const dbPool = getPool();
+  await dbPool.query('SELECT 1');
 
-  const dir = path.dirname(dbPath);
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
+  const ddlStatements = [
+    `CREATE TABLE IF NOT EXISTS users (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      name VARCHAR(191) NOT NULL,
+      email VARCHAR(191) NOT NULL UNIQUE,
+      password_hash VARCHAR(255) NOT NULL,
+      phone VARCHAR(64) DEFAULT '',
+      role VARCHAR(32) NOT NULL DEFAULT 'student',
+      streak_days INT NOT NULL DEFAULT 1,
+      streak_freezes INT NOT NULL DEFAULT 2,
+      last_active_date VARCHAR(32) DEFAULT '',
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-  if (fs.existsSync(dbPath)) {
-    const fileBuffer = fs.readFileSync(dbPath);
-    dbInstance = new SQL.Database(fileBuffer);
-  } else {
-    dbInstance = new SQL.Database();
-  }
-
-  dbInstance.run(`
-    PRAGMA foreign_keys = ON;
-
-    CREATE TABLE IF NOT EXISTS users (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT NOT NULL,
-      email TEXT NOT NULL UNIQUE,
-      password_hash TEXT NOT NULL,
-      phone TEXT DEFAULT '',
-      role TEXT NOT NULL DEFAULT 'student',
-      streak_days INTEGER NOT NULL DEFAULT 1,
-      streak_freezes INTEGER NOT NULL DEFAULT 2,
-      last_active_date TEXT DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS courses (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      slug TEXT NOT NULL UNIQUE,
-      title TEXT NOT NULL,
-      title_hi TEXT DEFAULT '',
-      category TEXT NOT NULL,
-      level TEXT NOT NULL,
-      duration TEXT NOT NULL,
-      price_inr INTEGER NOT NULL,
-      original_price_inr INTEGER NOT NULL,
-      is_free INTEGER NOT NULL DEFAULT 0,
-      course_link TEXT DEFAULT '',
-      course_link_label TEXT DEFAULT 'Open Course / Join Class',
-      badge TEXT DEFAULT '',
+    `CREATE TABLE IF NOT EXISTS courses (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      slug VARCHAR(191) NOT NULL UNIQUE,
+      title VARCHAR(255) NOT NULL,
+      title_hi VARCHAR(255) DEFAULT '',
+      category VARCHAR(128) NOT NULL,
+      level VARCHAR(128) NOT NULL,
+      duration VARCHAR(128) NOT NULL,
+      price_inr INT NOT NULL DEFAULT 0,
+      original_price_inr INT NOT NULL DEFAULT 0,
+      is_free TINYINT(1) NOT NULL DEFAULT 0,
+      course_link TEXT,
+      course_link_label VARCHAR(255) DEFAULT 'Open Course / Join Class',
+      course_links_json LONGTEXT NOT NULL,
+      course_images_json LONGTEXT NOT NULL,
+      course_videos_json LONGTEXT NOT NULL,
+      badge VARCHAR(128) DEFAULT '',
       short_desc TEXT NOT NULL,
-      short_desc_hi TEXT DEFAULT '',
-      highlights_json TEXT NOT NULL DEFAULT '[]',
-      syllabus_json TEXT NOT NULL DEFAULT '[]',
-      outcomes_json TEXT NOT NULL DEFAULT '[]',
-      comparison_json TEXT NOT NULL DEFAULT '{}',
-      is_featured INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
+      short_desc_hi TEXT,
+      highlights_json LONGTEXT NOT NULL,
+      syllabus_json LONGTEXT NOT NULL,
+      outcomes_json LONGTEXT NOT NULL,
+      comparison_json LONGTEXT NOT NULL,
+      is_featured TINYINT(1) NOT NULL DEFAULT 0,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    CREATE TABLE IF NOT EXISTS coupons (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      code TEXT NOT NULL UNIQUE,
-      discount_percent INTEGER NOT NULL,
-      max_discount_inr INTEGER DEFAULT 0,
-      min_order_inr INTEGER DEFAULT 0,
-      description TEXT DEFAULT '',
-      is_active INTEGER NOT NULL DEFAULT 1,
-      expires_at TEXT DEFAULT ''
-    );
+    `CREATE TABLE IF NOT EXISTS coupons (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      code VARCHAR(64) NOT NULL UNIQUE,
+      discount_percent INT NOT NULL,
+      max_discount_inr INT DEFAULT 0,
+      min_order_inr INT DEFAULT 0,
+      description VARCHAR(255) DEFAULT '',
+      is_active TINYINT(1) NOT NULL DEFAULT 1,
+      expires_at VARCHAR(64) DEFAULT ''
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    CREATE TABLE IF NOT EXISTS orders (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER NOT NULL,
-      order_number TEXT NOT NULL UNIQUE,
-      items_json TEXT NOT NULL,
-      subtotal_inr INTEGER NOT NULL,
-      discount_inr INTEGER NOT NULL DEFAULT 0,
-      coupon_code TEXT DEFAULT '',
-      total_inr INTEGER NOT NULL,
-      payment_method TEXT NOT NULL DEFAULT 'demo_instant',
-      payment_status TEXT NOT NULL DEFAULT 'paid',
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    );
+    `CREATE TABLE IF NOT EXISTS orders (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      user_id INT NOT NULL,
+      order_number VARCHAR(64) NOT NULL UNIQUE,
+      items_json LONGTEXT NOT NULL,
+      subtotal_inr INT NOT NULL,
+      discount_inr INT NOT NULL DEFAULT 0,
+      coupon_code VARCHAR(64) DEFAULT '',
+      total_inr INT NOT NULL,
+      payment_method VARCHAR(64) NOT NULL DEFAULT 'demo_instant',
+      payment_status VARCHAR(64) NOT NULL DEFAULT 'paid',
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT fk_orders_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    CREATE TABLE IF NOT EXISTS enrollments (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER NOT NULL,
-      course_id INTEGER NOT NULL,
-      order_id INTEGER,
-      certificate_allowed INTEGER NOT NULL DEFAULT 0,
-      enrolled_at TEXT NOT NULL DEFAULT (datetime('now')),
-      UNIQUE(user_id, course_id),
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-      FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE
-    );
+    `CREATE TABLE IF NOT EXISTS enrollments (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      user_id INT NOT NULL,
+      course_id INT NOT NULL,
+      order_id INT NULL,
+      certificate_allowed TINYINT(1) NOT NULL DEFAULT 0,
+      enrolled_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_enrollment_user_course (user_id, course_id),
+      CONSTRAINT fk_enroll_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      CONSTRAINT fk_enroll_course FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    CREATE TABLE IF NOT EXISTS lesson_progress (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER NOT NULL,
-      course_id INTEGER NOT NULL,
-      lesson_id TEXT NOT NULL,
-      completed INTEGER NOT NULL DEFAULT 1,
-      completed_at TEXT NOT NULL DEFAULT (datetime('now')),
-      UNIQUE(user_id, course_id, lesson_id),
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-      FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE
-    );
+    `CREATE TABLE IF NOT EXISTS lesson_progress (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      user_id INT NOT NULL,
+      course_id INT NOT NULL,
+      lesson_id VARCHAR(128) NOT NULL,
+      completed TINYINT(1) NOT NULL DEFAULT 1,
+      completed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_lesson_user_course_lesson (user_id, course_id, lesson_id),
+      CONSTRAINT fk_lp_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      CONSTRAINT fk_lp_course FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    CREATE TABLE IF NOT EXISTS vocab_mastery (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER NOT NULL,
-      word TEXT NOT NULL,
-      mastered INTEGER NOT NULL DEFAULT 1,
-      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-      UNIQUE(user_id, word),
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    );
+    `CREATE TABLE IF NOT EXISTS vocab_mastery (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      user_id INT NOT NULL,
+      word VARCHAR(128) NOT NULL,
+      mastered TINYINT(1) NOT NULL DEFAULT 1,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_vocab_user_word (user_id, word),
+      CONSTRAINT fk_vm_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    CREATE TABLE IF NOT EXISTS homework_tasks (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER NOT NULL,
-      course_id INTEGER DEFAULT 0,
-      task_key TEXT NOT NULL,
-      title TEXT NOT NULL,
-      completed INTEGER NOT NULL DEFAULT 0,
-      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-      UNIQUE(user_id, task_key),
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    );
+    `CREATE TABLE IF NOT EXISTS homework_tasks (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      user_id INT NOT NULL,
+      course_id INT DEFAULT 0,
+      task_key VARCHAR(128) NOT NULL,
+      title VARCHAR(255) NOT NULL,
+      completed TINYINT(1) NOT NULL DEFAULT 0,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_hw_user_key (user_id, task_key),
+      CONSTRAINT fk_hw_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    CREATE TABLE IF NOT EXISTS practice_logs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER NOT NULL,
-      type TEXT NOT NULL,
+    `CREATE TABLE IF NOT EXISTS practice_logs (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      user_id INT NOT NULL,
+      type VARCHAR(32) NOT NULL,
       prompt TEXT NOT NULL,
-      content TEXT NOT NULL,
-      metrics_json TEXT NOT NULL DEFAULT '{}',
-      audio_data TEXT DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    );
+      content LONGTEXT NOT NULL,
+      metrics_json TEXT NOT NULL,
+      audio_data LONGTEXT,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT fk_pl_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    CREATE TABLE IF NOT EXISTS quiz_results (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER,
+    `CREATE TABLE IF NOT EXISTS quiz_results (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      user_id INT NULL,
       answers_json TEXT NOT NULL,
-      score INTEGER NOT NULL,
-      level TEXT NOT NULL,
-      recommended_course_id INTEGER,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
+      score INT NOT NULL,
+      level VARCHAR(128) NOT NULL,
+      recommended_course_id INT NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    CREATE TABLE IF NOT EXISTS site_settings (
-      key TEXT PRIMARY KEY,
-      value TEXT NOT NULL
-    );
+    `CREATE TABLE IF NOT EXISTS site_settings (
+      \`key\` VARCHAR(128) PRIMARY KEY,
+      \`value\` LONGTEXT NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    CREATE TABLE IF NOT EXISTS mentors (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT NOT NULL,
-      role TEXT NOT NULL,
-      experience_years INTEGER NOT NULL DEFAULT 5,
-      bio TEXT DEFAULT '',
-      signature_text TEXT NOT NULL,
+    `CREATE TABLE IF NOT EXISTS mentors (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      name VARCHAR(191) NOT NULL,
+      role VARCHAR(191) NOT NULL,
+      experience_years INT NOT NULL DEFAULT 5,
+      bio TEXT,
+      signature_text VARCHAR(191) NOT NULL,
       photo_url TEXT NOT NULL,
-      display_order INTEGER NOT NULL DEFAULT 1
-    );
+      display_order INT NOT NULL DEFAULT 1
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    CREATE TABLE IF NOT EXISTS student_videos (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      student_name TEXT NOT NULL,
-      title TEXT NOT NULL,
-      course_name TEXT DEFAULT '',
+    `CREATE TABLE IF NOT EXISTS student_videos (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      student_name VARCHAR(191) NOT NULL,
+      title VARCHAR(255) NOT NULL,
+      course_name VARCHAR(191) DEFAULT '',
       video_url TEXT NOT NULL,
-      caption TEXT DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
+      caption TEXT,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    CREATE TABLE IF NOT EXISTS gallery_photos (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      title TEXT NOT NULL,
-      caption TEXT DEFAULT '',
-      tag TEXT DEFAULT 'Campus & Live Cohorts',
+    `CREATE TABLE IF NOT EXISTS gallery_photos (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      title VARCHAR(255) NOT NULL,
+      caption TEXT,
+      tag VARCHAR(128) DEFAULT 'Campus & Live Cohorts',
       image_url TEXT NOT NULL,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    CREATE TABLE IF NOT EXISTS inquiries (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      inquiry_type TEXT NOT NULL DEFAULT 'contact',
-      name TEXT DEFAULT '',
-      email TEXT DEFAULT '',
-      phone TEXT NOT NULL,
-      subject TEXT DEFAULT '',
-      course_interest TEXT DEFAULT '',
-      message TEXT DEFAULT '',
-      status TEXT NOT NULL DEFAULT 'New',
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
+    `CREATE TABLE IF NOT EXISTS inquiries (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      inquiry_type VARCHAR(64) NOT NULL DEFAULT 'contact',
+      name VARCHAR(191) DEFAULT '',
+      email VARCHAR(191) DEFAULT '',
+      phone VARCHAR(64) NOT NULL,
+      subject VARCHAR(255) DEFAULT '',
+      course_interest VARCHAR(255) DEFAULT '',
+      message TEXT,
+      status VARCHAR(64) NOT NULL DEFAULT 'New',
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    CREATE TABLE IF NOT EXISTS email_logs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      to_email TEXT NOT NULL,
-      subject TEXT NOT NULL,
-      order_number TEXT DEFAULT '',
-      status TEXT NOT NULL,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
+    `CREATE TABLE IF NOT EXISTS email_logs (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      to_email VARCHAR(191) NOT NULL,
+      subject VARCHAR(255) NOT NULL,
+      order_number VARCHAR(64) DEFAULT '',
+      status VARCHAR(255) NOT NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    CREATE TABLE IF NOT EXISTS password_resets (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      email TEXT NOT NULL,
-      otp TEXT NOT NULL,
-      expires_at TEXT NOT NULL,
-      used INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
+    `CREATE TABLE IF NOT EXISTS password_resets (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      email VARCHAR(191) NOT NULL,
+      otp VARCHAR(32) NOT NULL,
+      expires_at VARCHAR(64) NOT NULL,
+      used TINYINT(1) NOT NULL DEFAULT 0,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    CREATE TABLE IF NOT EXISTS vocabulary (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      word TEXT NOT NULL UNIQUE,
-      pos TEXT NOT NULL,
-      phonetic TEXT DEFAULT '',
+    `CREATE TABLE IF NOT EXISTS vocabulary (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      word VARCHAR(128) NOT NULL UNIQUE,
+      pos VARCHAR(64) NOT NULL,
+      phonetic VARCHAR(128) DEFAULT '',
       meaning TEXT NOT NULL,
-      example TEXT DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
+      example TEXT,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    CREATE TABLE IF NOT EXISTS blogs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      title TEXT NOT NULL,
-      slug TEXT NOT NULL UNIQUE,
-      category TEXT NOT NULL DEFAULT 'Spoken English',
-      tags TEXT DEFAULT '',
-      cover_image TEXT DEFAULT '',
-      author TEXT NOT NULL DEFAULT 'Girish Pandey',
-      read_time TEXT NOT NULL DEFAULT '4 min read',
+    `CREATE TABLE IF NOT EXISTS blogs (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      title VARCHAR(255) NOT NULL,
+      slug VARCHAR(191) NOT NULL UNIQUE,
+      category VARCHAR(128) NOT NULL DEFAULT 'Spoken English',
+      tags VARCHAR(255) DEFAULT '',
+      cover_image TEXT,
+      author VARCHAR(191) NOT NULL DEFAULT 'Girish Pandey',
+      read_time VARCHAR(64) NOT NULL DEFAULT '4 min read',
       excerpt TEXT NOT NULL,
-      content TEXT NOT NULL,
-      is_published INTEGER NOT NULL DEFAULT 1,
-      published_at TEXT NOT NULL DEFAULT (datetime('now')),
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      content LONGTEXT NOT NULL,
+      is_published TINYINT(1) NOT NULL DEFAULT 1,
+      published_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+    `CREATE TABLE IF NOT EXISTS speaking_topics (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      topic TEXT NOT NULL,
+      category VARCHAR(128) DEFAULT 'General',
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+    `CREATE TABLE IF NOT EXISTS course_categories (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      name VARCHAR(128) NOT NULL UNIQUE,
+      display_order INT NOT NULL DEFAULT 1,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+    `CREATE TABLE IF NOT EXISTS quiz_questions (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      question TEXT NOT NULL,
+      options_json LONGTEXT NOT NULL,
+      is_goal TINYINT(1) NOT NULL DEFAULT 0,
+      display_order INT NOT NULL DEFAULT 1,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+    `CREATE TABLE IF NOT EXISTS speaking_materials (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      heading VARCHAR(255) NOT NULL,
+      description TEXT,
+      pdf_url TEXT NOT NULL,
+      file_path TEXT,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+    `CREATE TABLE IF NOT EXISTS bin_items (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      item_type VARCHAR(64) NOT NULL,
+      original_id INT NULL,
+      title VARCHAR(255) NOT NULL,
+      payload_json LONGTEXT NOT NULL,
+      file_paths_json TEXT NOT NULL,
+      deleted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+    `CREATE TABLE IF NOT EXISTS ghostchat_bans (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      ip VARCHAR(64) NOT NULL UNIQUE,
+      reason TEXT,
+      expires_at DATETIME NOT NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+    `CREATE TABLE IF NOT EXISTS ghostchat_ads (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      title VARCHAR(255) NOT NULL,
+      subtitle TEXT,
+      cta_text VARCHAR(128) DEFAULT 'Explore Courses',
+      cta_link VARCHAR(255) DEFAULT '/courses',
+      badge_text VARCHAR(64) DEFAULT 'Sponsored',
+      is_active TINYINT(1) NOT NULL DEFAULT 1,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
+  ];
+
+  for (const ddl of ddlStatements) {
+    await dbPool.query(ddl);
+  }
+
+  // Safe migrations for pre-existing MySQL tables
+  const columnMigrations = [
+    ['courses', 'is_free', 'TINYINT(1) NOT NULL DEFAULT 0'],
+    ['courses', 'course_link', 'TEXT'],
+    ['courses', 'course_link_label', "VARCHAR(255) DEFAULT 'Open Course / Join Class'"],
+    ['courses', 'course_links_json', 'LONGTEXT'],
+    ['courses', 'course_images_json', 'LONGTEXT'],
+    ['courses', 'course_videos_json', 'LONGTEXT'],
+    ['enrollments', 'certificate_allowed', 'TINYINT(1) NOT NULL DEFAULT 0']
+  ];
+
+  for (const [tableName, colName, colDef] of columnMigrations) {
+    const [cols] = await dbPool.query(
+      `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?`,
+      [tableName, colName]
     );
-  `);
-
-  // Safe migration for existing DBs
-  try {
-    dbInstance.run('ALTER TABLE courses ADD COLUMN is_free INTEGER NOT NULL DEFAULT 0');
-  } catch {
-    // Column already exists
-  }
-  try {
-    dbInstance.run("ALTER TABLE courses ADD COLUMN course_link TEXT DEFAULT ''");
-  } catch {
-    // Column already exists
-  }
-  try {
-    dbInstance.run("ALTER TABLE courses ADD COLUMN course_link_label TEXT DEFAULT 'Open Course / Join Class'");
-  } catch {
-    // Column already exists
-  }
-  try {
-    dbInstance.run('ALTER TABLE enrollments ADD COLUMN certificate_allowed INTEGER NOT NULL DEFAULT 0');
-  } catch {
-    // Column already exists
+    if (cols.length === 0) {
+      await dbPool.query(`ALTER TABLE \`${tableName}\` ADD COLUMN \`${colName}\` ${colDef}`);
+    }
   }
 
-  saveDb();
-  return dbInstance;
+  return dbPool;
 }
 
-export function getDb() {
-  if (!dbInstance) {
-    throw new Error('Database not initialized. Call initDb() first.');
-  }
-  return dbInstance;
-}
-
-export function queryAll(sql, params = []) {
-  const db = getDb();
-  const stmt = db.prepare(sql);
-  stmt.bind(params);
-  const rows = [];
-  while (stmt.step()) {
-    rows.push(stmt.getAsObject());
-  }
-  stmt.free();
+export async function queryAll(sql, params = []) {
+  const dbPool = getPool();
+  const [rows] = await dbPool.query(sql, params);
   return rows;
 }
 
-export function queryOne(sql, params = []) {
-  const rows = queryAll(sql, params);
+export async function queryOne(sql, params = []) {
+  const rows = await queryAll(sql, params);
   return rows.length > 0 ? rows[0] : null;
 }
 
-export function runSql(sql, params = []) {
-  const db = getDb();
-  const stmt = db.prepare(sql);
-  stmt.bind(params);
-  stmt.step();
-  stmt.free();
-  const lastIdRow = queryOne('SELECT last_insert_rowid() as id');
-  saveDb();
-  return { lastInsertRowid: lastIdRow ? lastIdRow.id : null };
+export async function runSql(sql, params = []) {
+  const dbPool = getPool();
+  const [result] = await dbPool.query(sql, params);
+  return {
+    lastInsertRowid: result.insertId ?? null,
+    affectedRows: result.affectedRows ?? 0
+  };
+}
+
+export async function withTransaction(fn) {
+  const conn = await getPool().getConnection();
+  await conn.beginTransaction();
+  const txHelpers = {
+    queryAll: async (sql, params = []) => {
+      const [rows] = await conn.query(sql, params);
+      return rows;
+    },
+    queryOne: async (sql, params = []) => {
+      const [rows] = await conn.query(sql, params);
+      return rows.length > 0 ? rows[0] : null;
+    },
+    runSql: async (sql, params = []) => {
+      const [result] = await conn.query(sql, params);
+      return {
+        lastInsertRowid: result.insertId ?? null,
+        affectedRows: result.affectedRows ?? 0
+      };
+    }
+  };
+  try {
+    const out = await fn(txHelpers);
+    await conn.commit();
+    return out;
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
+export async function closeDb() {
+  if (pool) {
+    await pool.end();
+    pool = null;
+  }
 }

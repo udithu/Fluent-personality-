@@ -23,14 +23,14 @@ export function calculateCouponDiscount(coupon, subtotal) {
   return { valid: true, discount, reason: '' };
 }
 
-router.post('/validate', (req, res) => {
+router.post('/validate', async (req, res) => {
   try {
     const { code, subtotal = 0 } = req.body || {};
     if (!code) {
       return res.status(400).json({ valid: false, error: 'Please enter a coupon code.' });
     }
     const cleanCode = String(code).trim().toUpperCase();
-    const coupon = queryOne('SELECT * FROM coupons WHERE code = ?', [cleanCode]);
+    const coupon = await queryOne('SELECT * FROM coupons WHERE code = ?', [cleanCode]);
     if (!coupon) {
       return res.status(404).json({ valid: false, error: `Coupon "${cleanCode}" not found.` });
     }
@@ -53,12 +53,12 @@ router.post('/validate', (req, res) => {
   }
 });
 
-router.get('/', requireAuth, requireAdmin, (req, res) => {
-  const coupons = queryAll('SELECT * FROM coupons ORDER BY id DESC');
+router.get('/', requireAuth, requireAdmin, async (req, res) => {
+  const coupons = await queryAll('SELECT * FROM coupons ORDER BY id DESC');
   res.json({ coupons });
 });
 
-router.post('/', requireAuth, requireAdmin, (req, res) => {
+router.post('/', requireAuth, requireAdmin, async (req, res) => {
   try {
     const {
       code,
@@ -73,7 +73,7 @@ router.post('/', requireAuth, requireAdmin, (req, res) => {
       return res.status(400).json({ error: 'Code and discount_percent are required.' });
     }
     const cleanCode = String(code).trim().toUpperCase();
-    const { lastInsertRowid } = runSql(
+    const { lastInsertRowid } = await runSql(
       `INSERT INTO coupons (code, discount_percent, max_discount_inr, min_order_inr, description, is_active, expires_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
@@ -86,7 +86,7 @@ router.post('/', requireAuth, requireAdmin, (req, res) => {
         expires_at
       ]
     );
-    const created = queryOne('SELECT * FROM coupons WHERE id = ?', [lastInsertRowid]);
+    const created = await queryOne('SELECT * FROM coupons WHERE id = ?', [lastInsertRowid]);
     res.status(201).json({ coupon: created });
   } catch (err) {
     console.error('Create coupon error:', err);
@@ -94,8 +94,8 @@ router.post('/', requireAuth, requireAdmin, (req, res) => {
   }
 });
 
-router.delete('/:id', requireAuth, requireAdmin, (req, res) => {
-  runSql('DELETE FROM coupons WHERE id = ?', [Number(req.params.id)]);
+router.delete('/:id', requireAuth, requireAdmin, async (req, res) => {
+  await runSql('DELETE FROM coupons WHERE id = ?', [Number(req.params.id)]);
   res.json({ deleted: true });
 });
 

@@ -4,9 +4,9 @@ import { requireAuth } from '../middleware/auth.js';
 
 const router = express.Router();
 
-router.get('/', requireAuth, (req, res) => {
+router.get('/', requireAuth, async (req, res) => {
   try {
-    const logs = queryAll(
+    const logs = await queryAll(
       'SELECT id, type, prompt, content, metrics_json, audio_data, created_at FROM practice_logs WHERE user_id = ? ORDER BY id DESC LIMIT 30',
       [req.user.id]
     );
@@ -22,7 +22,7 @@ router.get('/', requireAuth, (req, res) => {
   }
 });
 
-router.post('/', requireAuth, (req, res) => {
+router.post('/', requireAuth, async (req, res) => {
   try {
     const { type, prompt, content, metrics = {}, audioData = '' } = req.body || {};
     if (!type || !prompt || !content) {
@@ -32,13 +32,13 @@ router.post('/', requireAuth, (req, res) => {
       return res.status(400).json({ error: 'type must be speaking or writing.' });
     }
 
-    const { lastInsertRowid } = runSql(
+    const { lastInsertRowid } = await runSql(
       `INSERT INTO practice_logs (user_id, type, prompt, content, metrics_json, audio_data)
        VALUES (?, ?, ?, ?, ?, ?)`,
       [req.user.id, type, String(prompt), String(content), JSON.stringify(metrics), String(audioData || '')]
     );
 
-    const created = queryOne(
+    const created = await queryOne(
       'SELECT id, type, prompt, content, metrics_json, audio_data, created_at FROM practice_logs WHERE id = ?',
       [lastInsertRowid]
     );

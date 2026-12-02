@@ -1,9 +1,9 @@
 import nodemailer from 'nodemailer';
 import { queryAll, runSql } from '../db.js';
 
-function getStoredEmailConfig() {
-  const rows = queryAll(
-    "SELECT key, value FROM site_settings WHERE key IN ('email_enabled','smtp_host','smtp_port','smtp_user','smtp_pass','smtp_from')"
+async function getStoredEmailConfig() {
+  const rows = await queryAll(
+    "SELECT `key`, `value` FROM site_settings WHERE `key` IN ('email_enabled','smtp_host','smtp_port','smtp_user','smtp_pass','smtp_from')"
   );
   const map = {};
   for (const r of rows) map[r.key] = r.value;
@@ -81,10 +81,10 @@ function buildOrderEmailHtml({ user, order }) {
 export async function sendPurchaseConfirmationEmail({ user, order }) {
   const subject = `Enrollment Confirmed (${order.order_number}) — Fluent Personality`;
   const html = buildOrderEmailHtml({ user, order });
-  const cfg = getStoredEmailConfig();
+  const cfg = await getStoredEmailConfig();
 
   if (!cfg.enabled) {
-    runSql(
+    await runSql(
       'INSERT INTO email_logs (to_email, subject, order_number, status) VALUES (?, ?, ?, ?)',
       [user.email, subject, order.order_number, 'disabled_by_admin']
     );
@@ -95,7 +95,7 @@ export async function sendPurchaseConfirmationEmail({ user, order }) {
 
   if (!hasSmtp) {
     console.log(`[Email Service - Sandbox Log] To: ${user.email} | Subject: ${subject}`);
-    runSql(
+    await runSql(
       'INSERT INTO email_logs (to_email, subject, order_number, status) VALUES (?, ?, ?, ?)',
       [user.email, subject, order.order_number, 'sandbox_logged']
     );
@@ -120,14 +120,14 @@ export async function sendPurchaseConfirmationEmail({ user, order }) {
       html
     });
 
-    runSql(
+    await runSql(
       'INSERT INTO email_logs (to_email, subject, order_number, status) VALUES (?, ?, ?, ?)',
       [user.email, subject, order.order_number, 'smtp_sent']
     );
     return { sent: true, mode: 'smtp_sent', to: user.email, subject };
   } catch (err) {
     console.error('SMTP send error:', err);
-    runSql(
+    await runSql(
       'INSERT INTO email_logs (to_email, subject, order_number, status) VALUES (?, ?, ?, ?)',
       [user.email, subject, order.order_number, `failed: ${err.message}`]
     );

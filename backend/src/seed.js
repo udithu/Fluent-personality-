@@ -389,24 +389,27 @@ export async function runSeed() {
   ];
 
   for (const [key, value] of defaultSettings) {
-    const exists = queryOne('SELECT key FROM site_settings WHERE key = ?', [key]);
+    const exists = await queryOne('SELECT `key` FROM site_settings WHERE `key` = ?', [key]);
     if (!exists) {
-      runSql('INSERT INTO site_settings (key, value) VALUES (?, ?)', [key, value]);
+      await runSql('INSERT INTO site_settings (`key`, `value`) VALUES (?, ?)', [key, value]);
     }
   }
 
-  // Seed Courses & ensure course_link is populated
-  for (const c of SEED_COURSES) {
-    const defaultLink = `https://meet.fluentpersonality.in/room/${c.slug}`;
-    const defaultLabel = c.is_free ? 'Open Free Starter Portal & Drills' : 'Join Live Cohort & Course Drive';
-    const existing = queryOne('SELECT id, course_link FROM courses WHERE slug = ?', [c.slug]);
-    if (!existing) {
-      runSql(
-        `INSERT INTO courses (
+  // Seed Courses only once (never resurrect deleted courses on restart)
+  const coursesSeeded = await queryOne("SELECT `value` FROM site_settings WHERE `key` = 'courses_seeded'");
+  const existingCourseCount = await queryOne('SELECT COUNT(*) as cnt FROM courses');
+  if (!coursesSeeded && (!existingCourseCount || Number(existingCourseCount.cnt) === 0)) {
+    for (const c of SEED_COURSES) {
+      const defaultLink = `https://meet.fluentpersonality.in/room/${c.slug}`;
+      const defaultLabel = c.is_free ? 'Open Free Starter Portal & Drills' : 'Join Live Cohort & Course Drive';
+      const defaultLinks = JSON.stringify([{ label: defaultLabel, url: defaultLink }]);
+      await runSql(
+        `INSERT IGNORE INTO courses (
           slug, title, title_hi, category, level, duration, price_inr, original_price_inr,
-          is_free, course_link, course_link_label, badge, short_desc, short_desc_hi, highlights_json, syllabus_json, outcomes_json,
+          is_free, course_link, course_link_label, course_links_json, course_images_json, course_videos_json,
+          badge, short_desc, short_desc_hi, highlights_json, syllabus_json, outcomes_json,
           comparison_json, is_featured
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '{}', ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', '[]', ?, ?, ?, ?, ?, ?, '{}', ?)`,
         [
           c.slug,
           c.title,
@@ -419,6 +422,7 @@ export async function runSeed() {
           c.is_free ? 1 : 0,
           defaultLink,
           defaultLabel,
+          defaultLinks,
           c.badge,
           c.short_desc,
           c.short_desc_hi,
@@ -428,17 +432,14 @@ export async function runSeed() {
           c.is_featured
         ]
       );
-    } else if (!existing.course_link) {
-      runSql('UPDATE courses SET course_link = ?, course_link_label = ? WHERE id = ?', [
-        defaultLink,
-        defaultLabel,
-        existing.id
-      ]);
     }
+  }
+  if (!coursesSeeded) {
+    await runSql("INSERT INTO site_settings (`key`, `value`) VALUES ('courses_seeded', 'true') ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)");
   }
 
   // Seed 3 Mentors (1st pic sweta, 2nd ritu, 3rd girish)
-  const existingMentors = queryOne('SELECT id FROM mentors LIMIT 1');
+  const existingMentors = await queryOne('SELECT id FROM mentors LIMIT 1');
   if (!existingMentors) {
     const mentors = [
       [
@@ -470,7 +471,7 @@ export async function runSeed() {
       ]
     ];
     for (const m of mentors) {
-      runSql(
+      await runSql(
         `INSERT INTO mentors (name, role, experience_years, bio, signature_text, photo_url, display_order)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
         m
@@ -479,7 +480,7 @@ export async function runSeed() {
   }
 
   // Seed Student Videos
-  const existingVideo = queryOne('SELECT id FROM student_videos LIMIT 1');
+  const existingVideo = await queryOne('SELECT id FROM student_videos LIMIT 1');
   if (!existingVideo) {
     const videos = [
       [
@@ -498,7 +499,7 @@ export async function runSeed() {
       ]
     ];
     for (const v of videos) {
-      runSql(
+      await runSql(
         `INSERT INTO student_videos (student_name, title, course_name, video_url, caption)
          VALUES (?, ?, ?, ?, ?)`,
         v
@@ -506,9 +507,10 @@ export async function runSeed() {
     }
   }
 
-  // Seed Homepage Photo Gallery (ensure minimum 4 photos)
-  const photoCountRow = queryOne('SELECT COUNT(*) as cnt FROM gallery_photos');
-  if (!photoCountRow || Number(photoCountRow.cnt) < 4) {
+  // Seed Homepage Photo Gallery only once (never resurrect deleted photos on restart)
+  const gallerySeeded = await queryOne("SELECT `value` FROM site_settings WHERE `key` = 'gallery_seeded'");
+  const photoCountRow = await queryOne('SELECT COUNT(*) as cnt FROM gallery_photos');
+  if (!gallerySeeded && (!photoCountRow || Number(photoCountRow.cnt) === 0)) {
     const photos = [
       [
         'Live Public Speaking Circle',
@@ -536,19 +538,19 @@ export async function runSeed() {
       ]
     ];
     for (const p of photos) {
-      const exists = queryOne('SELECT id FROM gallery_photos WHERE title = ?', [p[0]]);
-      if (!exists) {
-        runSql(
-          `INSERT INTO gallery_photos (title, caption, tag, image_url)
-           VALUES (?, ?, ?, ?)`,
-          p
-        );
-      }
+      await runSql(
+        `INSERT INTO gallery_photos (title, caption, tag, image_url)
+         VALUES (?, ?, ?, ?)`,
+        p
+      );
     }
+  }
+  if (!gallerySeeded) {
+    await runSql("INSERT INTO site_settings (`key`, `value`) VALUES ('gallery_seeded', 'true') ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)");
   }
 
   // Seed Vocabulary Flip Cards
-  const existingVocab = queryOne('SELECT id FROM vocabulary LIMIT 1');
+  const existingVocab = await queryOne('SELECT id FROM vocabulary LIMIT 1');
   if (!existingVocab) {
     const vocabList = [
       [
@@ -595,7 +597,7 @@ export async function runSeed() {
       ]
     ];
     for (const v of vocabList) {
-      runSql(
+      await runSql(
         'INSERT INTO vocabulary (word, pos, phonetic, meaning, example) VALUES (?, ?, ?, ?, ?)',
         v
       );
@@ -603,7 +605,7 @@ export async function runSeed() {
   }
 
   // Seed Blog Articles
-  const existingBlog = queryOne('SELECT id FROM blogs LIMIT 1');
+  const existingBlog = await queryOne('SELECT id FROM blogs LIMIT 1');
   if (!existingBlog) {
     const blogPosts = [
       [
@@ -644,7 +646,7 @@ export async function runSeed() {
       ]
     ];
     for (const b of blogPosts) {
-      runSql(
+      await runSql(
         `INSERT INTO blogs (title, slug, category, tags, cover_image, author, read_time, excerpt, content, is_published)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         b
@@ -659,9 +661,9 @@ export async function runSeed() {
     ['CAREER25', 25, 2500, 4000, '25% off on orders above ₹4,000', 1, '2027-12-31']
   ];
   for (const cp of coupons) {
-    const existing = queryOne('SELECT id FROM coupons WHERE code = ?', [cp[0]]);
+    const existing = await queryOne('SELECT id FROM coupons WHERE code = ?', [cp[0]]);
     if (!existing) {
-      runSql(
+      await runSql(
         `INSERT INTO coupons (code, discount_percent, max_discount_inr, min_order_inr, description, is_active, expires_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
         cp
@@ -670,19 +672,19 @@ export async function runSeed() {
   }
 
   // Seed Demo Student & Admin
-  const demoStudent = queryOne('SELECT id FROM users WHERE email = ?', ['student@fluentpersonality.in']);
+  const demoStudent = await queryOne('SELECT id FROM users WHERE email = ?', ['student@fluentpersonality.in']);
   if (!demoStudent) {
     const studentHash = bcrypt.hashSync('Fluent@123', 10);
     const today = new Date().toISOString().slice(0, 10);
-    const { lastInsertRowid: studentId } = runSql(
+    const { lastInsertRowid: studentId } = await runSql(
       `INSERT INTO users (name, email, password_hash, phone, role, streak_days, streak_freezes, last_active_date)
        VALUES (?, ?, ?, ?, 'student', 5, 2, ?)`,
       ['Aarav Sharma', 'student@fluentpersonality.in', studentHash, '+91 98765 43210', today]
     );
 
-    const firstCourse = queryOne('SELECT id, price_inr FROM courses WHERE slug = ?', ['spoken-english-mastery']);
+    const firstCourse = await queryOne('SELECT id, price_inr FROM courses WHERE slug = ?', ['spoken-english-mastery']);
     if (firstCourse && studentId) {
-      const { lastInsertRowid: orderId } = runSql(
+      const { lastInsertRowid: orderId } = await runSql(
         `INSERT INTO orders (user_id, order_number, items_json, subtotal_inr, discount_inr, coupon_code, total_inr, payment_method, payment_status)
          VALUES (?, ?, ?, ?, ?, ?, ?, 'demo_instant', 'paid')`,
         [
@@ -695,17 +697,17 @@ export async function runSeed() {
           firstCourse.price_inr
         ]
       );
-      runSql('INSERT INTO enrollments (user_id, course_id, order_id) VALUES (?, ?, ?)', [
+      await runSql('INSERT INTO enrollments (user_id, course_id, order_id) VALUES (?, ?, ?)', [
         studentId,
         firstCourse.id,
         orderId
       ]);
-      runSql('INSERT INTO lesson_progress (user_id, course_id, lesson_id, completed) VALUES (?, ?, ?, 1)', [
+      await runSql('INSERT INTO lesson_progress (user_id, course_id, lesson_id, completed) VALUES (?, ?, ?, 1)', [
         studentId,
         firstCourse.id,
         'sem-1-1'
       ]);
-      runSql(
+      await runSql(
         `INSERT INTO practice_logs (user_id, type, prompt, content, metrics_json)
          VALUES (?, 'speaking', ?, ?, ?)`,
         [
@@ -721,7 +723,7 @@ export async function runSeed() {
         ['hw-3', 'Master 5 new executive vocabulary cards', 0]
       ];
       for (const [key, title, done] of tasks) {
-        runSql('INSERT INTO homework_tasks (user_id, course_id, task_key, title, completed) VALUES (?, ?, ?, ?, ?)', [
+        await runSql('INSERT INTO homework_tasks (user_id, course_id, task_key, title, completed) VALUES (?, ?, ?, ?, ?)', [
           studentId,
           firstCourse.id,
           key,
@@ -732,17 +734,135 @@ export async function runSeed() {
     }
   }
 
-  const demoAdmin = queryOne('SELECT id FROM users WHERE email = ?', ['admin@fluentpersonality.in']);
+  const demoAdmin = await queryOne('SELECT id FROM users WHERE email = ?', ['admin@fluentpersonality.in']);
   if (!demoAdmin) {
     const adminHash = bcrypt.hashSync('Admin@123', 10);
-    runSql(
+    await runSql(
       `INSERT INTO users (name, email, password_hash, phone, role, streak_days, streak_freezes)
        VALUES (?, ?, ?, ?, 'admin', 1, 2)`,
       ['Fluent Admin', 'admin@fluentpersonality.in', adminHash, '+91 90000 00000']
     );
   }
 
-  saveDb();
+  // Seed Course Categories (only once)
+  const catsSeeded = await queryOne("SELECT `value` FROM site_settings WHERE `key` = 'categories_seeded'");
+  const existingCat = await queryOne('SELECT id FROM course_categories LIMIT 1');
+  if (!catsSeeded && !existingCat) {
+    const cats = [
+      ['Spoken English', 1],
+      ['English Writing', 2],
+      ['Communication & Personality', 3],
+      ['Value Combos', 4]
+    ];
+    for (const [name, order] of cats) {
+      await runSql('INSERT IGNORE INTO course_categories (name, display_order) VALUES (?, ?)', [name, order]);
+    }
+  }
+  if (!catsSeeded) {
+    await runSql("INSERT INTO site_settings (`key`, `value`) VALUES ('categories_seeded', 'true') ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)");
+  }
+
+  // Seed 60-Second Fluency Daily Topics (only once)
+  const topicsSeeded = await queryOne("SELECT `value` FROM site_settings WHERE `key` = 'topics_seeded'");
+  const existingTopic = await queryOne('SELECT id FROM speaking_topics LIMIT 1');
+  if (!topicsSeeded && !existingTopic) {
+    const topics = [
+      ['Introduce yourself in 60 seconds as if you are meeting a senior client for the first time.', 'Introduction'],
+      ['Describe a difficult challenge you overcame at work or college and what you learned.', 'Storytelling'],
+      ['Explain your favorite book, movie, or habit and why everyone should try it.', 'Opinion'],
+      ['Pitch a new idea to your manager using the PREP (Point, Reason, Example, Point) structure.', 'Workplace'],
+      ['Talk about how technology has changed the way we communicate in daily life.', 'General']
+    ];
+    for (const [topic, category] of topics) {
+      await runSql('INSERT INTO speaking_topics (topic, category) VALUES (?, ?)', [topic, category]);
+    }
+  }
+  if (!topicsSeeded) {
+    await runSql("INSERT INTO site_settings (`key`, `value`) VALUES ('topics_seeded', 'true') ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)");
+  }
+
+  // Seed 2-Minute Fluency Diagnostic Quiz Questions (only once)
+  const quizSeeded = await queryOne("SELECT `value` FROM site_settings WHERE `key` = 'quiz_seeded'");
+  const existingQuiz = await queryOne('SELECT id FROM quiz_questions LIMIT 1');
+  if (!quizSeeded && !existingQuiz) {
+    const questions = [
+      {
+        question: 'When asked an unexpected question in English during a meeting or interview, what happens?',
+        is_goal: 0,
+        display_order: 1,
+        options: [
+          { label: 'I freeze or translate word-by-word from my native language', score: 1 },
+          { label: 'I know the answer but hesitate and use many filler words', score: 2 },
+          { label: 'I can answer, though my sentences feel slightly unstructured', score: 3 },
+          { label: 'I respond smoothly and concisely under pressure', score: 4 }
+        ]
+      },
+      {
+        question: 'How confident are you writing professional emails, Slack updates, or proposals?',
+        is_goal: 0,
+        display_order: 2,
+        options: [
+          { label: 'I frequently worry about grammar, tenses, and tone', score: 1 },
+          { label: 'I rely heavily on rewriting tools and take too long', score: 2 },
+          { label: 'I write decently but want executive polish & brevity', score: 3 },
+          { label: 'I write crisp, persuasive emails effortlessly', score: 4 }
+        ]
+      },
+      {
+        question: 'How would you rate your body language, eye contact, and stage/camera presence?',
+        is_goal: 0,
+        display_order: 3,
+        options: [
+          { label: 'I feel nervous and avoid speaking up in groups', score: 1 },
+          { label: 'I participate occasionally but lack vocal authority', score: 2 },
+          { label: 'Comfortable 1-on-1, but want stronger stage & GD presence', score: 3 },
+          { label: 'Confident in front of audiences and senior leaders', score: 4 }
+        ]
+      },
+      {
+        question: 'What is your #1 communication goal over the next 60 days?',
+        is_goal: 1,
+        display_order: 4,
+        options: [
+          { label: 'Speak English fluently without hesitation', score: 2, goal: 'speaking' },
+          { label: 'Master professional writing & grammar precision', score: 2, goal: 'writing' },
+          { label: 'Build charisma, interview skills & public speaking', score: 3, goal: 'personality' },
+          { label: 'Complete 360° transformation (Speaking + Writing + Personality)', score: 3, goal: 'all' }
+        ]
+      }
+    ];
+    for (const q of questions) {
+      await runSql(
+        'INSERT INTO quiz_questions (question, options_json, is_goal, display_order) VALUES (?, ?, ?, ?)',
+        [q.question, JSON.stringify(q.options), q.is_goal, q.display_order]
+      );
+    }
+  }
+  if (!quizSeeded) {
+    await runSql("INSERT INTO site_settings (`key`, `value`) VALUES ('quiz_seeded', 'true') ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)");
+  }
+
+  // Seed GhostChat Ad Banner (only once)
+  const adsSeeded = await queryOne("SELECT `value` FROM site_settings WHERE `key` = 'ghostchat_ads_seeded'");
+  const existingAd = await queryOne('SELECT id FROM ghostchat_ads LIMIT 1');
+  if (!adsSeeded && !existingAd) {
+    await runSql(
+      `INSERT INTO ghostchat_ads (title, subtitle, cta_text, cta_link, badge_text, is_active)
+       VALUES (?, ?, ?, ?, ?, 1)`,
+      [
+        'Master Spoken English & Public Speaking in 8 Weeks!',
+        'Join our live mentor-led cohort. Use code FLUENT20 for 20% off or start our FREE 7-Day Starter.',
+        'Explore Courses',
+        '/courses',
+        'Featured Cohort'
+      ]
+    );
+  }
+  if (!adsSeeded) {
+    await runSql("INSERT INTO site_settings (`key`, `value`) VALUES ('ghostchat_ads_seeded', 'true') ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)");
+  }
+
+  await saveDb();
   console.log('Database seeded successfully.');
 }
 

@@ -46,23 +46,26 @@ const QUESTIONS = [
   }
 ];
 
-export default function FluencyQuiz({ copy, onAddToCart }) {
+export default function FluencyQuiz({ copy, questions = [], onAddToCart }) {
+  const activeQuestions = Array.isArray(questions) && questions.length > 0 ? questions : QUESTIONS;
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState({});
   const [goal, setGoal] = useState('all');
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  const currentQ = QUESTIONS[step];
+  const safeStep = Math.min(step, Math.max(0, activeQuestions.length - 1));
+  const currentQ = activeQuestions[safeStep] || QUESTIONS[0];
 
   const handleSelect = async (opt) => {
-    const nextAnswers = { ...answers, [currentQ.id]: opt.score };
+    const qKey = currentQ.id || `q-${safeStep}`;
+    const nextAnswers = { ...answers, [qKey]: opt.score };
     setAnswers(nextAnswers);
     const nextGoal = opt.goal || goal;
     if (opt.goal) setGoal(opt.goal);
 
-    if (step < QUESTIONS.length - 1) {
-      setStep(step + 1);
+    if (safeStep < activeQuestions.length - 1) {
+      setStep(safeStep + 1);
     } else {
       setLoading(true);
       try {
@@ -83,7 +86,7 @@ export default function FluencyQuiz({ copy, onAddToCart }) {
   };
 
   return (
-    <section className="section" id="quiz" style={{ background: '#FFFFFF', borderTop: '1px solid var(--border)' }}>
+    <section className="section" id="quiz" style={{ background: 'var(--surface-alt)', borderTop: '1px solid var(--border)' }}>
       <div className="container">
         <div className="section-header">
           <div>
@@ -98,16 +101,16 @@ export default function FluencyQuiz({ copy, onAddToCart }) {
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
                 <span className="badge badge-navy">
-                  Question {step + 1} of {QUESTIONS.length}
+                  Question {safeStep + 1} of {activeQuestions.length}
                 </span>
                 <span style={{ fontSize: '0.84rem', color: 'var(--slate)', fontWeight: 700 }}>
-                  {Math.round(((step + 1) / QUESTIONS.length) * 100)}% Complete
+                  {Math.round(((safeStep + 1) / activeQuestions.length) * 100)}% Complete
                 </span>
               </div>
               <div style={{ height: 6, background: 'var(--border)', borderRadius: 999, marginBottom: 22, overflow: 'hidden' }}>
                 <div
                   style={{
-                    width: `${((step + 1) / QUESTIONS.length) * 100}%`,
+                    width: `${((safeStep + 1) / activeQuestions.length) * 100}%`,
                     height: '100%',
                     background: 'var(--amber)',
                     transition: 'width 0.3s ease'

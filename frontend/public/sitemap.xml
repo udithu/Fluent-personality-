@@ -36,6 +36,16 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://fluentpersonality.com/speaking-material</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://fluentpersonality.com/chat</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://fluentpersonality.com/about</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>

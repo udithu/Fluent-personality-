@@ -73,7 +73,7 @@ export default function ContactSection({ copy, courses = [] }) {
   };
 
   return (
-    <section className="section" id="contact" style={{ background: '#FFFFFF', borderTop: '1px solid var(--border)' }}>
+    <section className="section" id="contact" style={{ background: 'var(--surface-alt)', borderTop: '1px solid var(--border)' }}>
       <div className="container">
         <div className="section-header">
           <div>
@@ -84,9 +84,9 @@ export default function ContactSection({ copy, courses = [] }) {
           <ContactIllustration />
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 28 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 28 }}>
           {/* Quick Join via Phone Number */}
-          <div className="card" style={{ background: 'var(--navy)', color: '#fff', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          <div className="card" style={{ background: 'linear-gradient(135deg, #0B2545 0%, #13315C 100%)', color: '#fff', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div>
               <span className="badge badge-amber" style={{ marginBottom: 12 }}>
                 <PhoneCall size={13} /> Direct Batch Joining

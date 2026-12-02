@@ -38,7 +38,8 @@ export default function Footer({ settings, onNavigate }) {
             <h4 style={{ color: '#fff', marginTop: 0, marginBottom: 12 }}>Interactive Tools</h4>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: '0.88rem' }}>
               <a href="/practice" style={{ color: '#CBD5E1', textDecoration: 'none' }} onClick={(e) => { e.preventDefault(); onNavigate('/practice'); }}>Speaking Practice Lab</a>
-              <a href="/practice" style={{ color: '#CBD5E1', textDecoration: 'none' }} onClick={(e) => { e.preventDefault(); onNavigate('/practice'); }}>Writing Studio & Vocab</a>
+              <a href="/speaking-material" style={{ color: '#CBD5E1', textDecoration: 'none' }} onClick={(e) => { e.preventDefault(); onNavigate('/speaking-material'); }}>English Speaking Material</a>
+              <a href="/chat" style={{ color: '#CBD5E1', textDecoration: 'none' }} onClick={(e) => { e.preventDefault(); onNavigate('/chat'); }}>English Live Chat Room</a>
               <a href="/quiz" style={{ color: '#CBD5E1', textDecoration: 'none' }} onClick={(e) => { e.preventDefault(); onNavigate('/quiz'); }}>2-Min Fluency Quiz</a>
               <a href="/my-learning" style={{ color: '#CBD5E1', textDecoration: 'none' }} onClick={(e) => { e.preventDefault(); onNavigate('/my-learning'); }}>My Learning Portal</a>
             </div>

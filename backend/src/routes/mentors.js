@@ -4,9 +4,9 @@ import { requireAuth, requireAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
 
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
   try {
-    const mentors = queryAll('SELECT * FROM mentors ORDER BY display_order ASC, id ASC');
+    const mentors = await queryAll('SELECT * FROM mentors ORDER BY display_order ASC, id ASC');
     res.json({ mentors });
   } catch (err) {
     console.error('Get mentors error:', err);
@@ -14,7 +14,7 @@ router.get('/', (req, res) => {
   }
 });
 
-router.post('/', requireAuth, requireAdmin, (req, res) => {
+router.post('/', requireAuth, requireAdmin, async (req, res) => {
   try {
     const {
       name,
@@ -28,7 +28,7 @@ router.post('/', requireAuth, requireAdmin, (req, res) => {
     if (!name || !role) {
       return res.status(400).json({ error: 'Mentor name and role are required.' });
     }
-    const { lastInsertRowid } = runSql(
+    const { lastInsertRowid } = await runSql(
       `INSERT INTO mentors (name, role, experience_years, bio, signature_text, photo_url, display_order)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
@@ -41,7 +41,7 @@ router.post('/', requireAuth, requireAdmin, (req, res) => {
         Number(display_order)
       ]
     );
-    const created = queryOne('SELECT * FROM mentors WHERE id = ?', [lastInsertRowid]);
+    const created = await queryOne('SELECT * FROM mentors WHERE id = ?', [lastInsertRowid]);
     res.status(201).json({ mentor: created });
   } catch (err) {
     console.error('Create mentor error:', err);
@@ -49,15 +49,15 @@ router.post('/', requireAuth, requireAdmin, (req, res) => {
   }
 });
 
-router.put('/:id', requireAuth, requireAdmin, (req, res) => {
+router.put('/:id', requireAuth, requireAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id);
-    const existing = queryOne('SELECT * FROM mentors WHERE id = ?', [id]);
+    const existing = await queryOne('SELECT * FROM mentors WHERE id = ?', [id]);
     if (!existing) {
       return res.status(404).json({ error: 'Mentor not found.' });
     }
     const body = req.body || {};
-    runSql(
+    await runSql(
       `UPDATE mentors SET
         name = ?, role = ?, experience_years = ?, bio = ?, signature_text = ?, photo_url = ?, display_order = ?
        WHERE id = ?`,
@@ -72,7 +72,7 @@ router.put('/:id', requireAuth, requireAdmin, (req, res) => {
         id
       ]
     );
-    const updated = queryOne('SELECT * FROM mentors WHERE id = ?', [id]);
+    const updated = await queryOne('SELECT * FROM mentors WHERE id = ?', [id]);
     res.json({ mentor: updated });
   } catch (err) {
     console.error('Update mentor error:', err);
@@ -80,14 +80,14 @@ router.put('/:id', requireAuth, requireAdmin, (req, res) => {
   }
 });
 
-router.delete('/:id', requireAuth, requireAdmin, (req, res) => {
+router.delete('/:id', requireAuth, requireAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id);
-    const existing = queryOne('SELECT id FROM mentors WHERE id = ?', [id]);
+    const existing = await queryOne('SELECT id FROM mentors WHERE id = ?', [id]);
     if (!existing) {
       return res.status(404).json({ error: 'Mentor not found.' });
     }
-    runSql('DELETE FROM mentors WHERE id = ?', [id]);
+    await runSql('DELETE FROM mentors WHERE id = ?', [id]);
     res.json({ deleted: true, id });
   } catch (err) {
     console.error('Delete mentor error:', err);

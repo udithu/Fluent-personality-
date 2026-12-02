@@ -155,17 +155,24 @@ export default function StudentPortal({
                     <div style={{ fontSize: '0.84rem', color: 'var(--slate)' }}>{course.duration}</div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                    {course.courseLink ? (
+                    {(course.courseLinks && course.courseLinks.length > 0
+                      ? course.courseLinks
+                      : course.courseLink
+                      ? [{ label: course.courseLinkLabel || 'Open Course Link', url: course.courseLink }]
+                      : []
+                    ).map((lnk, lIdx) => (
                       <a
-                        href={course.courseLink}
+                        key={lIdx}
+                        href={lnk.url}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="btn btn-navy btn-sm"
                       >
-                        <ExternalLink size={15} /> {course.courseLinkLabel || 'Open Course Link'}
+                        <ExternalLink size={15} /> {lnk.label || 'Open Resource'}
                       </a>
-                    ) : (
-                      <span className="badge badge-amber">Course link not yet added</span>
+                    ))}
+                    {(!course.courseLinks || course.courseLinks.length === 0) && !course.courseLink && (
+                      <span className="badge badge-amber">Course links will appear here</span>
                     )}
                     <span className="badge badge-emerald">{course.progressPercent}% Complete</span>
                     {course.certificateAllowed ? (
@@ -210,13 +217,58 @@ export default function StudentPortal({
                     </div>
                   ))}
                 </div>
+
+                {/* Unlocked Course Images & Videos */}
+                {((course.courseImages && course.courseImages.length > 0) ||
+                  (course.courseVideos && course.courseVideos.length > 0)) && (
+                  <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 14 }}>
+                    {course.courseImages && course.courseImages.length > 0 && (
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: '0.88rem', marginBottom: 8 }}>Unlocked Course Visuals & Slides</div>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 10 }}>
+                          {course.courseImages.map((img, iIdx) => (
+                            <a
+                              key={iIdx}
+                              href={img.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{ display: 'block', textDecoration: 'none', color: 'inherit', border: '1px solid var(--border)', borderRadius: 10, overflow: 'hidden', background: 'var(--cream)' }}
+                            >
+                              <img src={img.url} alt={img.caption || course.title} style={{ width: '100%', height: 110, objectFit: 'cover', display: 'block' }} />
+                              {img.caption && <div style={{ padding: '6px 8px', fontSize: '0.78rem', color: 'var(--slate)' }}>{img.caption}</div>}
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {course.courseVideos && course.courseVideos.length > 0 && (
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: '0.88rem', marginBottom: 8 }}>Unlocked Course Videos</div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                          {course.courseVideos.map((vid, vIdx) => (
+                            <a
+                              key={vIdx}
+                              href={vid.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="btn btn-outline btn-sm"
+                            >
+                              <ExternalLink size={14} /> {vid.title || `Watch Video ${vIdx + 1}`}
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             ))}
           </div>
         )}
 
         {/* Homework & Practice History */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 24, marginBottom: 30 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 24, marginBottom: 30 }}>
           <div className="card">
             <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
               <CheckSquare size={20} color="var(--amber-hover)" /> Homework & Daily Checklist

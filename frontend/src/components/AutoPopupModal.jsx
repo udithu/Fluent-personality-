@@ -103,7 +103,7 @@ export default function AutoPopupModal({ settings, onNavigate }) {
             onClick={dismiss}
             className="btn btn-sm"
             style={{
-              background: '#FFFFFF',
+              background: 'var(--white)',
               color: 'var(--navy)',
               borderRadius: 999,
               padding: '5px 11px',

@@ -76,8 +76,22 @@ const VOCAB_CARDS = [
   }
 ];
 
-export default function PracticeLab({ copy, user, vocabCards = [], masteredWords = [], onMasteredChange, onRequireAuth, onLogSaved }) {
+export default function PracticeLab({
+  copy,
+  user,
+  vocabCards = [],
+  speakingTopics = [],
+  masteredWords = [],
+  onMasteredChange,
+  onRequireAuth,
+  onLogSaved
+}) {
   const [tab, setTab] = useState('speaking');
+  const activeTopics =
+    Array.isArray(speakingTopics) && speakingTopics.length > 0
+      ? speakingTopics.map((t) => t.topic)
+      : SPEAKING_PROMPTS;
+  const activeVocabList = Array.isArray(vocabCards) && vocabCards.length > 0 ? vocabCards : VOCAB_CARDS;
 
   // Speaking state
   const [promptIdx, setPromptIdx] = useState(0);
@@ -97,8 +111,31 @@ export default function PracticeLab({ copy, user, vocabCards = [], masteredWords
   const [writingText, setWritingText] = useState(WRITING_TEMPLATES[0].starter);
   const [writeStatus, setWriteStatus] = useState('');
 
-  // Vocab state
+  // Vocab state (search + 10 items per page)
   const [flipped, setFlipped] = useState({});
+  const [vocabSearch, setVocabSearch] = useState('');
+  const [vocabPage, setVocabPage] = useState(1);
+  const VOCAB_PER_PAGE = 10;
+
+  const filteredVocab = activeVocabList.filter((v) => {
+    const q = vocabSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(v.word || '').toLowerCase().includes(q) ||
+      String(v.pos || '').toLowerCase().includes(q) ||
+      String(v.meaning || '').toLowerCase().includes(q) ||
+      String(v.example || '').toLowerCase().includes(q)
+    );
+  });
+  const totalVocabPages = Math.max(1, Math.ceil(filteredVocab.length / VOCAB_PER_PAGE));
+  const safeVocabPage = Math.min(vocabPage, totalVocabPages);
+  const paginatedVocab = filteredVocab.slice(
+    (safeVocabPage - 1) * VOCAB_PER_PAGE,
+    safeVocabPage * VOCAB_PER_PAGE
+  );
+
+  const safePromptIdx = promptIdx % activeTopics.length;
+  const currentPromptText = activeTopics[safePromptIdx] || SPEAKING_PROMPTS[0];
 
   useEffect(() => {
     return () => {
@@ -191,7 +228,7 @@ export default function PracticeLab({ copy, user, vocabCards = [], masteredWords
         `Recorded ${durationUsed}s speaking session on prompt #${promptIdx + 1}.`;
       await api.savePracticeLog({
         type: 'speaking',
-        prompt: SPEAKING_PROMPTS[promptIdx],
+        prompt: currentPromptText,
         content,
         metrics: {
           durationSec: durationUsed,
@@ -285,25 +322,25 @@ export default function PracticeLab({ copy, user, vocabCards = [], masteredWords
         </div>
 
         {tab === 'speaking' && (
-          <div className="card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 28 }}>
+          <div className="card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 28 }}>
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
                 <span className="badge badge-amber">60-Second Fluency Drill</span>
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"
-                  onClick={() => setPromptIdx((i) => (i + 1) % SPEAKING_PROMPTS.length)}
+                  onClick={() => setPromptIdx((i) => (i + 1) % activeTopics.length)}
                 >
                   <RefreshCw size={14} /> New Topic
                 </button>
               </div>
-              <h3 style={{ margin: '0 0 14px', fontSize: '1.35rem' }}>{SPEAKING_PROMPTS[promptIdx]}</h3>
+              <h3 style={{ margin: '0 0 14px', fontSize: '1.35rem' }}>{currentPromptText}</h3>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 18, padding: 16, borderRadius: 12, background: 'var(--cream)', border: '1px solid var(--border)' }}>
-                <div style={{ fontSize: '2.1rem', fontWeight: 800, color: secondsLeft <= 10 ? 'var(--rose)' : 'var(--navy)', minWidth: 72 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginBottom: 18, padding: 16, borderRadius: 12, background: 'var(--cream)', border: '1px solid var(--border)' }}>
+                <div style={{ fontSize: '2.1rem', fontWeight: 800, color: secondsLeft <= 10 ? 'var(--rose)' : 'var(--navy)', minWidth: 92, flexShrink: 0 }}>
                   00:{String(secondsLeft).padStart(2, '0')}
                 </div>
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', flex: '1 1 180px' }}>
                   {!recording ? (
                     <button type="button" className="btn btn-primary" onClick={startRecording}>
                       <Mic size={16} /> Start Speaking
@@ -438,13 +475,30 @@ export default function PracticeLab({ copy, user, vocabCards = [], masteredWords
 
         {tab === 'vocab' && (
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
               <span style={{ color: 'var(--slate)', fontSize: '0.92rem' }}>
-                Click any card to flip for meaning & example. Mastered: <strong>{masteredWords.length}/{vocabCards.length}</strong>
+                Click any card to flip for meaning & example. Mastered: <strong>{masteredWords.length}/{activeVocabList.length}</strong>
               </span>
+              <input
+                type="search"
+                className="input"
+                style={{ maxWidth: 300 }}
+                placeholder="Search vocabulary (word, meaning, example)..."
+                value={vocabSearch}
+                onChange={(e) => {
+                  setVocabSearch(e.target.value);
+                  setVocabPage(1);
+                }}
+              />
             </div>
-            <div className="vocab-grid">
-              {vocabCards.map((v) => {
+
+            {paginatedVocab.length === 0 ? (
+              <div className="card" style={{ textAlign: 'center', color: 'var(--slate)' }}>
+                No vocabulary words match “{vocabSearch}”.
+              </div>
+            ) : (
+              <div className="vocab-grid">
+                {paginatedVocab.map((v) => {
                 const isFlipped = Boolean(flipped[v.word]);
                 const isMastered = masteredWords.includes(v.word);
                 return (
@@ -492,7 +546,39 @@ export default function PracticeLab({ copy, user, vocabCards = [], masteredWords
                   </div>
                 );
               })}
-            </div>
+              </div>
+            )}
+
+            {totalVocabPages > 1 && (
+              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 22, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  disabled={safeVocabPage <= 1}
+                  onClick={() => setVocabPage((p) => Math.max(1, p - 1))}
+                >
+                  Prev
+                </button>
+                {Array.from({ length: totalVocabPages }, (_, idx) => idx + 1).map((num) => (
+                  <button
+                    key={num}
+                    type="button"
+                    className={`btn btn-sm ${safeVocabPage === num ? 'btn-primary' : 'btn-outline'}`}
+                    onClick={() => setVocabPage(num)}
+                  >
+                    {num}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  disabled={safeVocabPage >= totalVocabPages}
+                  onClick={() => setVocabPage((p) => Math.min(totalVocabPages, p + 1))}
+                >
+                  Next
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

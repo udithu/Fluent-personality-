@@ -11,7 +11,7 @@ export function signToken(user) {
   );
 }
 
-export function requireAuth(req, res, next) {
+export async function requireAuth(req, res, next) {
   const authHeader = req.headers.authorization || '';
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
   if (!token) {
@@ -19,7 +19,7 @@ export function requireAuth(req, res, next) {
   }
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
-    const user = queryOne(
+    const user = await queryOne(
       'SELECT id, name, email, phone, role, streak_days, streak_freezes, last_active_date, created_at FROM users WHERE id = ?',
       [decoded.id]
     );
@@ -33,7 +33,7 @@ export function requireAuth(req, res, next) {
   }
 }
 
-export function optionalAuth(req, res, next) {
+export async function optionalAuth(req, res, next) {
   const authHeader = req.headers.authorization || '';
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
   if (!token) {
@@ -42,7 +42,7 @@ export function optionalAuth(req, res, next) {
   }
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
-    const user = queryOne(
+    const user = await queryOne(
       'SELECT id, name, email, phone, role, streak_days, streak_freezes, last_active_date FROM users WHERE id = ?',
       [decoded.id]
     );

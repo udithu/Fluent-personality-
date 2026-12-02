@@ -1,10 +1,125 @@
 import express from 'express';
-import { queryOne, runSql } from '../db.js';
-import { optionalAuth } from '../middleware/auth.js';
+import { queryAll, queryOne, runSql } from '../db.js';
+import { optionalAuth, requireAuth, requireAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
 
-router.post('/submit', optionalAuth, (req, res) => {
+function formatQuestion(row) {
+  if (!row) return null;
+  let options = [];
+  try {
+    options = JSON.parse(row.options_json || '[]');
+  } catch {
+    options = [];
+  }
+  return {
+    id: row.id,
+    question: row.question,
+    is_goal: Boolean(row.is_goal),
+    display_order: Number(row.display_order || 1),
+    options,
+    created_at: row.created_at
+  };
+}
+
+router.get('/questions', async (req, res) => {
+  try {
+    const rows = await queryAll('SELECT * FROM quiz_questions ORDER BY display_order ASC, id ASC');
+    res.json({ questions: rows.map(formatQuestion) });
+  } catch (err) {
+    console.error('Get quiz questions error:', err);
+    res.status(500).json({ error: 'Failed to load quiz questions.' });
+  }
+});
+
+router.post('/questions', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const { question, options = [], is_goal = false, display_order = 1 } = req.body || {};
+    if (!question || !String(question).trim()) {
+      return res.status(400).json({ error: 'Question text is required.' });
+    }
+    if (!Array.isArray(options) || options.length < 2) {
+      return res.status(400).json({ error: 'At least 2 options are required.' });
+    }
+    const cleanOptions = options
+      .filter((o) => o && String(o.label || '').trim())
+      .map((o) => ({
+        label: String(o.label).trim(),
+        score: Number(o.score || 1),
+        ...(o.goal ? { goal: String(o.goal).trim() } : {})
+      }));
+
+    const { lastInsertRowid } = await runSql(
+      'INSERT INTO quiz_questions (question, options_json, is_goal, display_order) VALUES (?, ?, ?, ?)',
+      [String(question).trim(), JSON.stringify(cleanOptions), is_goal ? 1 : 0, Number(display_order || 1)]
+    );
+    const created = await queryOne('SELECT * FROM quiz_questions WHERE id = ?', [lastInsertRowid]);
+    res.status(201).json({ question: formatQuestion(created) });
+  } catch (err) {
+    console.error('Create quiz question error:', err);
+    res.status(500).json({ error: 'Failed to create quiz question.' });
+  }
+});
+
+router.put('/questions/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = await queryOne('SELECT * FROM quiz_questions WHERE id = ?', [id]);
+    if (!existing) {
+      return res.status(404).json({ error: 'Quiz question not found.' });
+    }
+    const { question, options, is_goal, display_order } = req.body || {};
+    const nextOptionsJson = Array.isArray(options)
+      ? JSON.stringify(
+          options
+            .filter((o) => o && String(o.label || '').trim())
+            .map((o) => ({
+              label: String(o.label).trim(),
+              score: Number(o.score || 1),
+              ...(o.goal ? { goal: String(o.goal).trim() } : {})
+            }))
+        )
+      : existing.options_json;
+
+    await runSql(
+      'UPDATE quiz_questions SET question = ?, options_json = ?, is_goal = ?, display_order = ? WHERE id = ?',
+      [
+        question !== undefined ? String(question).trim() : existing.question,
+        nextOptionsJson,
+        is_goal !== undefined ? (is_goal ? 1 : 0) : existing.is_goal,
+        display_order !== undefined ? Number(display_order) : existing.display_order,
+        id
+      ]
+    );
+    const updated = await queryOne('SELECT * FROM quiz_questions WHERE id = ?', [id]);
+    res.json({ question: formatQuestion(updated) });
+  } catch (err) {
+    console.error('Update quiz question error:', err);
+    res.status(500).json({ error: 'Failed to update quiz question.' });
+  }
+});
+
+router.delete('/questions/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = await queryOne('SELECT * FROM quiz_questions WHERE id = ?', [id]);
+    if (!existing) {
+      return res.status(404).json({ error: 'Quiz question not found.' });
+    }
+    await runSql(
+      `INSERT INTO bin_items (item_type, original_id, title, payload_json, file_paths_json)
+       VALUES ('quiz_question', ?, ?, ?, '[]')`,
+      [existing.id, existing.question, JSON.stringify(existing)]
+    );
+    await runSql('DELETE FROM quiz_questions WHERE id = ?', [id]);
+    res.json({ deleted: true, movedToBin: true, id });
+  } catch (err) {
+    console.error('Delete quiz question error:', err);
+    res.status(500).json({ error: 'Failed to delete quiz question.' });
+  }
+});
+
+router.post('/submit', optionalAuth, async (req, res) => {
   try {
     const { answers = {}, goal = '' } = req.body || {};
     const values = Object.values(answers).map(Number).filter((n) => !Number.isNaN(n));
@@ -38,11 +153,12 @@ router.post('/submit', optionalAuth, (req, res) => {
     }
 
     const recommendedCourse =
-      queryOne('SELECT id, slug, title, category, level, duration, price_inr, original_price_inr, short_desc FROM courses WHERE slug = ?', [
+      (await queryOne('SELECT id, slug, title, category, level, duration, price_inr, original_price_inr, short_desc FROM courses WHERE slug = ?', [
         targetSlug
-      ]) || queryOne('SELECT id, slug, title, category, level, duration, price_inr, original_price_inr, short_desc FROM courses LIMIT 1');
+      ])) ||
+      (await queryOne('SELECT id, slug, title, category, level, duration, price_inr, original_price_inr, short_desc FROM courses LIMIT 1'));
 
-    runSql(
+    await runSql(
       `INSERT INTO quiz_results (user_id, answers_json, score, level, recommended_course_id)
        VALUES (?, ?, ?, ?, ?)`,
       [

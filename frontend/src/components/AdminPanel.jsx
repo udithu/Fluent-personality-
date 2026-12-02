@@ -6,15 +6,19 @@ import {
   BookOpen,
   CheckCircle2,
   CreditCard,
+  Download,
   Edit3,
   FileText,
   GraduationCap,
+  HelpCircle,
   Image,
   KeyRound,
   LogIn,
   LogOut,
   Mail,
   Megaphone,
+  MessageCircle,
+  Mic,
   PhoneCall,
   Plus,
   Save,
@@ -26,6 +30,7 @@ import {
   Video
 } from 'lucide-react';
 import { api } from '../api';
+import AdminExtraTabs from './AdminExtraTabs';
 
 function readFileAsDataUrl(file, cb) {
   if (!file) return;
@@ -39,6 +44,7 @@ function readFileAsDataUrl(file, cb) {
 export default function AdminPanel({
   user,
   courses,
+  categories = [],
   mentors,
   videos,
   gallery,
@@ -114,6 +120,9 @@ export default function AdminPanel({
   const [coursePrice, setCoursePrice] = useState(2999);
   const [courseLink, setCourseLink] = useState('');
   const [courseLinkLabel, setCourseLinkLabel] = useState('Open Course / Join Class');
+  const [courseLinks, setCourseLinks] = useState([]);
+  const [courseImages, setCourseImages] = useState([]);
+  const [courseVideos, setCourseVideos] = useState([]);
   const [courseDesc, setCourseDesc] = useState('');
 
   // Payment Gateway Settings
@@ -525,13 +534,16 @@ export default function AdminPanel({
   const resetCourseForm = () => {
     setEditingCourseId(null);
     setCourseTitle('');
-    setCourseCategory('Spoken English');
+    setCourseCategory((categories[0]?.name) || 'Spoken English');
     setCourseLevel('All Levels');
     setCourseDuration('6 Weeks');
     setCourseIsFree(false);
     setCoursePrice(2999);
     setCourseLink('');
     setCourseLinkLabel('Open Course / Join Class');
+    setCourseLinks([]);
+    setCourseImages([]);
+    setCourseVideos([]);
     setCourseDesc('');
   };
 
@@ -548,6 +560,9 @@ export default function AdminPanel({
         original_price_inr: courseIsFree ? 999 : Math.round(Number(coursePrice) * 1.4),
         course_link: courseLink,
         course_link_label: courseLinkLabel,
+        course_links: courseLinks,
+        course_images: courseImages,
+        course_videos: courseVideos,
         short_desc: courseDesc
       };
       if (editingCourseId) {
@@ -812,6 +827,24 @@ export default function AdminPanel({
           <button type="button" className={`tab-btn ${tab === 'inquiries' ? 'active' : ''}`} onClick={() => setTab('inquiries')}>
             <PhoneCall size={15} /> Inquiries ({inquiries.length})
           </button>
+          <button type="button" className={`tab-btn ${tab === 'topics' ? 'active' : ''}`} onClick={() => setTab('topics')}>
+            <Mic size={15} /> Fluency Topics
+          </button>
+          <button type="button" className={`tab-btn ${tab === 'categories' ? 'active' : ''}`} onClick={() => setTab('categories')}>
+            <Tag size={15} /> Categories
+          </button>
+          <button type="button" className={`tab-btn ${tab === 'quiz' ? 'active' : ''}`} onClick={() => setTab('quiz')}>
+            <HelpCircle size={15} /> Quiz Questions
+          </button>
+          <button type="button" className={`tab-btn ${tab === 'materials' ? 'active' : ''}`} onClick={() => setTab('materials')}>
+            <FileText size={15} /> Speaking PDFs
+          </button>
+          <button type="button" className={`tab-btn ${tab === 'ghostchat' ? 'active' : ''}`} onClick={() => setTab('ghostchat')}>
+            <MessageCircle size={15} /> Live Chat Ads
+          </button>
+          <button type="button" className={`tab-btn ${tab === 'bin' ? 'active' : ''}`} onClick={() => setTab('bin')}>
+            <Trash2 size={15} /> Bin (Trash)
+          </button>
         </div>
 
         {/* 1. PURCHASES / ENROLLMENTS WITH DELETE */}
@@ -846,6 +879,72 @@ export default function AdminPanel({
                   <button type="button" className={purchaseTypeFilter === 'paid' ? 'active' : ''} onClick={() => setPurchaseTypeFilter('paid')}>Paid</button>
                   <button type="button" className={purchaseTypeFilter === 'free' ? 'active' : ''} onClick={() => setPurchaseTypeFilter('free')}>Free</button>
                 </div>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => {
+                    const headers = ['Order Number', 'Student Name', 'Email', 'Phone', 'Courses', 'Type', 'Amount (INR)', 'Certificate Allowed', 'Date'];
+                    const rows = filteredOrders.map((o) => [
+                      o.order_number,
+                      o.student_name,
+                      o.student_email,
+                      o.student_phone || '',
+                      (o.items || []).map((i) => i.title).join(' | '),
+                      o.total_inr === 0 ? 'Free' : 'Paid',
+                      o.total_inr,
+                      o.certificate_allowed ? 'Yes' : 'No',
+                      new Date(o.created_at).toLocaleDateString('en-IN')
+                    ]);
+                    const csv = [headers, ...rows]
+                      .map((r) => r.map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(','))
+                      .join('\r\n');
+                    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `fluent-personality-enrollments-${new Date().toISOString().slice(0, 10)}.csv`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    notify('Excel-compatible CSV exported.');
+                  }}
+                >
+                  <Download size={14} /> Export Excel
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-navy btn-sm"
+                  onClick={() => {
+                    const win = window.open('', '_blank', 'width=960,height=700');
+                    if (!win) {
+                      notify('Please allow popups to export PDF.');
+                      return;
+                    }
+                    const rowsHtml = filteredOrders
+                      .map(
+                        (o) => `<tr>
+                          <td>${o.order_number}</td>
+                          <td>${o.student_name}</td>
+                          <td>${o.student_email}</td>
+                          <td>${o.student_phone || ''}</td>
+                          <td>${(o.items || []).map((i) => i.title).join(', ')}</td>
+                          <td>${o.total_inr === 0 ? 'FREE' : '₹' + o.total_inr}</td>
+                          <td>${o.certificate_allowed ? 'Allowed' : 'Pending'}</td>
+                        </tr>`
+                      )
+                      .join('');
+                    win.document.write(`<!doctype html><html><head><title>Enrolled Students Report</title>
+                      <style>body{font-family:Arial,sans-serif;padding:24px;color:#0B2545}table{width:100%;border-collapse:collapse;margin-top:16px;font-size:12px}th,td{border:1px solid #CBD5E1;padding:8px;text-align:left}th{background:#0B2545;color:#fff}</style>
+                      </head><body><h2>Fluent Personality — Enrolled Students Report</h2>
+                      <p>Generated: ${new Date().toLocaleString()} • Total Records: ${filteredOrders.length}</p>
+                      <table><thead><tr><th>Order</th><th>Student</th><th>Email</th><th>Phone</th><th>Courses</th><th>Amount</th><th>Certificate</th></tr></thead>
+                      <tbody>${rowsHtml}</tbody></table></body></html>`);
+                    win.document.close();
+                    win.focus();
+                    win.print();
+                  }}
+                >
+                  <FileText size={14} /> Export PDF
+                </button>
               </div>
             </div>
 
@@ -1191,10 +1290,12 @@ export default function AdminPanel({
                 <input className="input" required value={courseTitle} onChange={(e) => setCourseTitle(e.target.value)} placeholder="Course Title" />
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                   <select className="input" value={courseCategory} onChange={(e) => setCourseCategory(e.target.value)}>
-                    <option>Spoken English</option>
-                    <option>English Writing</option>
-                    <option>Communication & Personality</option>
-                    <option>Value Combos</option>
+                    {(categories.length > 0
+                      ? categories.map((c) => c.name)
+                      : ['Spoken English', 'English Writing', 'Communication & Personality', 'Value Combos']
+                    ).map((catName) => (
+                      <option key={catName} value={catName}>{catName}</option>
+                    ))}
                   </select>
                   <input className="input" value={courseDuration} onChange={(e) => setCourseDuration(e.target.value)} placeholder="Duration" />
                 </div>
@@ -1208,8 +1309,60 @@ export default function AdminPanel({
                     <input className="input" style={{ maxWidth: 140 }} type="number" value={coursePrice} onChange={(e) => setCoursePrice(e.target.value)} placeholder="Price ₹" />
                   )}
                 </div>
-                <input className="input" value={courseLink} onChange={(e) => setCourseLink(e.target.value)} placeholder="Course Access Link / Meet / Drive URL (https://...)" />
+                <input className="input" value={courseLink} onChange={(e) => setCourseLink(e.target.value)} placeholder="Primary Course Access Link / Meet / Drive URL (https://...)" />
                 <input className="input" value={courseLinkLabel} onChange={(e) => setCourseLinkLabel(e.target.value)} placeholder="Link Button Label (e.g. Join Live Cohort & Drive)" />
+
+                {/* Additional Course Links */}
+                <div style={{ padding: 10, borderRadius: 10, border: '1px solid var(--border)', background: 'var(--cream)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>Additional Course Links ({courseLinks.length})</span>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setCourseLinks((p) => [...p, { label: '', url: '' }])}>
+                      + Add Link
+                    </button>
+                  </div>
+                  {courseLinks.map((lnk, idx) => (
+                    <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 6, marginTop: 6 }}>
+                      <input className="input" placeholder="Label" value={lnk.label} onChange={(e) => setCourseLinks((p) => p.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x)))} />
+                      <input className="input" placeholder="https://..." value={lnk.url} onChange={(e) => setCourseLinks((p) => p.map((x, i) => (i === idx ? { ...x, url: e.target.value } : x)))} />
+                      <button type="button" className="btn btn-outline btn-sm" onClick={() => setCourseLinks((p) => p.filter((_, i) => i !== idx))}>×</button>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Course Images */}
+                <div style={{ padding: 10, borderRadius: 10, border: '1px solid var(--border)', background: 'var(--cream)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>Course Images ({courseImages.length})</span>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setCourseImages((p) => [...p, { url: '', caption: '' }])}>
+                      + Add Image
+                    </button>
+                  </div>
+                  {courseImages.map((img, idx) => (
+                    <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 6, marginTop: 6 }}>
+                      <input className="input" placeholder="Image URL" value={img.url} onChange={(e) => setCourseImages((p) => p.map((x, i) => (i === idx ? { ...x, url: e.target.value } : x)))} />
+                      <input className="input" placeholder="Caption" value={img.caption} onChange={(e) => setCourseImages((p) => p.map((x, i) => (i === idx ? { ...x, caption: e.target.value } : x)))} />
+                      <button type="button" className="btn btn-outline btn-sm" onClick={() => setCourseImages((p) => p.filter((_, i) => i !== idx))}>×</button>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Course Videos */}
+                <div style={{ padding: 10, borderRadius: 10, border: '1px solid var(--border)', background: 'var(--cream)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>Course Videos ({courseVideos.length})</span>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setCourseVideos((p) => [...p, { title: '', url: '' }])}>
+                      + Add Video
+                    </button>
+                  </div>
+                  {courseVideos.map((vid, idx) => (
+                    <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 6, marginTop: 6 }}>
+                      <input className="input" placeholder="Video Title" value={vid.title} onChange={(e) => setCourseVideos((p) => p.map((x, i) => (i === idx ? { ...x, title: e.target.value } : x)))} />
+                      <input className="input" placeholder="Video URL" value={vid.url} onChange={(e) => setCourseVideos((p) => p.map((x, i) => (i === idx ? { ...x, url: e.target.value } : x)))} />
+                      <button type="button" className="btn btn-outline btn-sm" onClick={() => setCourseVideos((p) => p.filter((_, i) => i !== idx))}>×</button>
+                    </div>
+                  ))}
+                </div>
+
                 <textarea className="input" required rows={3} value={courseDesc} onChange={(e) => setCourseDesc(e.target.value)} placeholder="Short description..." />
                 <button type="submit" className="btn btn-navy btn-sm">
                   {editingCourseId ? 'Update Course' : 'Create Course'}
@@ -1243,6 +1396,9 @@ export default function AdminPanel({
                           setCoursePrice(c.price_inr || 2999);
                           setCourseLink(c.course_link || '');
                           setCourseLinkLabel(c.course_link_label || 'Open Course / Join Class');
+                          setCourseLinks(Array.isArray(c.course_links) ? c.course_links : []);
+                          setCourseImages(Array.isArray(c.course_images) ? c.course_images : []);
+                          setCourseVideos(Array.isArray(c.course_videos) ? c.course_videos : []);
                           setCourseDesc(c.short_desc);
                         }}
                       >
@@ -1799,6 +1955,8 @@ export default function AdminPanel({
             </div>
           </div>
         )}
+
+        <AdminExtraTabs tab={tab} onRefreshAll={onRefreshAll} notify={notify} />
       </div>
     </section>
   );

@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import express from 'express';
-import { queryAll, queryOne, runSql } from '../db.js';
+import { queryAll, queryOne, runSql, withTransaction } from '../db.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
 import { calculateCouponDiscount } from './coupons.js';
 import { sendPurchaseConfirmationEmail } from '../services/emailService.js';
@@ -8,8 +8,8 @@ import { sendPurchaseConfirmationEmail } from '../services/emailService.js';
 export const paymentAdminRouter = express.Router();
 export const paymentRouter = express.Router();
 
-function getPaymentSettingsMap() {
-  const rows = queryAll("SELECT key, value FROM site_settings WHERE key LIKE 'payment_%'");
+async function getPaymentSettingsMap() {
+  const rows = await queryAll("SELECT `key`, `value` FROM site_settings WHERE `key` LIKE 'payment_%'");
   const map = {};
   for (const r of rows) map[r.key] = r.value;
   return {
@@ -22,20 +22,18 @@ function getPaymentSettingsMap() {
   };
 }
 
-function saveSetting(key, value) {
-  const existing = queryOne('SELECT key FROM site_settings WHERE key = ?', [key]);
-  if (existing) {
-    runSql('UPDATE site_settings SET value = ? WHERE key = ?', [String(value), key]);
-  } else {
-    runSql('INSERT INTO site_settings (key, value) VALUES (?, ?)', [key, String(value)]);
-  }
+async function saveSetting(key, value) {
+  await runSql(
+    'INSERT INTO site_settings (`key`, `value`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)',
+    [key, String(value)]
+  );
 }
 
-paymentAdminRouter.get('/', requireAuth, requireAdmin, (req, res) => {
-  res.json({ paymentSettings: getPaymentSettingsMap() });
+paymentAdminRouter.get('/', requireAuth, requireAdmin, async (req, res) => {
+  res.json({ paymentSettings: await getPaymentSettingsMap() });
 });
 
-paymentAdminRouter.put('/', requireAuth, requireAdmin, (req, res) => {
+paymentAdminRouter.put('/', requireAuth, requireAdmin, async (req, res) => {
   try {
     const {
       provider = 'razorpay',
@@ -46,26 +44,26 @@ paymentAdminRouter.put('/', requireAuth, requireAdmin, (req, res) => {
       webhook_secret = ''
     } = req.body || {};
 
-    saveSetting('payment_provider', String(provider));
-    saveSetting('payment_enabled', String(Boolean(enabled)));
-    saveSetting('payment_sandbox_mode', String(Boolean(sandbox_mode)));
-    saveSetting('payment_key_id', String(key_id).trim());
-    saveSetting('payment_secret_key', String(secret_key).trim());
-    saveSetting('payment_webhook_secret', String(webhook_secret).trim());
+    await saveSetting('payment_provider', String(provider));
+    await saveSetting('payment_enabled', String(Boolean(enabled)));
+    await saveSetting('payment_sandbox_mode', String(Boolean(sandbox_mode)));
+    await saveSetting('payment_key_id', String(key_id).trim());
+    await saveSetting('payment_secret_key', String(secret_key).trim());
+    await saveSetting('payment_webhook_secret', String(webhook_secret).trim());
 
-    res.json({ paymentSettings: getPaymentSettingsMap() });
+    res.json({ paymentSettings: await getPaymentSettingsMap() });
   } catch (err) {
     console.error('Update payment settings error:', err);
     res.status(500).json({ error: 'Failed to save payment gateway settings.' });
   }
 });
 
-function resolveCartAndDiscount(items, couponCode) {
+async function resolveCartAndDiscount(items, couponCode) {
   const resolvedItems = [];
   let subtotal = 0;
 
   for (const item of items) {
-    const course = queryOne(
+    const course = await queryOne(
       'SELECT id, title, price_inr, is_free, course_link, course_link_label FROM courses WHERE id = ?',
       [Number(item.courseId)]
     );
@@ -89,7 +87,7 @@ function resolveCartAndDiscount(items, couponCode) {
   let appliedCode = '';
   if (subtotal > 0 && couponCode && String(couponCode).trim()) {
     const cleanCode = String(couponCode).trim().toUpperCase();
-    const coupon = queryOne('SELECT * FROM coupons WHERE code = ?', [cleanCode]);
+    const coupon = await queryOne('SELECT * FROM coupons WHERE code = ?', [cleanCode]);
     if (coupon) {
       const resDiscount = calculateCouponDiscount(coupon, subtotal);
       if (resDiscount.valid) {
@@ -110,8 +108,8 @@ paymentRouter.post('/create-order', requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'Cart is empty.' });
     }
 
-    const { resolvedItems, subtotal, discount, appliedCode, total } = resolveCartAndDiscount(items, couponCode);
-    const pg = getPaymentSettingsMap();
+    const { resolvedItems, subtotal, discount, appliedCode, total } = await resolveCartAndDiscount(items, couponCode);
+    const pg = await getPaymentSettingsMap();
 
     if (!pg.enabled) {
       return res.status(400).json({ error: 'Online payment gateway is currently disabled by Admin.' });
@@ -203,7 +201,7 @@ paymentRouter.post('/verify', requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'No items to enroll.' });
     }
 
-    const pg = getPaymentSettingsMap();
+    const pg = await getPaymentSettingsMap();
 
     if (gatewayMode === 'razorpay_live') {
       if (!gatewayOrderId || !gatewayPaymentId || !gatewaySignature) {
@@ -218,8 +216,8 @@ paymentRouter.post('/verify', requireAuth, async (req, res) => {
       }
     }
 
-    const { resolvedItems, subtotal, discount, appliedCode, total } = resolveCartAndDiscount(items, couponCode);
-    const orderNumber = `FP-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    const { resolvedItems, subtotal, discount, appliedCode, total } = await resolveCartAndDiscount(items, couponCode);
+    const orderNumber = `FP-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}-${Math.floor(100 + Math.random() * 900)}`;
     const paymentMethod =
       total === 0
         ? 'free_enrollment'
@@ -227,37 +225,43 @@ paymentRouter.post('/verify', requireAuth, async (req, res) => {
         ? `razorpay:${gatewayPaymentId}`
         : `${pg.provider}_sandbox`;
 
-    const { lastInsertRowid: orderId } = runSql(
-      `INSERT INTO orders (user_id, order_number, items_json, subtotal_inr, discount_inr, coupon_code, total_inr, payment_method, payment_status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'paid')`,
-      [
-        req.user.id,
-        orderNumber,
-        JSON.stringify(resolvedItems),
-        subtotal,
-        discount,
-        appliedCode,
-        total,
-        paymentMethod
-      ]
-    );
-
-    for (const item of resolvedItems) {
-      runSql(
-        'INSERT OR IGNORE INTO enrollments (user_id, course_id, order_id) VALUES (?, ?, ?)',
-        [req.user.id, item.courseId, orderId]
+    const orderObj = await withTransaction(async (tx) => {
+      const { lastInsertRowid: orderId } = await tx.runSql(
+        `INSERT INTO orders (user_id, order_number, items_json, subtotal_inr, discount_inr, coupon_code, total_inr, payment_method, payment_status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'paid')`,
+        [
+          req.user.id,
+          orderNumber,
+          JSON.stringify(resolvedItems),
+          subtotal,
+          discount,
+          appliedCode,
+          total,
+          paymentMethod
+        ]
       );
-    }
 
-    const orderObj = {
-      ...queryOne('SELECT * FROM orders WHERE id = ?', [orderId]),
-      items: resolvedItems
-    };
+      for (const item of resolvedItems) {
+        await tx.runSql(
+          'INSERT IGNORE INTO enrollments (user_id, course_id, order_id) VALUES (?, ?, ?)',
+          [req.user.id, item.courseId, orderId]
+        );
+      }
 
-    const emailNotification = await sendPurchaseConfirmationEmail({
-      user: req.user,
-      order: orderObj
+      const row = await tx.queryOne('SELECT * FROM orders WHERE id = ?', [orderId]);
+      return { ...row, items: resolvedItems };
     });
+
+    let emailNotification = { sent: false, mode: 'skipped' };
+    try {
+      emailNotification = await sendPurchaseConfirmationEmail({
+        user: req.user,
+        order: orderObj
+      });
+    } catch (emailErr) {
+      console.error('Payment confirmation email warning:', emailErr);
+      emailNotification = { sent: false, mode: 'error', error: emailErr.message };
+    }
 
     res.status(201).json({
       verified: true,
