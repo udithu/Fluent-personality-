@@ -21,7 +21,8 @@ export default function CourseCatalog({
   onViewSyllabus,
   onAddToCart,
   onEnrollFree,
-  enrolledIds = []
+  enrolledIds = [],
+  paymentGateway = null
 }) {
   const [pricingFilter, setPricingFilter] = useState('all'); // 'all' | 'free' | 'paid'
   const categoryList =
@@ -207,9 +208,18 @@ export default function CourseCatalog({
                           <span>Enroll Free</span>
                         </button>
                       ) : (
-                        <button type="button" className="btn btn-primary btn-sm" onClick={() => onAddToCart(course)}>
+                        <button
+                          type="button"
+                          className={`btn btn-sm ${paymentGateway?.configured ? 'btn-primary' : 'btn-outline'}`}
+                          onClick={() => onAddToCart(course)}
+                          title={
+                            paymentGateway?.configured
+                              ? 'Proceed to payment'
+                              : 'Payment gateway is not configured yet in Admin settings'
+                          }
+                        >
                           <ShoppingCart size={15} />
-                          <span>Add to Cart</span>
+                          <span>{paymentGateway?.configured ? 'Buy Now' : 'Gateway Not Configured'}</span>
                         </button>
                       )}
                     </div>

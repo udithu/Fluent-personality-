@@ -54,6 +54,13 @@ router.post('/', requireAuth, async (req, res) => {
     const total = Math.max(0, subtotal - discount);
     const finalMethod = total === 0 ? 'free_enrollment' : paymentMethod;
 
+    // Paid courses must be verified through the Admin-configured payment gateway (/api/payments/verify)
+    if (total > 0) {
+      return res.status(400).json({
+        error: 'Paid courses require payment gateway verification before enrollment can be confirmed.'
+      });
+    }
+
     if (total === 0) {
       const alreadyEnrolledRows = await queryAll(
         `SELECT course_id FROM enrollments WHERE user_id = ? AND course_id IN (${resolvedItems.map(() => '?').join(',')})`,

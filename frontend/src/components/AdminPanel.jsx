@@ -127,6 +127,8 @@ export default function AdminPanel({
 
   // Payment Gateway Settings
   const [pgProvider, setPgProvider] = useState('razorpay');
+  const [pgCustomLabel, setPgCustomLabel] = useState('');
+  const [pgEndpointUrl, setPgEndpointUrl] = useState('');
   const [pgEnabled, setPgEnabled] = useState(true);
   const [pgSandbox, setPgSandbox] = useState(true);
   const [pgKeyId, setPgKeyId] = useState('');
@@ -219,6 +221,8 @@ export default function AdminPanel({
       const p = r.paymentSettings;
       if (!p) return;
       setPgProvider(p.provider || 'razorpay');
+      setPgCustomLabel(p.custom_label || '');
+      setPgEndpointUrl(p.endpoint_url || '');
       setPgEnabled(Boolean(p.enabled));
       setPgSandbox(Boolean(p.sandbox_mode));
       setPgKeyId(p.key_id || '');
@@ -1466,13 +1470,15 @@ export default function AdminPanel({
               try {
                 await api.updatePaymentSettings({
                   provider: pgProvider,
+                  custom_label: pgCustomLabel,
+                  endpoint_url: pgEndpointUrl,
                   enabled: pgEnabled,
                   sandbox_mode: pgSandbox,
                   key_id: pgKeyId,
                   secret_key: pgSecretKey,
                   webhook_secret: pgWebhookSecret
                 });
-                notify('Payment Gateway API settings saved & active immediately!');
+                notify('Payment Gateway API settings saved & persisted to database!');
                 onRefreshAll();
               } catch (err) {
                 notify(err.message);
@@ -1483,8 +1489,16 @@ export default function AdminPanel({
             <div>
               <h3 style={{ margin: '0 0 4px' }}>Payment Gateway API Configuration</h3>
               <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--slate)' }}>
-                Configure Razorpay or Stripe API keys here. Saved credentials are used immediately for Paid course checkout; Free courses always enroll directly without payment.
+                Configure Razorpay, Stripe, Cashfree, PhonePe, PayU, or any custom payment gateway. Paid course checkout is blocked unless Gateway Enabled is ON and API Key ID + Secret Key are saved. Free courses always enroll directly without payment.
               </p>
+            </div>
+
+            <div>
+              {pgEnabled && pgKeyId.trim() && pgSecretKey.trim() ? (
+                <span className="badge badge-emerald">Active & Configured — Paid Course Checkout Enabled</span>
+              ) : (
+                <span className="badge badge-amber">Not Configured — Paid Course Checkout Blocked</span>
+              )}
             </div>
 
             <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
@@ -1494,16 +1508,57 @@ export default function AdminPanel({
               </label>
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, cursor: 'pointer' }}>
                 <input type="checkbox" checked={pgSandbox} onChange={(e) => setPgSandbox(e.target.checked)} />
-                Test / Sandbox Mode Fallback (when keys are empty)
+                Sandbox / Test Mode
               </label>
             </div>
 
             <div>
               <label className="label">Payment Provider</label>
-              <select className="input" value={pgProvider} onChange={(e) => setPgProvider(e.target.value)}>
+              <select
+                className="input"
+                value={['razorpay', 'stripe', 'cashfree', 'phonepe', 'payu'].includes(pgProvider) ? pgProvider : 'custom'}
+                onChange={(e) => setPgProvider(e.target.value)}
+              >
                 <option value="razorpay">Razorpay (INR UPI / Cards / NetBanking)</option>
                 <option value="stripe">Stripe (Global Cards)</option>
+                <option value="cashfree">Cashfree Payments</option>
+                <option value="phonepe">PhonePe Business</option>
+                <option value="payu">PayU</option>
+                <option value="custom">Custom / New Gateway Provider</option>
               </select>
+            </div>
+
+            {!['razorpay', 'stripe', 'cashfree', 'phonepe', 'payu'].includes(pgProvider) && (
+              <div>
+                <label className="label">Custom Gateway Provider ID / Name</label>
+                <input
+                  className="input"
+                  value={pgProvider === 'custom' ? '' : pgProvider}
+                  onChange={(e) => setPgProvider(e.target.value || 'custom')}
+                  placeholder="e.g. instamojo, paypal, mollie"
+                />
+              </div>
+            )}
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div>
+                <label className="label">Display Label (Optional)</label>
+                <input
+                  className="input"
+                  value={pgCustomLabel}
+                  onChange={(e) => setPgCustomLabel(e.target.value)}
+                  placeholder="e.g. UPI & Cards Checkout"
+                />
+              </div>
+              <div>
+                <label className="label">Custom Checkout / API Endpoint URL (Optional)</label>
+                <input
+                  className="input"
+                  value={pgEndpointUrl}
+                  onChange={(e) => setPgEndpointUrl(e.target.value)}
+                  placeholder="https://gateway.example.com/checkout"
+                />
+              </div>
             </div>
 
             <div>

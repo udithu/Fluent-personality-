@@ -1,9 +1,9 @@
-import crypto from 'crypto';
 import express from 'express';
 import { queryAll, queryOne, runSql, withTransaction } from '../db.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
 import { calculateCouponDiscount } from './coupons.js';
 import { sendPurchaseConfirmationEmail } from '../services/emailService.js';
+import { getGatewayAdapter } from '../services/paymentGateways.js';
 
 export const paymentAdminRouter = express.Router();
 export const paymentRouter = express.Router();
@@ -14,6 +14,8 @@ async function getPaymentSettingsMap() {
   for (const r of rows) map[r.key] = r.value;
   return {
     provider: map.payment_provider || 'razorpay',
+    custom_label: map.payment_custom_label || '',
+    endpoint_url: map.payment_endpoint_url || '',
     enabled: map.payment_enabled !== 'false',
     sandbox_mode: map.payment_sandbox_mode !== 'false',
     key_id: map.payment_key_id || '',
@@ -30,13 +32,22 @@ async function saveSetting(key, value) {
 }
 
 paymentAdminRouter.get('/', requireAuth, requireAdmin, async (req, res) => {
-  res.json({ paymentSettings: await getPaymentSettingsMap() });
+  const pg = await getPaymentSettingsMap();
+  const adapter = getGatewayAdapter(pg.provider);
+  res.json({
+    paymentSettings: {
+      ...pg,
+      configured: adapter.isConfigured(pg)
+    }
+  });
 });
 
 paymentAdminRouter.put('/', requireAuth, requireAdmin, async (req, res) => {
   try {
     const {
       provider = 'razorpay',
+      custom_label = '',
+      endpoint_url = '',
       enabled = true,
       sandbox_mode = true,
       key_id = '',
@@ -44,14 +55,23 @@ paymentAdminRouter.put('/', requireAuth, requireAdmin, async (req, res) => {
       webhook_secret = ''
     } = req.body || {};
 
-    await saveSetting('payment_provider', String(provider));
+    await saveSetting('payment_provider', String(provider).trim().toLowerCase() || 'razorpay');
+    await saveSetting('payment_custom_label', String(custom_label).trim());
+    await saveSetting('payment_endpoint_url', String(endpoint_url).trim());
     await saveSetting('payment_enabled', String(Boolean(enabled)));
     await saveSetting('payment_sandbox_mode', String(Boolean(sandbox_mode)));
     await saveSetting('payment_key_id', String(key_id).trim());
     await saveSetting('payment_secret_key', String(secret_key).trim());
     await saveSetting('payment_webhook_secret', String(webhook_secret).trim());
 
-    res.json({ paymentSettings: await getPaymentSettingsMap() });
+    const pg = await getPaymentSettingsMap();
+    const adapter = getGatewayAdapter(pg.provider);
+    res.json({
+      paymentSettings: {
+        ...pg,
+        configured: adapter.isConfigured(pg)
+      }
+    });
   } catch (err) {
     console.error('Update payment settings error:', err);
     res.status(500).json({ error: 'Failed to save payment gateway settings.' });
@@ -110,10 +130,7 @@ paymentRouter.post('/create-order', requireAuth, async (req, res) => {
 
     const { resolvedItems, subtotal, discount, appliedCode, total } = await resolveCartAndDiscount(items, couponCode);
     const pg = await getPaymentSettingsMap();
-
-    if (!pg.enabled) {
-      return res.status(400).json({ error: 'Online payment gateway is currently disabled by Admin.' });
-    }
+    const adapter = getGatewayAdapter(pg.provider);
 
     if (total === 0) {
       return res.json({
@@ -124,58 +141,20 @@ paymentRouter.post('/create-order', requireAuth, async (req, res) => {
       });
     }
 
-    const hasKeys = Boolean(pg.key_id && pg.secret_key);
-
-    if (pg.provider === 'razorpay' && hasKeys) {
-      const auth = Buffer.from(`${pg.key_id}:${pg.secret_key}`).toString('base64');
-      const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
-        method: 'POST',
-        headers: {
-          Authorization: `Basic ${auth}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          amount: total * 100,
-          currency: 'INR',
-          receipt: `fp_${Date.now()}`
-        })
-      });
-      const rzpData = await rzpRes.json().catch(() => ({}));
-      if (!rzpRes.ok) {
-        return res.status(400).json({
-          error: rzpData?.error?.description || 'Razorpay rejected the saved API keys. Please check Admin Payment Settings.'
-        });
-      }
-      return res.json({
-        gatewayMode: 'razorpay_live',
-        provider: 'razorpay',
-        keyId: pg.key_id,
-        gatewayOrderId: rzpData.id,
-        amountInr: total,
-        amountPaise: total * 100,
-        currency: 'INR',
-        subtotal,
-        discount,
-        appliedCode
-      });
-    }
-
-    if (!pg.sandbox_mode && !hasKeys) {
+    if (!adapter.isConfigured(pg)) {
       return res.status(400).json({
-        error: 'Payment gateway API keys are missing. Please configure Key ID & Secret Key in Admin Panel or enable Sandbox Mode.'
+        error: 'Payment gateway is not configured yet. Please add an active gateway in Admin settings.'
       });
     }
 
-    // Sandbox / Test Gateway Order
-    const sandboxOrderId = `order_sandbox_${Date.now()}`;
+    const orderPayload = await adapter.createOrder({
+      pg,
+      total,
+      receipt: `fp_${Date.now()}`
+    });
+
     return res.json({
-      gatewayMode: 'sandbox',
-      provider: pg.provider,
-      keyId: pg.key_id || 'rzp_test_sandbox',
-      gatewayOrderId: sandboxOrderId,
-      amountInr: total,
-      amountPaise: total * 100,
-      currency: 'INR',
+      ...orderPayload,
       subtotal,
       discount,
       appliedCode
@@ -202,28 +181,29 @@ paymentRouter.post('/verify', requireAuth, async (req, res) => {
     }
 
     const pg = await getPaymentSettingsMap();
+    const adapter = getGatewayAdapter(pg.provider);
+    const { resolvedItems, subtotal, discount, appliedCode, total } = await resolveCartAndDiscount(items, couponCode);
 
-    if (gatewayMode === 'razorpay_live') {
-      if (!gatewayOrderId || !gatewayPaymentId || !gatewaySignature) {
-        return res.status(400).json({ error: 'Missing Razorpay payment verification signature.' });
+    if (total > 0) {
+      if (!adapter.isConfigured(pg)) {
+        return res.status(400).json({
+          error: 'Payment gateway is not configured yet. Paid enrollment cannot be confirmed.'
+        });
       }
-      const expected = crypto
-        .createHmac('sha256', pg.secret_key)
-        .update(`${gatewayOrderId}|${gatewayPaymentId}`)
-        .digest('hex');
-      if (expected !== gatewaySignature) {
-        return res.status(400).json({ error: 'Payment signature verification failed.' });
+      try {
+        adapter.verifyPayment({ pg, gatewayMode, gatewayOrderId, gatewayPaymentId, gatewaySignature });
+      } catch (verifyErr) {
+        return res.status(400).json({ error: verifyErr.message });
       }
     }
 
-    const { resolvedItems, subtotal, discount, appliedCode, total } = await resolveCartAndDiscount(items, couponCode);
     const orderNumber = `FP-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}-${Math.floor(100 + Math.random() * 900)}`;
     const paymentMethod =
       total === 0
         ? 'free_enrollment'
         : gatewayMode === 'razorpay_live'
         ? `razorpay:${gatewayPaymentId}`
-        : `${pg.provider}_sandbox`;
+        : `${pg.provider}_${gatewayMode === 'custom_redirect' ? 'live' : 'sandbox'}`;
 
     const orderObj = await withTransaction(async (tx) => {
       const { lastInsertRowid: orderId } = await tx.runSql(

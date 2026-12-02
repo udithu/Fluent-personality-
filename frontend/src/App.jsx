@@ -192,6 +192,10 @@ export default function App() {
       handleEnrollFree(course);
       return;
     }
+    if (!settings.payment_gateway?.configured) {
+      showToast('Payment gateway is not configured yet. Please add an active gateway in Admin settings.');
+      return;
+    }
     setCart((prev) => {
       if (prev.find((item) => item.id === course.id)) return prev;
       return [...prev, { id: course.id, title: course.title, price_inr: course.price_inr, qty: 1 }];
@@ -266,6 +270,7 @@ export default function App() {
             onAddToCart={handleAddToCart}
             onEnrollFree={handleEnrollFree}
             enrolledIds={enrolledIds}
+            paymentGateway={settings.payment_gateway}
           />
         );
       case '/practice':
@@ -363,6 +368,7 @@ export default function App() {
               onAddToCart={handleAddToCart}
               onEnrollFree={handleEnrollFree}
               enrolledIds={enrolledIds}
+              paymentGateway={settings.payment_gateway}
             />
             <MentorsSection copy={copy} mentors={mentors} />
             <ShowcaseSection copy={copy} videos={videos} photos={gallery} />
@@ -425,6 +431,7 @@ export default function App() {
         cartCount={cart.reduce((a, b) => a + b.qty, 0)}
         onOpenCart={() => setCartOpen(true)}
         user={user}
+        paymentGateway={settings.payment_gateway}
         onOpenAuth={() => setAuthOpen(true)}
         currentRoute={currentRoute}
         onNavigate={handleNavigate}
@@ -456,6 +463,7 @@ export default function App() {
         onRemove={handleRemoveCart}
         onClearCart={() => setCart([])}
         user={user}
+        paymentGateway={settings.payment_gateway}
         onOpenAuth={() => setAuthOpen(true)}
         onOrderSuccess={() => {
           loadUserData();

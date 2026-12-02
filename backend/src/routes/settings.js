@@ -44,10 +44,12 @@ async function formatSettings() {
     social_links: socialLinks,
     payment_gateway: {
       provider: raw.payment_provider || 'razorpay',
+      custom_label: raw.payment_custom_label || '',
+      endpoint_url: raw.payment_endpoint_url || '',
       enabled: raw.payment_enabled !== 'false',
       sandbox_mode: raw.payment_sandbox_mode !== 'false',
       key_id: raw.payment_key_id || '',
-      configured: Boolean(raw.payment_key_id && raw.payment_secret_key)
+      configured: Boolean(raw.payment_enabled !== 'false' && raw.payment_key_id && raw.payment_secret_key)
     }
   };
 }

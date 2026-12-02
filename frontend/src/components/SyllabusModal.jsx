@@ -70,7 +70,9 @@ export default function SyllabusModal({ course, onClose, onAddToCart }) {
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, borderTop: '1px solid var(--border)', paddingTop: 16 }}>
           <div>
-            <span style={{ fontSize: '1.4rem', fontWeight: 800 }}>₹{course.price_inr.toLocaleString('en-IN')}</span>
+            <span style={{ fontSize: '1.4rem', fontWeight: 800, color: course.is_free || course.price_inr === 0 ? 'var(--emerald)' : 'var(--navy)' }}>
+              {course.is_free || course.price_inr === 0 ? 'FREE' : `₹${course.price_inr.toLocaleString('en-IN')}`}
+            </span>
             <span style={{ marginLeft: 8, fontSize: '0.85rem', color: 'var(--slate)' }}>Inclusive of Practice Lab & Certificate</span>
           </div>
           <button
@@ -82,7 +84,7 @@ export default function SyllabusModal({ course, onClose, onAddToCart }) {
             }}
           >
             <ShoppingCart size={16} />
-            <span>Enroll / Add to Cart</span>
+            <span>{course.is_free || course.price_inr === 0 ? 'Enroll Free Now' : 'Buy Now / Enroll'}</span>
           </button>
         </div>
       </div>

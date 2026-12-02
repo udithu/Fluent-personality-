@@ -21,6 +21,7 @@ export default function CartDrawer({
   onRemove,
   onClearCart,
   user,
+  paymentGateway,
   onOpenAuth,
   onOrderSuccess
 }) {
@@ -85,6 +86,11 @@ export default function CartDrawer({
           couponCode,
           paymentMethod: 'free_enrollment'
         });
+        if (res?.alreadyEnrolled) {
+          onClearCart();
+          if (onOrderSuccess) onOrderSuccess(null);
+          return;
+        }
         setCompletedOrder(res.order);
         setEmailInfo(res.emailNotification || null);
         onClearCart();
@@ -94,7 +100,11 @@ export default function CartDrawer({
 
       const gwOrder = await api.createPaymentOrder({ items: itemsPayload, couponCode });
 
-      if (gwOrder.gatewayMode === 'razorpay_live' && window.Razorpay) {
+      if (gwOrder.gatewayMode === 'razorpay_live') {
+        if (!window.Razorpay) {
+          setCheckoutError('Razorpay checkout script failed to load. Please refresh the page and retry.');
+          return;
+        }
         const rzp = new window.Razorpay({
           key: gwOrder.keyId,
           amount: gwOrder.amountPaise,
@@ -108,6 +118,11 @@ export default function CartDrawer({
             contact: user.phone || ''
           },
           theme: { color: '#0B2545' },
+          modal: {
+            ondismiss: () => {
+              setCheckoutError('Payment was cancelled. Your enrollment is not confirmed — click Proceed to Payment to retry.');
+            }
+          },
           handler: async (response) => {
             try {
               await finalizeVerifiedOrder({
@@ -119,12 +134,12 @@ export default function CartDrawer({
                 gatewaySignature: response.razorpay_signature
               });
             } catch (err) {
-              setCheckoutError(err.message);
+              setCheckoutError(err.message || 'Payment verification failed. Enrollment remains unconfirmed.');
             }
           }
         });
         rzp.on('payment.failed', (resp) => {
-          setCheckoutError(resp?.error?.description || 'Payment failed or cancelled.');
+          setCheckoutError(resp?.error?.description || 'Payment failed. Enrollment remains unconfirmed — please retry.');
         });
         rzp.open();
       } else {
@@ -255,9 +270,12 @@ export default function CartDrawer({
                 type="button"
                 className="btn btn-outline btn-sm"
                 disabled={processing}
-                onClick={() => setPendingGateway(null)}
+                onClick={() => {
+                  setPendingGateway(null);
+                  setCheckoutError('Payment cancelled. Enrollment remains unconfirmed until payment is completed.');
+                }}
               >
-                Back to Cart
+                Cancel Payment & Back to Cart
               </button>
             </div>
           </div>
@@ -280,7 +298,7 @@ export default function CartDrawer({
                     </button>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: '#fff', borderRadius: 8, border: '1px solid var(--border)', padding: '2px 6px' }}>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'var(--white)', borderRadius: 8, border: '1px solid var(--border)', padding: '2px 6px' }}>
                       <button type="button" className="btn btn-ghost btn-sm" style={{ padding: 4 }} onClick={() => onUpdateQty(item.id, item.qty - 1)}>
                         <Minus size={13} />
                       </button>
@@ -341,11 +359,28 @@ export default function CartDrawer({
               <div style={{ color: 'var(--rose)', fontSize: '0.84rem', marginBottom: 10 }}>{checkoutError}</div>
             )}
 
+            {total > 0 && !paymentGateway?.configured && (
+              <div
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 10,
+                  background: 'rgba(244, 63, 94, 0.12)',
+                  border: '1px solid var(--rose)',
+                  color: 'var(--rose)',
+                  fontSize: '0.84rem',
+                  fontWeight: 700,
+                  marginBottom: 10
+                }}
+              >
+                Payment gateway is not configured yet. Please add an active gateway in Admin settings.
+              </div>
+            )}
+
             <button
               type="button"
               className="btn btn-primary"
               style={{ width: '100%' }}
-              disabled={processing}
+              disabled={processing || (total > 0 && !paymentGateway?.configured)}
               onClick={handleCheckout}
             >
               <CreditCard size={17} />
