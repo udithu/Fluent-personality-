@@ -4,6 +4,7 @@ import {
   AtSign,
   Ban,
   CheckCircle2,
+  Clock,
   ExternalLink,
   Image as ImageIcon,
   LogOut,
@@ -12,6 +13,7 @@ import {
   Send,
   ShieldAlert,
   ShieldCheck,
+  Smile,
   Square,
   Users,
   X
@@ -19,6 +21,8 @@ import {
 import { api } from '../api';
 
 const GUEST_STORAGE_KEY = 'fp_ghostchat_guest_id';
+const DM_TTL_MS = 3600 * 1000; // 1 hour auto-expiry for private DMs
+const QUICK_EMOJIS = ['😊', '👍', '🔥', '👏', '🎉', '❤️', '😂', '🙌', '💡', '✨'];
 
 export default function GhostChatRoom({ onNavigate }) {
   const [guestInput, setGuestInput] = useState('');
@@ -43,9 +47,11 @@ export default function GhostChatRoom({ onNavigate }) {
   const [sendError, setSendError] = useState('');
   const [sending, setSending] = useState(false);
 
-  // Clickable Guest ID menu & inline 1-on-1 private chat
+  // Clickable Guest ID menu, inline 1-on-1 private chat, unread tracking & emoji picker
   const [selectedUser, setSelectedUser] = useState(null);
   const [privatePeer, setPrivatePeer] = useState(null);
+  const [lastReadDmAt, setLastReadDmAt] = useState({});
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [showJumpLatest, setShowJumpLatest] = useState(false);
 
   const feedRef = useRef(null);
@@ -69,13 +75,28 @@ export default function GhostChatRoom({ onNavigate }) {
     }
   }, []);
 
+  const isDmActive = (m, nowMs = Date.now()) => {
+    if (!m?.recipientId) return true;
+    const exp = m.expiresAt || new Date(m.createdAt).getTime() + DM_TTL_MS;
+    return nowMs < exp;
+  };
+
+  const openPrivateDm = (peerId) => {
+    if (!peerId || peerId === guestId) return;
+    setPrivatePeer(peerId);
+    setSelectedUser(null);
+    setLastReadDmAt((prev) => ({ ...prev, [peerId]: Date.now() }));
+  };
+
   const fetchMessages = useCallback(async () => {
     if (!guestId) return;
     try {
       const res = await api.getGhostChatMessages(guestId);
-      // Maintain strict rolling 50-message window in DOM/memory (never persisted)
-      const list = Array.isArray(res.messages) ? res.messages.slice(-50) : [];
-      setMessages(list);
+      const raw = Array.isArray(res.messages) ? res.messages : [];
+      const nowMs = Date.now();
+      const publicMsgs = raw.filter((m) => !m.recipientId).slice(-50);
+      const activeDms = raw.filter((m) => m.recipientId && isDmActive(m, nowMs));
+      setMessages([...publicMsgs, ...activeDms]);
       if (Array.isArray(res.activeUsers)) setActiveUsers(res.activeUsers);
       if (Array.isArray(res.activeAds)) setActiveAds(res.activeAds);
     } catch (err) {
@@ -95,8 +116,22 @@ export default function GhostChatRoom({ onNavigate }) {
     if (!guestId) return;
     fetchMessages();
     const timer = setInterval(fetchMessages, 2200);
-    return () => clearInterval(timer);
+    // Prune expired 1-hour private DMs every 30 seconds
+    const dmCleanupTimer = setInterval(() => {
+      const nowMs = Date.now();
+      setMessages((prev) => prev.filter((m) => isDmActive(m, nowMs)));
+    }, 30000);
+    return () => {
+      clearInterval(timer);
+      clearInterval(dmCleanupTimer);
+    };
   }, [guestId, fetchMessages]);
+
+  useEffect(() => {
+    if (privatePeer) {
+      setLastReadDmAt((prev) => ({ ...prev, [privatePeer]: Date.now() }));
+    }
+  }, [privatePeer, messages.length]);
 
   const scrollToLatest = () => {
     if (feedRef.current) {
@@ -223,11 +258,32 @@ export default function GhostChatRoom({ onNavigate }) {
     }
   };
 
+  const nowMs = Date.now();
+  const activeDms = messages.filter((m) => m.recipientId && isDmActive(m, nowMs));
+  const dmPeerSet = new Set();
+  const unreadByPeer = {};
+  for (const m of activeDms) {
+    const peer = m.senderId === guestId ? m.recipientId : m.senderId;
+    if (!peer || peer === guestId) continue;
+    dmPeerSet.add(peer);
+    if (m.senderId === peer && peer !== privatePeer) {
+      const msgMs = new Date(m.createdAt).getTime();
+      const readMs = lastReadDmAt[peer] || 0;
+      if (msgMs > readMs) {
+        unreadByPeer[peer] = (unreadByPeer[peer] || 0) + 1;
+      }
+    }
+  }
+  if (privatePeer) dmPeerSet.add(privatePeer);
+  const dmPeers = Array.from(dmPeerSet);
+  const totalUnreadDms = Object.values(unreadByPeer).reduce((a, b) => a + b, 0);
+
   const visibleMessages = messages.filter((m) => {
     if (privatePeer) {
       return (
-        (m.senderId === guestId && m.recipientId === privatePeer) ||
-        (m.senderId === privatePeer && m.recipientId === guestId)
+        isDmActive(m, nowMs) &&
+        ((m.senderId === guestId && m.recipientId === privatePeer) ||
+          (m.senderId === privatePeer && m.recipientId === guestId))
       );
     }
     return !m.recipientId;
@@ -407,12 +463,18 @@ export default function GhostChatRoom({ onNavigate }) {
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <h2 style={{ margin: 0, fontSize: '1.2rem' }}>
-                  {privatePeer ? `Private Chat with @${privatePeer}` : 'GhostChat — English Live Room'}
+                  {privatePeer ? `Private DM with @${privatePeer}` : 'GhostChat — English Live Room'}
                 </h2>
                 <span className="badge badge-emerald">
                   <Users size={12} /> {activeUsers.length || 1} Online
                 </span>
-                <span className="badge badge-navy">Rolling 50-msg Stream</span>
+                {privatePeer ? (
+                  <span className="badge badge-amber" title="Private DMs automatically expire after 1 hour">
+                    <Clock size={12} /> Auto-deletes in 1 hr
+                  </span>
+                ) : (
+                  <span className="badge badge-navy">Rolling 50-msg Stream</span>
+                )}
               </div>
               <div style={{ fontSize: '0.8rem', color: 'var(--slate)', marginTop: 3 }}>
                 Logged in as <strong>@{guestId}</strong> • Open session (no auto-logout) • Click any Guest ID to @mention or DM
@@ -429,6 +491,59 @@ export default function GhostChatRoom({ onNavigate }) {
                 <LogOut size={14} /> Leave Room
               </button>
             </div>
+          </div>
+
+          {/* Room & Private DM Thread Switcher */}
+          <div
+            style={{
+              padding: '8px 20px',
+              borderBottom: '1px solid var(--border)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              flexWrap: 'wrap'
+            }}
+          >
+            <button
+              type="button"
+              className={`btn btn-sm ${!privatePeer ? 'btn-navy' : 'btn-outline'}`}
+              onClick={() => setPrivatePeer(null)}
+            >
+              Public Live Room
+            </button>
+            {dmPeers.map((peer) => {
+              const unread = unreadByPeer[peer] || 0;
+              return (
+                <button
+                  key={peer}
+                  type="button"
+                  className={`btn btn-sm ${privatePeer === peer ? 'btn-primary' : 'btn-outline'}`}
+                  onClick={() => openPrivateDm(peer)}
+                >
+                  <MessageCircle size={13} /> @{peer}
+                  {unread > 0 && (
+                    <span
+                      style={{
+                        marginLeft: 4,
+                        background: 'var(--rose)',
+                        color: '#fff',
+                        borderRadius: 999,
+                        padding: '1px 6px',
+                        fontSize: '0.72rem',
+                        fontWeight: 800
+                      }}
+                    >
+                      {unread}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+            {totalUnreadDms > 0 && !privatePeer && (
+              <span style={{ fontSize: '0.78rem', color: 'var(--rose)', fontWeight: 700, marginLeft: 'auto' }}>
+                {totalUnreadDms} unread DM{totalUnreadDms > 1 ? 's' : ''}
+              </span>
+            )}
           </div>
 
           {/* Clickable Guest ID action bar */}
@@ -464,10 +579,7 @@ export default function GhostChatRoom({ onNavigate }) {
                   <button
                     type="button"
                     className="btn btn-navy btn-sm"
-                    onClick={() => {
-                      setPrivatePeer(selectedUser);
-                      setSelectedUser(null);
-                    }}
+                    onClick={() => openPrivateDm(selectedUser)}
                   >
                     <MessageCircle size={13} /> Private 1-on-1 Chat
                   </button>
@@ -534,6 +646,25 @@ export default function GhostChatRoom({ onNavigate }) {
                         >
                           @{m.senderId}
                         </button>
+                        {!isMe && !privatePeer && (
+                          <button
+                            type="button"
+                            onClick={() => openPrivateDm(m.senderId)}
+                            style={{
+                              background: 'rgba(245, 158, 11, 0.16)',
+                              color: 'var(--amber-hover)',
+                              border: '1px solid rgba(245, 158, 11, 0.35)',
+                              borderRadius: 6,
+                              padding: '1px 6px',
+                              fontSize: '0.7rem',
+                              fontWeight: 700,
+                              cursor: 'pointer'
+                            }}
+                            title={`Send 1-on-1 private DM to @${m.senderId}`}
+                          >
+                            DM
+                          </button>
+                        )}
                         <span style={{ opacity: 0.7 }}>
                           {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </span>
@@ -608,6 +739,39 @@ export default function GhostChatRoom({ onNavigate }) {
               </div>
             )}
 
+            {showEmojiPicker && (
+              <div
+                style={{
+                  display: 'flex',
+                  gap: 6,
+                  flexWrap: 'wrap',
+                  padding: '6px 10px',
+                  borderRadius: 10,
+                  background: 'var(--white)',
+                  border: '1px solid var(--border)'
+                }}
+              >
+                {QUICK_EMOJIS.map((em) => (
+                  <button
+                    key={em}
+                    type="button"
+                    onClick={() => setText((prev) => `${prev}${em}`)}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      fontSize: '1.2rem',
+                      cursor: 'pointer',
+                      padding: '2px 5px',
+                      borderRadius: 6
+                    }}
+                    title={`Insert ${em}`}
+                  >
+                    {em}
+                  </button>
+                ))}
+              </div>
+            )}
+
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               <input
                 ref={fileInputRef}
@@ -623,6 +787,14 @@ export default function GhostChatRoom({ onNavigate }) {
                 title="Attach photo"
               >
                 <ImageIcon size={16} />
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm ${showEmojiPicker ? 'btn-primary' : 'btn-outline'}`}
+                onClick={() => setShowEmojiPicker((v) => !v)}
+                title="Insert emoji"
+              >
+                <Smile size={16} />
               </button>
               {!recording ? (
                 <button type="button" className="btn btn-outline btn-sm" onClick={startVoiceRecord} title="Record voice note">

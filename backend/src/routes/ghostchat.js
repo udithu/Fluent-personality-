@@ -4,10 +4,23 @@ import { requireAuth, requireAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
 
-// Ephemeral in-memory rolling buffer (max 50 messages, NEVER persisted to DB/disk)
+// Ephemeral in-memory rolling buffer (max 50 public messages, 1-hour TTL for private DMs, NEVER persisted to DB/disk)
 const MAX_MESSAGES = 50;
+const DM_TTL_MS = 3600 * 1000; // 1 hour
 const liveMessages = [];
+const privateMessages = [];
 const activeUsers = new Map(); // guestId -> { guestId, lastSeen }
+
+function pruneExpiredDms() {
+  const now = Date.now();
+  for (let i = privateMessages.length - 1; i >= 0; i -= 1) {
+    if (now >= privateMessages[i].expiresAt) {
+      privateMessages.splice(i, 1);
+    }
+  }
+}
+
+setInterval(pruneExpiredDms, 30 * 1000).unref?.();
 
 // Strict sexual/NSFW & spam moderation patterns
 const NSFW_PATTERNS = [
@@ -147,10 +160,14 @@ router.get('/messages', async (req, res) => {
       activeUsers.set(guestId, { guestId, lastSeen: Date.now() });
     }
     pruneActiveUsers();
+    pruneExpiredDms();
 
-    // Public room messages + private 1-on-1 messages involving this guestId
-    const visible = liveMessages.filter(
-      (m) => !m.recipientId || (guestId && (m.senderId === guestId || m.recipientId === guestId))
+    // Public room messages + non-expired private 1-on-1 DMs involving this guestId
+    const userDms = guestId
+      ? privateMessages.filter((m) => m.senderId === guestId || m.recipientId === guestId)
+      : [];
+    const visible = [...liveMessages, ...userDms].sort(
+      (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
     );
 
     const ads = await queryAll('SELECT * FROM ghostchat_ads WHERE is_active = 1 ORDER BY id DESC');
@@ -198,20 +215,29 @@ router.post('/messages', async (req, res) => {
       });
     }
 
+    pruneExpiredDms();
+
+    const cleanRecipient = recipientId ? String(recipientId).trim() : null;
+    const nowMs = Date.now();
     const msg = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      id: `${nowMs}-${Math.random().toString(36).slice(2, 8)}`,
       senderId: cleanSender,
-      recipientId: recipientId ? String(recipientId).trim() : null,
+      recipientId: cleanRecipient,
       text: String(text || '').trim().slice(0, 1000),
       imageData: String(imageData || ''),
       audioData: String(audioData || ''),
-      createdAt: new Date().toISOString()
+      createdAt: new Date(nowMs).toISOString(),
+      ...(cleanRecipient ? { expiresAt: nowMs + DM_TTL_MS } : {})
     };
 
-    liveMessages.push(msg);
-    // Rolling 50-message limit: older messages scroll out and are permanently deleted from memory
-    if (liveMessages.length > MAX_MESSAGES) {
-      liveMessages.splice(0, liveMessages.length - MAX_MESSAGES);
+    if (cleanRecipient) {
+      privateMessages.push(msg);
+    } else {
+      liveMessages.push(msg);
+      // Rolling 50-message limit: older messages scroll out and are permanently deleted from memory
+      if (liveMessages.length > MAX_MESSAGES) {
+        liveMessages.splice(0, liveMessages.length - MAX_MESSAGES);
+      }
     }
 
     activeUsers.set(cleanSender, { guestId: cleanSender, lastSeen: Date.now() });
