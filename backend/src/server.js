@@ -103,9 +103,14 @@ app.use('/api/*', (req, res) => {
   res.status(404).json({ error: `API route not found: ${req.method} ${req.originalUrl}` });
 });
 
-// Serve built React frontend in production (single-app Hostinger deployment)
-const frontendDistDir = path.resolve(__dirname, '../../frontend/dist');
-if (fs.existsSync(frontendDistDir)) {
+// Serve built React frontend in production (supports both Hostinger Root=backend and full monorepo)
+const candidateFrontendDirs = [
+  path.resolve(__dirname, '../public'),
+  path.resolve(__dirname, '../../frontend/dist')
+];
+const frontendDistDir = candidateFrontendDirs.find((dir) => fs.existsSync(path.join(dir, 'index.html')));
+
+if (frontendDistDir) {
   app.use(express.static(frontendDistDir));
   app.get('*', (req, res) => {
     res.sendFile(path.join(frontendDistDir, 'index.html'));
