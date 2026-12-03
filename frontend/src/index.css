@@ -146,7 +146,21 @@
 }
 
 [data-theme="dark"] .certificate-frame {
+  --navy: #0B2545;
+  --navy-secondary: #1E3A5F;
+  --slate: #475569;
+  --amber: #D97706;
+  --amber-hover: #B45309;
+  --border: #CBD5E1;
+  --white: #FFFFFF;
   color: #0B2545;
+  border-color: #0B2545;
+  outline-color: #D97706;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FAF8F5 100%);
+}
+
+[data-theme="dark"] .certificate-frame .certificate-learner-name {
+  color: #0B2545 !important;
 }
 
 *, *::before, *::after {
@@ -962,10 +976,18 @@ button, input, select, textarea {
 
 /* Certificate */
 .certificate-frame {
-  border: 8px double var(--navy);
-  outline: 2px solid var(--amber);
+  --navy: #0B2545;
+  --navy-secondary: #1E3A5F;
+  --slate: #475569;
+  --amber: #D97706;
+  --amber-hover: #B45309;
+  --border: #CBD5E1;
+  --white: #FFFFFF;
+  border: 8px double #0B2545;
+  outline: 2px solid #D97706;
   outline-offset: -14px;
   background: linear-gradient(180deg, #FFFFFF 0%, #FAF8F5 100%);
+  color: #0B2545;
   padding: 40px 32px;
   border-radius: 12px;
   text-align: center;
@@ -1011,18 +1033,86 @@ button, input, select, textarea {
   margin-bottom: 36px;
 }
 
+@page {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
 @media print {
-  body * {
-    visibility: hidden;
+  html,
+  body {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #FFFFFF !important;
+    color: #0B2545 !important;
   }
-  .certificate-printable, .certificate-printable * {
-    visibility: visible;
+
+  body > *:not(.certificate-modal-backdrop) {
+    display: none !important;
   }
+
+  .certificate-modal-backdrop {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #FFFFFF !important;
+    animation: none !important;
+    z-index: auto !important;
+  }
+
+  .certificate-modal-card {
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .certificate-modal-header {
+    display: none !important;
+  }
+
+  .certificate-frame,
   .certificate-printable {
-    position: fixed;
-    left: 0;
-    top: 0;
-    width: 100%;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 32px 40px !important;
+    border: 8px double #0B2545 !important;
+    outline: 2px solid #D97706 !important;
+    outline-offset: -14px !important;
+    background: linear-gradient(180deg, #FFFFFF 0%, #FAF8F5 100%) !important;
+    color: #0B2545 !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .certificate-printable * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .certificate-printable .certificate-learner-name {
+    color: #0B2545 !important;
   }
 }
 
