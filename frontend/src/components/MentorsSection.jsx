@@ -1,14 +1,15 @@
 import React from 'react';
 import { Award } from 'lucide-react';
 
-export default function MentorsSection({ copy, mentors = [] }) {
+export default function MentorsSection({ copy, mentors = [], standalone = false }) {
+  const HeadingTag = standalone ? 'h1' : 'h2';
   return (
     <section className="section" id="mentors" style={{ background: 'var(--surface-alt)', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
       <div className="container">
         <div className="section-header">
           <div>
             <div className="section-eyebrow">Expert Guidance</div>
-            <h2 className="section-title">{copy.mentorsTitle}</h2>
+            <HeadingTag className="section-title">{copy.mentorsTitle}</HeadingTag>
             <p className="section-desc">{copy.mentorsDesc}</p>
           </div>
         </div>

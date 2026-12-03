@@ -3,7 +3,8 @@ import { CheckCircle2, Mail, PhoneCall, Send } from 'lucide-react';
 import { api } from '../api';
 import { ContactIllustration } from './VectorIllustrations';
 
-export default function ContactSection({ copy, courses = [] }) {
+export default function ContactSection({ copy, courses = [], standalone = false }) {
+  const HeadingTag = standalone ? 'h1' : 'h2';
   // Quick Phone Join State
   const [quickPhone, setQuickPhone] = useState('');
   const [quickName, setQuickName] = useState('');
@@ -78,7 +79,7 @@ export default function ContactSection({ copy, courses = [] }) {
         <div className="section-header">
           <div>
             <div className="section-eyebrow">Admissions & Support</div>
-            <h2 className="section-title">{copy.contactTitle}</h2>
+            <HeadingTag className="section-title">{copy.contactTitle}</HeadingTag>
             <p className="section-desc">{copy.contactDesc}</p>
           </div>
           <ContactIllustration />

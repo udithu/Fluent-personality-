@@ -46,7 +46,8 @@ const QUESTIONS = [
   }
 ];
 
-export default function FluencyQuiz({ copy, questions = [], onAddToCart }) {
+export default function FluencyQuiz({ copy, questions = [], onAddToCart, standalone = false }) {
+  const HeadingTag = standalone ? 'h1' : 'h2';
   const activeQuestions = Array.isArray(questions) && questions.length > 0 ? questions : QUESTIONS;
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState({});
@@ -91,7 +92,7 @@ export default function FluencyQuiz({ copy, questions = [], onAddToCart }) {
         <div className="section-header">
           <div>
             <div className="section-eyebrow">Personalized Assessment</div>
-            <h2 className="section-title">{copy.quizTitle}</h2>
+            <HeadingTag className="section-title">{copy.quizTitle}</HeadingTag>
             <p className="section-desc">{copy.quizDesc}</p>
           </div>
         </div>

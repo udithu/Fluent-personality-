@@ -286,6 +286,7 @@ export default function App() {
             onEnrollFree={handleEnrollFree}
             enrolledIds={enrolledIds}
             paymentGateway={settings.payment_gateway}
+            standalone={true}
           />
         );
       case '/practice':
@@ -299,10 +300,11 @@ export default function App() {
             onMasteredChange={() => loadUserData()}
             onRequireAuth={() => setAuthOpen(true)}
             onLogSaved={() => loadUserData()}
+            standalone={true}
           />
         );
       case '/quiz':
-        return <FluencyQuiz copy={copy} questions={quizQuestions} onAddToCart={handleAddToCart} />;
+        return <FluencyQuiz copy={copy} questions={quizQuestions} onAddToCart={handleAddToCart} standalone={true} />;
       case '/speaking-material':
         return <SpeakingMaterialPage />;
       case '/chat':
@@ -310,9 +312,9 @@ export default function App() {
       case '/challenges-leaderboard':
         return <ChallengesLeaderboardPage leaderboard={challengeLeaderboard} onNavigate={handleNavigate} />;
       case '/mentors':
-        return <MentorsSection copy={copy} mentors={mentors} />;
+        return <MentorsSection copy={copy} mentors={mentors} standalone={true} />;
       case '/showcase':
-        return <ShowcaseSection copy={copy} videos={videos} photos={gallery} />;
+        return <ShowcaseSection copy={copy} videos={videos} photos={gallery} standalone={true} />;
       case '/blog':
         return (
           <BlogSection
@@ -320,10 +322,11 @@ export default function App() {
             blogs={blogs}
             previewMode={false}
             onActiveArticleChange={setActiveBlogArticle}
+            standalone={true}
           />
         );
       case '/contact':
-        return <ContactSection copy={copy} courses={courses} />;
+        return <ContactSection copy={copy} courses={courses} standalone={true} />;
       case '/about':
         return <AboutPage settings={settings} onNavigate={handleNavigate} />;
       case '/privacy-policy':

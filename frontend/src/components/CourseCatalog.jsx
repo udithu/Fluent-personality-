@@ -22,8 +22,10 @@ export default function CourseCatalog({
   onAddToCart,
   onEnrollFree,
   enrolledIds = [],
-  paymentGateway = null
+  paymentGateway = null,
+  standalone = false
 }) {
+  const HeadingTag = standalone ? 'h1' : 'h2';
   const [pricingFilter, setPricingFilter] = useState('all'); // 'all' | 'free' | 'paid'
   const categoryList =
     Array.isArray(categories) && categories.length > 0
@@ -52,7 +54,7 @@ export default function CourseCatalog({
         <div className="section-header">
           <div>
             <div className="section-eyebrow">Courses & Programs</div>
-            <h2 className="section-title">{copy.coursesTitle}</h2>
+            <HeadingTag className="section-title">{copy.coursesTitle}</HeadingTag>
             <p className="section-desc">{copy.coursesDesc}</p>
           </div>
 

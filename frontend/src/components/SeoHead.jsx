@@ -264,6 +264,7 @@ export default function SeoHead({
     upsertLink('canonical', finalCanonical);
 
     upsertMeta('property', 'og:site_name', 'Fluent Personality');
+    upsertMeta('property', 'og:locale', 'en_IN');
     upsertMeta('property', 'og:title', finalTitle);
     upsertMeta('property', 'og:description', finalDescription);
     upsertMeta('property', 'og:type', finalOgType);

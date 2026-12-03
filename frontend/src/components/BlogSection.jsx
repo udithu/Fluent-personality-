@@ -6,8 +6,10 @@ export default function BlogSection({
   blogs = [],
   previewMode = false,
   onExploreMore,
-  onActiveArticleChange
+  onActiveArticleChange,
+  standalone = false
 }) {
+  const HeadingTag = standalone ? 'h1' : 'h2';
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [activeArticle, setActiveArticle] = useState(null);
 
@@ -28,7 +30,7 @@ export default function BlogSection({
         <div className="section-header">
           <div>
             <div className="section-eyebrow">Fluency Journal</div>
-            <h2 className="section-title">{copy.blogTitle}</h2>
+            <HeadingTag className="section-title">{copy.blogTitle}</HeadingTag>
             <p className="section-desc">{copy.blogDesc}</p>
           </div>
           {previewMode && onExploreMore && (

@@ -22,7 +22,8 @@ function toEmbedUrl(url) {
   return '';
 }
 
-export default function ShowcaseSection({ copy, videos = [], photos = [] }) {
+export default function ShowcaseSection({ copy, videos = [], photos = [], standalone = false }) {
+  const HeadingTag = standalone ? 'h1' : 'h2';
   const featuredPhoto = photos[0] || null;
   const gridPhotos = photos.slice(1);
 
@@ -32,7 +33,7 @@ export default function ShowcaseSection({ copy, videos = [], photos = [] }) {
         <div className="section-header">
           <div>
             <div className="section-eyebrow">Community Proof</div>
-            <h2 className="section-title">{copy.showcaseTitle}</h2>
+            <HeadingTag className="section-title">{copy.showcaseTitle}</HeadingTag>
             <p className="section-desc">{copy.showcaseDesc}</p>
           </div>
         </div>

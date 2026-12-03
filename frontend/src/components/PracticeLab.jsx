@@ -143,8 +143,10 @@ export default function PracticeLab({
   masteredWords = [],
   onMasteredChange,
   onRequireAuth,
-  onLogSaved
+  onLogSaved,
+  standalone = false
 }) {
+  const HeadingTag = standalone ? 'h1' : 'h2';
   const [tab, setTab] = useState('speaking');
   const activeTopics =
     Array.isArray(speakingTopics) && speakingTopics.length > 0
@@ -454,7 +456,7 @@ export default function PracticeLab({
         <div className="section-header">
           <div>
             <div className="section-eyebrow">Daily Skill Gym</div>
-            <h2 className="section-title">{copy.labTitle}</h2>
+            <HeadingTag className="section-title">{copy.labTitle}</HeadingTag>
             <p className="section-desc">{copy.labDesc}</p>
           </div>
         </div>
