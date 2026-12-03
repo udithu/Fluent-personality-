@@ -4,7 +4,6 @@ backend/.env
 frontend/.env
 backend/data/*.db
 backend/uploads/
-frontend/dist/
 server.zip
 *.zip
 .DS_Store

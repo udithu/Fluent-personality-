@@ -3,6 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { initDb } from './db.js';
 import { runSeed } from './seed.js';
 import authRoutes from './routes/auth.js';
@@ -29,6 +30,9 @@ import pagesRoutes from './routes/pages.js';
 import challengesRoutes from './routes/challenges.js';
 
 dotenv.config();
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = Number(process.env.PORT || 5000);
@@ -98,6 +102,23 @@ app.use('/api/admin/challenges', challengesRoutes);
 app.use('/api/*', (req, res) => {
   res.status(404).json({ error: `API route not found: ${req.method} ${req.originalUrl}` });
 });
+
+// Serve built React frontend in production (single-app Hostinger deployment)
+const frontendDistDir = path.resolve(__dirname, '../../frontend/dist');
+if (fs.existsSync(frontendDistDir)) {
+  app.use(express.static(frontendDistDir));
+  app.get('*', (req, res) => {
+    res.sendFile(path.join(frontendDistDir, 'index.html'));
+  });
+} else {
+  app.get('/', (req, res) => {
+    res.json({
+      status: 'ok',
+      service: 'Fluent Personality API',
+      message: 'Backend API is running. Use /api/health to verify status.'
+    });
+  });
+}
 
 app.use((err, req, res, next) => {
   console.error('Unhandled server error:', err);
