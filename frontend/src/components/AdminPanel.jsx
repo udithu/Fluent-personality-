@@ -57,7 +57,12 @@ export default function AdminPanel({
   onLogout,
   onBackHome
 }) {
-  const [tab, setTab] = useState('purchases');
+  const [tab, setTab] = useState(() => sessionStorage.getItem('fp_admin_tab') || 'purchases');
+  useEffect(() => {
+    try {
+      sessionStorage.setItem('fp_admin_tab', tab);
+    } catch {}
+  }, [tab]);
   const [statusMsg, setStatusMsg] = useState('');
 
   // Admin Auth / Forgot & Reset Password state

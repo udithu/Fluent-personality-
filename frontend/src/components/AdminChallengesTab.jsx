@@ -388,7 +388,7 @@ export default function AdminChallengesTab({ onRefreshAll, notify }) {
           <div>
             <button
               type="submit"
-              className="btn-primary"
+              className="btn btn-primary btn-sm"
               disabled={savingSettings}
               style={{ width: '100%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem', padding: '0.62rem 1rem' }}
             >
@@ -410,7 +410,7 @@ export default function AdminChallengesTab({ onRefreshAll, notify }) {
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
-          <button type="button" className="btn-outline" onClick={handleDownloadTemplate} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.82rem' }}>
+          <button type="button" className="btn btn-outline btn-sm" onClick={handleDownloadTemplate} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.82rem' }}>
             <Download size={14} /> Sample Template (.csv)
           </button>
 
@@ -423,7 +423,7 @@ export default function AdminChallengesTab({ onRefreshAll, notify }) {
           />
           <button
             type="button"
-            className="btn-outline"
+            className="btn btn-outline btn-sm"
             onClick={() => fileInputRef.current?.click()}
             disabled={importing}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.82rem' }}
@@ -431,7 +431,7 @@ export default function AdminChallengesTab({ onRefreshAll, notify }) {
             <Upload size={14} /> {importing ? 'Importing...' : 'Import Excel / CSV'}
           </button>
 
-          <button type="button" className="btn-primary" onClick={openAddForm} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.82rem' }}>
+          <button type="button" className="btn btn-primary btn-sm" onClick={openAddForm} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.82rem' }}>
             <Plus size={15} /> Add Participant
           </button>
         </div>
@@ -484,7 +484,7 @@ export default function AdminChallengesTab({ onRefreshAll, notify }) {
                 />
                 <button
                   type="button"
-                  className="btn-outline"
+                  className="btn btn-outline btn-sm"
                   onClick={() => photoInputRef.current?.click()}
                   title="Upload Photo"
                   style={{ flexShrink: 0 }}
@@ -495,10 +495,10 @@ export default function AdminChallengesTab({ onRefreshAll, notify }) {
             </div>
 
             <div style={{ display: 'flex', gap: '0.5rem' }}>
-              <button type="submit" className="btn-primary" disabled={savingParticipant} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+              <button type="submit" className="btn btn-primary btn-sm" disabled={savingParticipant} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
                 <Check size={15} /> {savingParticipant ? 'Saving...' : editingId ? 'Update' : 'Add'}
               </button>
-              <button type="button" className="btn-outline" onClick={() => setShowForm(false)}>
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => setShowForm(false)}>
                 Cancel
               </button>
             </div>
