@@ -161,11 +161,12 @@ export default function PracticeLab({
   const [audioData, setAudioData] = useState('');
   const [spokenNotes, setSpokenNotes] = useState('');
   const [speakStatus, setSpeakStatus] = useState('');
+  const [speechNotice, setSpeechNotice] = useState('');
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
   const timerRef = useRef(null);
   const recognitionRef = useRef(null);
-  const baseNotesRef = useRef('');
+  const finalTranscriptRef = useRef('');
   const recordingRef = useRef(false);
   const latestNotesRef = useRef('');
 
@@ -221,32 +222,46 @@ export default function PracticeLab({
   const startSpeechRecognition = () => {
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) {
-      setSpeakStatus('Live speech-to-text is not supported in this browser. Audio recording works — type or paste your transcript below to check filler words.');
+      setSpeechNotice('Live transcript unavailable on this browser—type or paste your transcript below to check filler words.');
       return;
     }
+    setSpeechNotice('');
     try {
       const rec = new SpeechRec();
       rec.continuous = true;
       rec.interimResults = true;
-      rec.lang = 'en-US';
-      baseNotesRef.current = latestNotesRef.current.trim();
+      rec.lang = 'en-IN';
+      finalTranscriptRef.current = latestNotesRef.current.trim();
       rec.onresult = (event) => {
-        let transcript = '';
-        for (let i = 0; i < event.results.length; i += 1) {
-          transcript += event.results[i][0].transcript + ' ';
+        let finalChunk = '';
+        let interimChunk = '';
+        for (let i = event.resultIndex; i < event.results.length; i += 1) {
+          const res = event.results[i];
+          if (res.isFinal) {
+            finalChunk += res[0].transcript + ' ';
+          } else {
+            interimChunk += res[0].transcript + ' ';
+          }
         }
-        const combined = [baseNotesRef.current, transcript.trim()].filter(Boolean).join(' ');
+        if (finalChunk.trim()) {
+          finalTranscriptRef.current = [finalTranscriptRef.current.trim(), finalChunk.trim()]
+            .filter(Boolean)
+            .join(' ');
+        }
+        const combined = [finalTranscriptRef.current.trim(), interimChunk.trim()]
+          .filter(Boolean)
+          .join(' ');
         latestNotesRef.current = combined;
         setSpokenNotes(combined);
       };
       rec.onerror = (event) => {
         if (event?.error && event.error !== 'no-speech' && event.error !== 'aborted') {
-          setSpeakStatus(`Speech-to-text note (${event.error}): Audio still records; you can also type or paste text below to check filler words.`);
+          setSpeechNotice('Live transcript unavailable on this browser—type or paste your transcript below to check filler words.');
         }
       };
       rec.onend = () => {
         if (recordingRef.current && recognitionRef.current === rec) {
-          baseNotesRef.current = latestNotesRef.current.trim();
+          finalTranscriptRef.current = latestNotesRef.current.trim();
           try {
             rec.start();
           } catch {
@@ -257,12 +272,13 @@ export default function PracticeLab({
       recognitionRef.current = rec;
       rec.start();
     } catch {
-      setSpeakStatus('Live speech-to-text could not start. Type or paste your transcript below to check filler words.');
+      setSpeechNotice('Live transcript unavailable on this browser—type or paste your transcript below to check filler words.');
     }
   };
 
   const startRecording = async () => {
     setSpeakStatus('');
+    setSpeechNotice('');
     setAudioUrl('');
     setAudioData('');
     setElapsedSec(0);
@@ -337,6 +353,9 @@ export default function PracticeLab({
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       mediaRecorderRef.current.stop();
     }
+    const finalized = latestNotesRef.current.trim();
+    finalTranscriptRef.current = finalized;
+    setSpokenNotes(finalized);
     setRecording(false);
   };
 
@@ -498,9 +517,19 @@ export default function PracticeLab({
                 className="input"
                 rows={4}
                 value={spokenNotes}
-                onChange={(e) => setSpokenNotes(e.target.value)}
-                placeholder="Jot down key points you spoke or paste your transcript to check filler words (um, uh, like, actually)..."
+                onChange={(e) => {
+                  const val = e.target.value;
+                  latestNotesRef.current = val;
+                  finalTranscriptRef.current = val;
+                  setSpokenNotes(val);
+                }}
+                placeholder="Speak aloud or type/paste your transcript here to check WPM and filler words (um, uh, like, actually)..."
               />
+              {speechNotice && (
+                <p style={{ margin: '8px 0 0', fontSize: '0.82rem', color: 'var(--amber-hover)', fontWeight: 600 }}>
+                  {speechNotice}
+                </p>
+              )}
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', background: 'var(--cream)', borderRadius: 14, padding: 20, border: '1px solid var(--border)' }}>
