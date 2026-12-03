@@ -176,10 +176,18 @@ export const ROUTE_SEO = {
     robots: 'index,follow'
   },
   '/chat': {
-    title: 'GhostChat — English Live Chat Room | Fluent Personality',
+    title: 'English Room — Live English Chat | Fluent Personality',
     description:
-      'Join the moderated English Live Chat Room on Fluent Personality to practice speaking and writing in real time with fellow learners.',
+      'Join the moderated English Room live chat on Fluent Personality to practice speaking and writing in real time with fellow learners.',
     canonicalPath: '/chat',
+    ogType: 'website',
+    robots: 'index,follow'
+  },
+  '/challenges-leaderboard': {
+    title: 'Joined Challenges Leaderboard | Fluent Personality',
+    description:
+      'Track daily English speaking challenge consistency, completed days, and top learner rankings on the Fluent Personality Joined Challenges Leaderboard.',
+    canonicalPath: '/challenges-leaderboard',
     ogType: 'website',
     robots: 'index,follow'
   },

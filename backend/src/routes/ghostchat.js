@@ -62,12 +62,12 @@ function checkModeration(text) {
   const str = String(text || '');
   for (const re of NSFW_PATTERNS) {
     if (re.test(str)) {
-      return { blocked: true, reason: 'Sexual / NSFW content is strictly prohibited in GhostChat.' };
+      return { blocked: true, reason: 'Sexual / NSFW content is strictly prohibited in English Room.' };
     }
   }
   for (const re of SPAM_PATTERNS) {
     if (re.test(str)) {
-      return { blocked: true, reason: 'Spam or promotional flooding is strictly prohibited in GhostChat.' };
+      return { blocked: true, reason: 'Spam or promotional flooding is strictly prohibited in English Room.' };
     }
   }
   return { blocked: false };
@@ -107,7 +107,7 @@ router.post('/join', async (req, res) => {
       return res.status(403).json({
         banned: true,
         expiresAt: ban.expires_at,
-        error: `You are blocked from GhostChat for 24 hours (${ban.reason || 'policy violation'}).`
+        error: `You are blocked from English Room for 24 hours (${ban.reason || 'policy violation'}).`
       });
     }
 
@@ -151,7 +151,7 @@ router.get('/messages', async (req, res) => {
       return res.status(403).json({
         banned: true,
         expiresAt: ban.expires_at,
-        error: `You are blocked from GhostChat for 24 hours (${ban.reason || 'policy violation'}).`
+        error: `You are blocked from English Room for 24 hours (${ban.reason || 'policy violation'}).`
       });
     }
 
@@ -191,7 +191,7 @@ router.post('/messages', async (req, res) => {
         kicked: true,
         banned: true,
         expiresAt: ban.expires_at,
-        error: `You are blocked from GhostChat for 24 hours (${ban.reason || 'policy violation'}).`
+        error: `You are blocked from English Room for 24 hours (${ban.reason || 'policy violation'}).`
       });
     }
 

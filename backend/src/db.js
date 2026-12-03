@@ -330,6 +330,28 @@ export async function initDb() {
       content LONGTEXT NOT NULL,
       last_updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_by VARCHAR(191) DEFAULT 'System'
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+    `CREATE TABLE IF NOT EXISTS challenges (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      title VARCHAR(255) NOT NULL,
+      start_date VARCHAR(32) NOT NULL,
+      duration_days INT NOT NULL DEFAULT 30,
+      is_enabled TINYINT(1) NOT NULL DEFAULT 0,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+    `CREATE TABLE IF NOT EXISTS challenge_participants (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      challenge_id INT NOT NULL,
+      name VARCHAR(191) NOT NULL,
+      photo_url LONGTEXT,
+      daily_ticks_json LONGTEXT NOT NULL,
+      completed_days INT NOT NULL DEFAULT 0,
+      sort_order INT NOT NULL DEFAULT 0,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT fk_cp_challenge FOREIGN KEY (challenge_id) REFERENCES challenges(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
   ];
 

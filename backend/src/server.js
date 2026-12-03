@@ -26,6 +26,7 @@ import materialsRoutes from './routes/materials.js';
 import binRoutes from './routes/bin.js';
 import ghostchatRoutes from './routes/ghostchat.js';
 import pagesRoutes from './routes/pages.js';
+import challengesRoutes from './routes/challenges.js';
 
 dotenv.config();
 
@@ -91,6 +92,8 @@ app.use('/api/ghostchat', ghostchatRoutes);
 app.use('/api/admin/ghostchat', ghostchatRoutes);
 app.use('/api/pages', pagesRoutes);
 app.use('/api/admin/pages', pagesRoutes);
+app.use('/api/challenges', challengesRoutes);
+app.use('/api/admin/challenges', challengesRoutes);
 
 app.use('/api/*', (req, res) => {
   res.status(404).json({ error: `API route not found: ${req.method} ${req.originalUrl}` });

@@ -328,7 +328,7 @@ button, input, select, textarea {
   gap: 10px;
   text-decoration: none;
   color: var(--navy);
-  flex-shrink: 1;
+  flex-shrink: 0;
   min-width: 0;
 }
 
@@ -355,14 +355,14 @@ button, input, select, textarea {
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 10px;
 }
 
 .nav-link {
   background: none;
   border: none;
   padding: 6px 2px;
-  font-size: 0.88rem;
+  font-size: 0.81rem;
   font-weight: 600;
   color: var(--slate);
   cursor: pointer;
@@ -928,7 +928,7 @@ button, input, select, textarea {
 }
 
 /* Responsive Breakpoints */
-@media (max-width: 1120px) {
+@media (max-width: 1320px) {
   .nav-links {
     display: none;
   }

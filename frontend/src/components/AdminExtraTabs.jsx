@@ -743,7 +743,7 @@ export default function AdminExtraTabs({ tab, onRefreshAll, notify }) {
         <div className="card">
           <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
             <MessageCircle size={18} color="var(--amber-hover)" />
-            {editingAdId ? 'Edit GhostChat Ad Banner' : 'Add GhostChat Ad Banner'}
+            {editingAdId ? 'Edit English Room Ad Banner' : 'Add English Room Ad Banner'}
           </h3>
           <form onSubmit={handleSaveAd} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div>
@@ -789,7 +789,7 @@ export default function AdminExtraTabs({ tab, onRefreshAll, notify }) {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           <div className="card">
-            <h3 style={{ marginTop: 0 }}>GhostChat Ad Banners ({ads.length})</h3>
+            <h3 style={{ marginTop: 0 }}>English Room Ad Banners ({ads.length})</h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {ads.map((ad) => (
                 <div key={ad.id} style={{ padding: 12, borderRadius: 10, border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>

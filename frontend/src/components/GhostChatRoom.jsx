@@ -51,6 +51,7 @@ export default function GhostChatRoom({ onNavigate }) {
   const [selectedUser, setSelectedUser] = useState(null);
   const [privatePeer, setPrivatePeer] = useState(null);
   const [lastReadDmAt, setLastReadDmAt] = useState({});
+  const [showMessagesBox, setShowMessagesBox] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [showJumpLatest, setShowJumpLatest] = useState(false);
 
@@ -262,10 +263,12 @@ export default function GhostChatRoom({ onNavigate }) {
   const activeDms = messages.filter((m) => m.recipientId && isDmActive(m, nowMs));
   const dmPeerSet = new Set();
   const unreadByPeer = {};
+  const lastDmByPeer = {};
   for (const m of activeDms) {
     const peer = m.senderId === guestId ? m.recipientId : m.senderId;
     if (!peer || peer === guestId) continue;
     dmPeerSet.add(peer);
+    lastDmByPeer[peer] = m;
     if (m.senderId === peer && peer !== privatePeer) {
       const msgMs = new Date(m.createdAt).getTime();
       const readMs = lastReadDmAt[peer] || 0;
@@ -297,7 +300,7 @@ export default function GhostChatRoom({ onNavigate }) {
             <Ban size={42} color="var(--rose)" style={{ marginBottom: 12 }} />
             <h2 style={{ margin: '0 0 8px' }}>Access Temporarily Blocked (24 Hours)</h2>
             <p style={{ color: 'var(--slate)', marginBottom: 14 }}>
-              {banInfo.reason || 'Your IP has been blocked for 24 hours due to violating GhostChat safety & anti-spam rules.'}
+              {banInfo.reason || 'Your IP has been blocked for 24 hours due to violating English Room safety & anti-spam rules.'}
             </p>
             {banInfo.expiresAt && (
               <p style={{ fontSize: '0.84rem', color: 'var(--slate)' }}>
@@ -318,15 +321,15 @@ export default function GhostChatRoom({ onNavigate }) {
       <section className="section">
         <div className="container" style={{ maxWidth: 560 }}>
           <div className="card">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
               <span className="badge badge-amber">
-                <MessageCircle size={13} /> GhostChat • English Live Room
+                <MessageCircle size={13} /> English Room
               </span>
               <span className="badge badge-emerald">No Password Needed</span>
             </div>
-            <h1 style={{ margin: '0 0 8px', fontSize: '1.7rem' }}>Enter English Live Chat Room</h1>
+            <h1 style={{ margin: '0 0 8px', fontSize: '1.7rem' }}>Join English Room</h1>
             <p style={{ color: 'var(--slate)', fontSize: '0.92rem', marginBottom: 20 }}>
-              Pick any Guest ID to start practicing English live. Messages stay in a rolling 50-message stream and are never saved to disk.
+              Pick any Guest ID to start practicing English live with fellow learners. Conversations stay ephemeral and are never saved to disk.
             </p>
 
             <form onSubmit={handleJoin} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -399,36 +402,60 @@ export default function GhostChatRoom({ onNavigate }) {
   }
 
   return (
-    <section className="section" style={{ paddingTop: 28, paddingBottom: 36 }}>
-      <div className="container" style={{ maxWidth: 980 }}>
-        {/* Admin-managed Ad Banners inside Live Chat Room */}
+    <section
+      style={{
+        height: 'calc(100dvh - 74px)',
+        minHeight: 440,
+        display: 'flex',
+        flexDirection: 'column',
+        padding: '10px 0 calc(10px + env(safe-area-inset-bottom))',
+        overflow: 'hidden'
+      }}
+    >
+      <div
+        className="container"
+        style={{
+          maxWidth: 980,
+          flex: 1,
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 8
+        }}
+      >
+        {/* Compact Horizontal Banner-Style Ad Strip */}
         {activeAds.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
-            {activeAds.map((ad) => (
+          <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {activeAds.slice(0, 1).map((ad) => (
               <div
                 key={ad.id}
-                className="card"
                 style={{
-                  padding: '12px 18px',
+                  padding: '8px 14px',
+                  borderRadius: 12,
                   background: 'linear-gradient(90deg, #0B2545 0%, #13315C 100%)',
                   color: '#FFFFFF',
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
                   flexWrap: 'wrap',
-                  gap: 12,
-                  borderColor: 'var(--amber)'
+                  gap: 8,
+                  border: '1px solid rgba(245, 158, 11, 0.55)'
                 }}
               >
-                <div>
-                  <span className="badge badge-amber" style={{ marginRight: 8 }}>{ad.badge_text || 'Sponsored'}</span>
-                  <strong style={{ color: '#FFFFFF' }}>{ad.title}</strong>
-                  {ad.subtitle && <div style={{ fontSize: '0.82rem', color: '#CBD5E1', marginTop: 3 }}>{ad.subtitle}</div>}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0, flex: '1 1 200px' }}>
+                  <span className="badge badge-amber" style={{ fontSize: '0.7rem', padding: '2px 8px' }}>
+                    {ad.badge_text || 'Sponsored'}
+                  </span>
+                  <strong style={{ color: '#FFFFFF', fontSize: '0.86rem' }}>{ad.title}</strong>
+                  {ad.subtitle && (
+                    <span style={{ fontSize: '0.78rem', color: '#CBD5E1' }}>{ad.subtitle}</span>
+                  )}
                 </div>
                 {ad.cta_text && (
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
+                    style={{ padding: '4px 10px', fontSize: '0.76rem', flexShrink: 0 }}
                     onClick={() => {
                       if (/^https?:\/\//i.test(ad.cta_link)) {
                         window.open(ad.cta_link, '_blank', 'noopener,noreferrer');
@@ -438,7 +465,7 @@ export default function GhostChatRoom({ onNavigate }) {
                     }}
                   >
                     <span>{ad.cta_text}</span>
-                    <ExternalLink size={13} />
+                    <ExternalLink size={12} />
                   </button>
                 )}
               </div>
@@ -446,105 +473,150 @@ export default function GhostChatRoom({ onNavigate }) {
           </div>
         )}
 
-        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+        <div
+          className="card"
+          style={{
+            padding: 0,
+            overflow: 'hidden',
+            flex: 1,
+            minHeight: 0,
+            display: 'flex',
+            flexDirection: 'column'
+          }}
+        >
           {/* Room Header */}
           <div
             style={{
-              padding: '14px 20px',
+              flexShrink: 0,
+              padding: '10px 14px',
               borderBottom: '1px solid var(--border)',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
               flexWrap: 'wrap',
-              gap: 10,
+              gap: 8,
               background: 'var(--cream)'
             }}
           >
-            <div>
+            <div style={{ minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <h2 style={{ margin: 0, fontSize: '1.2rem' }}>
-                  {privatePeer ? `Private DM with @${privatePeer}` : 'GhostChat — English Live Room'}
+                <h2 style={{ margin: 0, fontSize: '1.1rem' }}>
+                  {privatePeer ? `Private DM: @${privatePeer}` : 'English Room'}
                 </h2>
-                <span className="badge badge-emerald">
+                <span className="badge badge-emerald" style={{ fontSize: '0.74rem' }}>
                   <Users size={12} /> {activeUsers.length || 1} Online
                 </span>
-                {privatePeer ? (
-                  <span className="badge badge-amber" title="Private DMs automatically expire after 1 hour">
+                {privatePeer && (
+                  <span className="badge badge-amber" style={{ fontSize: '0.72rem' }} title="Private DMs automatically expire after 1 hour">
                     <Clock size={12} /> Auto-deletes in 1 hr
                   </span>
-                ) : (
-                  <span className="badge badge-navy">Rolling 50-msg Stream</span>
                 )}
               </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--slate)', marginTop: 3 }}>
-                Logged in as <strong>@{guestId}</strong> • Open session (no auto-logout) • Click any Guest ID to @mention or DM
+              <div style={{ fontSize: '0.76rem', color: 'var(--slate)', marginTop: 2 }}>
+                @{guestId} • Tap any Guest ID to @mention or DM
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className={`btn btn-sm ${totalUnreadDms > 0 ? 'btn-primary' : showMessagesBox ? 'btn-navy' : 'btn-outline'}`}
+                onClick={() => setShowMessagesBox((v) => !v)}
+                style={{ touchAction: 'manipulation' }}
+              >
+                <MessageCircle size={14} />
+                <span>Messages</span>
+                {totalUnreadDms > 0 && (
+                  <span
+                    style={{
+                      background: 'var(--rose)',
+                      color: '#fff',
+                      borderRadius: 999,
+                      padding: '1px 6px',
+                      fontSize: '0.7rem',
+                      fontWeight: 800
+                    }}
+                  >
+                    {totalUnreadDms}
+                  </span>
+                )}
+              </button>
               {privatePeer && (
                 <button type="button" className="btn btn-navy btn-sm" onClick={() => setPrivatePeer(null)}>
-                  Back to Public Room
+                  Public Room
                 </button>
               )}
               <button type="button" className="btn btn-outline btn-sm" onClick={handleLogoutChat}>
-                <LogOut size={14} /> Leave Room
+                <LogOut size={14} /> Leave
               </button>
             </div>
           </div>
 
-          {/* Room & Private DM Thread Switcher */}
-          <div
-            style={{
-              padding: '8px 20px',
-              borderBottom: '1px solid var(--border)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              flexWrap: 'wrap'
-            }}
-          >
-            <button
-              type="button"
-              className={`btn btn-sm ${!privatePeer ? 'btn-navy' : 'btn-outline'}`}
-              onClick={() => setPrivatePeer(null)}
+          {/* Messages Box / Thread Switcher (collapsible + always shows unread highlights) */}
+          {(showMessagesBox || dmPeers.length > 0) && (
+            <div
+              style={{
+                flexShrink: 0,
+                padding: '7px 14px',
+                borderBottom: '1px solid var(--border)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                flexWrap: 'wrap',
+                background: totalUnreadDms > 0 ? 'rgba(245, 158, 11, 0.08)' : 'transparent'
+              }}
             >
-              Public Live Room
-            </button>
-            {dmPeers.map((peer) => {
-              const unread = unreadByPeer[peer] || 0;
-              return (
-                <button
-                  key={peer}
-                  type="button"
-                  className={`btn btn-sm ${privatePeer === peer ? 'btn-primary' : 'btn-outline'}`}
-                  onClick={() => openPrivateDm(peer)}
-                >
-                  <MessageCircle size={13} /> @{peer}
-                  {unread > 0 && (
-                    <span
-                      style={{
-                        marginLeft: 4,
-                        background: 'var(--rose)',
-                        color: '#fff',
-                        borderRadius: 999,
-                        padding: '1px 6px',
-                        fontSize: '0.72rem',
-                        fontWeight: 800
-                      }}
-                    >
-                      {unread}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-            {totalUnreadDms > 0 && !privatePeer && (
-              <span style={{ fontSize: '0.78rem', color: 'var(--rose)', fontWeight: 700, marginLeft: 'auto' }}>
-                {totalUnreadDms} unread DM{totalUnreadDms > 1 ? 's' : ''}
-              </span>
-            )}
-          </div>
+              <button
+                type="button"
+                className={`btn btn-sm ${!privatePeer ? 'btn-navy' : 'btn-outline'}`}
+                onClick={() => setPrivatePeer(null)}
+                style={{ padding: '4px 10px', fontSize: '0.78rem', touchAction: 'manipulation' }}
+              >
+                Public Room
+              </button>
+              {dmPeers.map((peer) => {
+                const unread = unreadByPeer[peer] || 0;
+                const previewText = lastDmByPeer[peer]?.text || (lastDmByPeer[peer]?.imageData ? '📷 Photo' : lastDmByPeer[peer]?.audioData ? '🎤 Voice' : '');
+                return (
+                  <button
+                    key={peer}
+                    type="button"
+                    className={`btn btn-sm ${privatePeer === peer ? 'btn-primary' : 'btn-outline'}`}
+                    onClick={() => openPrivateDm(peer)}
+                    title={previewText ? `Last DM: ${previewText}` : `Chat with @${peer}`}
+                    style={{
+                      padding: '4px 10px',
+                      fontSize: '0.78rem',
+                      touchAction: 'manipulation',
+                      borderColor: unread > 0 ? 'var(--rose)' : undefined
+                    }}
+                  >
+                    <MessageCircle size={12} /> @{peer}
+                    {unread > 0 && (
+                      <span
+                        style={{
+                          marginLeft: 4,
+                          background: 'var(--rose)',
+                          color: '#fff',
+                          borderRadius: 999,
+                          padding: '1px 6px',
+                          fontSize: '0.7rem',
+                          fontWeight: 800
+                        }}
+                      >
+                        {unread}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+              {showMessagesBox && dmPeers.length === 0 && (
+                <span style={{ fontSize: '0.78rem', color: 'var(--slate)' }}>
+                  No active 1-on-1 DMs yet — tap any user’s Guest ID or DM button to start.
+                </span>
+              )}
+            </div>
+          )}
 
           {/* Clickable Guest ID action bar */}
           {selectedUser && (
@@ -591,18 +663,19 @@ export default function GhostChatRoom({ onNavigate }) {
             </div>
           )}
 
-          {/* Continuous Live Stream Feed */}
-          <div style={{ position: 'relative' }}>
+          {/* Continuous Live Stream Feed (flex: 1 so mobile keyboard never squishes input) */}
+          <div style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
             <div
               ref={feedRef}
               onScroll={handleFeedScroll}
               style={{
-                height: 420,
+                flex: 1,
+                minHeight: 0,
                 overflowY: 'auto',
-                padding: 18,
+                padding: '12px 14px',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 12
+                gap: 10
               }}
             >
               {visibleMessages.length === 0 ? (
@@ -637,8 +710,9 @@ export default function GhostChatRoom({ onNavigate }) {
                           style={{
                             background: 'none',
                             border: 'none',
-                            padding: 0,
+                            padding: '2px 4px 2px 0',
                             cursor: 'pointer',
+                            touchAction: 'manipulation',
                             fontWeight: 800,
                             color: isMe ? '#FCD34D' : 'var(--amber-hover)'
                           }}
@@ -673,7 +747,7 @@ export default function GhostChatRoom({ onNavigate }) {
                       {m.imageData && (
                         <img
                           src={m.imageData}
-                          alt="Shared in GhostChat"
+                          alt="Shared in English Room"
                           style={{ maxWidth: 260, maxHeight: 220, borderRadius: 10, marginTop: 6, display: 'block' }}
                         />
                       )}
@@ -709,7 +783,8 @@ export default function GhostChatRoom({ onNavigate }) {
           <form
             onSubmit={handleSend}
             style={{
-              padding: '12px 16px',
+              flexShrink: 0,
+              padding: '10px 14px',
               borderTop: '1px solid var(--border)',
               background: 'var(--cream)',
               display: 'flex',

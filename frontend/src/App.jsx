@@ -21,6 +21,8 @@ import Footer from './components/Footer';
 import GhostChatBanner from './components/GhostChatBanner';
 import GhostChatRoom from './components/GhostChatRoom';
 import SpeakingMaterialPage from './components/SpeakingMaterialPage';
+import ChallengesSection from './components/ChallengesSection';
+import ChallengesLeaderboardPage from './components/ChallengesLeaderboardPage';
 import SeoHead, {
   buildBlogPostingSchema,
   buildCoursesSchema,
@@ -37,6 +39,7 @@ const VALID_ROUTES = [
   '/blog',
   '/speaking-material',
   '/chat',
+  '/challenges-leaderboard',
   '/contact',
   '/about',
   '/privacy-policy',
@@ -64,6 +67,7 @@ export default function App() {
   const [gallery, setGallery] = useState([]);
   const [vocabulary, setVocabulary] = useState([]);
   const [blogs, setBlogs] = useState([]);
+  const [challengeLeaderboard, setChallengeLeaderboard] = useState(null);
   const [settings, setSettings] = useState({
     brand_name: 'Fluent Personality',
     tagline: 'Think Better, Speak Better, Become Better.',
@@ -126,7 +130,7 @@ export default function App() {
 
   const loadPublicData = useCallback(async () => {
     try {
-      const [cRes, sRes, mRes, vRes, gRes, vocRes, bRes, catRes, topRes, quizRes] = await Promise.all([
+      const [cRes, sRes, mRes, vRes, gRes, vocRes, bRes, catRes, topRes, quizRes, chalRes] = await Promise.all([
         api.getCourses(),
         api.getSettings(),
         api.getMentors(),
@@ -136,7 +140,8 @@ export default function App() {
         api.getBlogs(false),
         api.getCategories().catch(() => ({ categories: [] })),
         api.getTopics().catch(() => ({ topics: [] })),
-        api.getQuizQuestions().catch(() => ({ questions: [] }))
+        api.getQuizQuestions().catch(() => ({ questions: [] })),
+        api.getChallengeLeaderboard().catch(() => null)
       ]);
       setCourses(cRes.courses || []);
       if (sRes.settings) setSettings((prev) => ({ ...prev, ...sRes.settings }));
@@ -148,6 +153,7 @@ export default function App() {
       setCategories(catRes.categories || []);
       setSpeakingTopics(topRes.topics || []);
       setQuizQuestions(quizRes.questions || []);
+      setChallengeLeaderboard(chalRes);
     } catch (err) {
       console.error('Failed to load site data:', err);
     }
@@ -301,6 +307,8 @@ export default function App() {
         return <SpeakingMaterialPage />;
       case '/chat':
         return <GhostChatRoom onNavigate={handleNavigate} />;
+      case '/challenges-leaderboard':
+        return <ChallengesLeaderboardPage leaderboard={challengeLeaderboard} onNavigate={handleNavigate} />;
       case '/mentors':
         return <MentorsSection copy={copy} mentors={mentors} />;
       case '/showcase':
@@ -366,6 +374,7 @@ export default function App() {
           <>
             <Hero copy={copy} settings={settings} onNavigate={handleNavigate} />
             <GhostChatBanner onOpenChat={() => handleNavigate('/chat')} />
+            <ChallengesSection leaderboard={challengeLeaderboard} onShowMore={() => handleNavigate('/challenges-leaderboard')} />
             <CourseCatalog
               copy={copy}
               lang={lang}
@@ -451,11 +460,13 @@ export default function App() {
 
       <main style={{ flex: 1 }}>{renderPage()}</main>
 
-      {currentRoute !== '/admin' && (
+      {currentRoute !== '/admin' && currentRoute !== '/chat' && (
         <AutoPopupModal settings={settings} onNavigate={handleNavigate} />
       )}
 
-      <Footer settings={settings} onNavigate={handleNavigate} />
+      {currentRoute !== '/chat' && (
+        <Footer settings={settings} onNavigate={handleNavigate} />
+      )}
 
       <SyllabusModal
         course={syllabusCourse}

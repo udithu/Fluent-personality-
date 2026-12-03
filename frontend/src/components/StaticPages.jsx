@@ -219,7 +219,7 @@ export function CookiePolicyPage({ settings, onNavigate }) {
   const page = useCmsPage('cookie-policy', {
     title: 'Cookie Policy',
     subtitle: 'Details on essential cookies and local browser storage used on Fluent Personality.',
-    content: `## 1. Essential Storage We Use\n• **Authentication Session (fp_token):** Keeps you securely logged in.\n• **Learning Cart (fp_cart):** Preserves courses in your cart before checkout.\n• **GhostChat Guest ID (fp_ghostchat_guest_id):** Keeps your Guest ID active until you leave.\n\n## 2. Functional & Preference Storage\n• **Theme Preference (fp_theme):** Remembers your Light or Dark Mode choice.`
+    content: `## 1. Essential Storage We Use\n• **Authentication Session (fp_token):** Keeps you securely logged in.\n• **Learning Cart (fp_cart):** Preserves courses in your cart before checkout.\n• **English Room Guest ID (fp_ghostchat_guest_id):** Keeps your Guest ID active until you leave.\n\n## 2. Functional & Preference Storage\n• **Theme Preference (fp_theme):** Remembers your Light or Dark Mode choice.`
   });
 
   return (

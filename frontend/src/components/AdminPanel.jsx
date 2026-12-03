@@ -26,11 +26,13 @@ import {
   Shield,
   Tag,
   Trash2,
+  Trophy,
   Users,
   Video
 } from 'lucide-react';
 import { api } from '../api';
 import AdminExtraTabs from './AdminExtraTabs';
+import AdminChallengesTab from './AdminChallengesTab';
 
 function readFileAsDataUrl(file, cb) {
   if (!file) return;
@@ -850,7 +852,10 @@ export default function AdminPanel({
             <FileText size={15} /> Speaking PDFs
           </button>
           <button type="button" className={`tab-btn ${tab === 'ghostchat' ? 'active' : ''}`} onClick={() => setTab('ghostchat')}>
-            <MessageCircle size={15} /> Live Chat Ads
+            <MessageCircle size={15} /> English Room Ads
+          </button>
+          <button type="button" className={`tab-btn ${tab === 'challenges' ? 'active' : ''}`} onClick={() => setTab('challenges')}>
+            <Trophy size={15} /> Joined Challenges
           </button>
           <button type="button" className={`tab-btn ${tab === 'pages' ? 'active' : ''}`} onClick={() => setTab('pages')}>
             <FileText size={15} /> Pages / Legal CMS
@@ -2051,6 +2056,7 @@ export default function AdminPanel({
         )}
 
         <AdminExtraTabs tab={tab} onRefreshAll={onRefreshAll} notify={notify} />
+        {tab === 'challenges' && <AdminChallengesTab onRefreshAll={onRefreshAll} notify={notify} />}
       </div>
     </section>
   );

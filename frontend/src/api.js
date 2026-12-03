@@ -156,5 +156,23 @@ export const api = {
 
   getPages: () => request('/pages'),
   getPage: (slug) => request(`/pages/${slug}`),
-  updatePage: (slug, payload) => request(`/admin/pages/${slug}`, { method: 'PUT', body: JSON.stringify(payload) })
+  updatePage: (slug, payload) => request(`/admin/pages/${slug}`, { method: 'PUT', body: JSON.stringify(payload) }),
+
+  getChallengeLeaderboard: () => request('/challenges/leaderboard'),
+  getAdminChallenge: () => request('/admin/challenges'),
+  updateChallengeSettings: (payload) =>
+    request('/admin/challenges/settings', { method: 'PUT', body: JSON.stringify(payload) }),
+  addChallengeParticipant: (payload) =>
+    request('/admin/challenges/participants', { method: 'POST', body: JSON.stringify(payload) }),
+  updateChallengeParticipant: (id, payload) =>
+    request(`/admin/challenges/participants/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  toggleChallengeTick: (id, dateKey, checked) =>
+    request(`/admin/challenges/participants/${id}/tick`, {
+      method: 'PUT',
+      body: JSON.stringify({ dateKey, checked })
+    }),
+  deleteChallengeParticipant: (id) =>
+    request(`/admin/challenges/participants/${id}`, { method: 'DELETE' }),
+  importChallengeParticipants: (participants) =>
+    request('/admin/challenges/import', { method: 'POST', body: JSON.stringify({ participants }) })
 };

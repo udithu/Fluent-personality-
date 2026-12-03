@@ -46,6 +46,11 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://fluentpersonality.com/challenges-leaderboard</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://fluentpersonality.com/about</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>

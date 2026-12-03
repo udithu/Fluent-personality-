@@ -198,7 +198,7 @@ export default function CourseCatalog({
                       {discountPct > 0 && <span className="badge badge-emerald">{discountPct}% OFF</span>}
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 10 }}>
                       <button type="button" className="btn btn-outline btn-sm" onClick={() => onViewSyllabus(course)}>
                         <BookOpen size={15} />
                         <span>Syllabus</span>
@@ -236,7 +236,7 @@ export default function CourseCatalog({
                           }
                         >
                           <ShoppingCart size={15} />
-                          <span>{paymentGateway?.configured ? 'Buy Now' : 'Gateway Not Configured'}</span>
+                          <span>{paymentGateway?.configured ? 'Buy Now' : 'Setup Pending'}</span>
                         </button>
                       )}
                     </div>

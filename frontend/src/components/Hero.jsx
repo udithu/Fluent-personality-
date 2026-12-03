@@ -77,18 +77,19 @@ export default function Hero({ copy, settings, onNavigate }) {
             style={{
               display: 'flex',
               alignItems: 'center',
-              justifyContent: offerItem ? 'space-between' : 'flex-end',
+              justifyContent: offerItem?.value ? 'space-between' : 'center',
               padding: '10px 14px',
               borderRadius: 12,
-              background: '#ECFDF5',
-              color: '#065F46',
+              background: 'rgba(16, 185, 129, 0.12)',
+              border: '1px solid rgba(16, 185, 129, 0.25)',
+              color: 'var(--emerald)',
               fontSize: '0.84rem',
               fontWeight: 700,
               flexWrap: 'wrap',
               gap: 8
             }}
           >
-            {offerItem && (
+            {offerItem?.value && (
               <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <CheckCircle2 size={16} /> {offerItem.value}
               </span>

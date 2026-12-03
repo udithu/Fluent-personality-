@@ -62,7 +62,7 @@ export default function GhostChatBanner({ onOpenChat }) {
           <div>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
               <span className="badge badge-amber">
-                <Sparkles size={12} /> GhostChat • Live English Room
+                <Sparkles size={12} /> English Room • Live Practice
               </span>
               <span style={{ fontSize: '0.8rem', color: '#6EE7B7', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                 <ShieldCheck size={14} /> Moderated & Ephemeral
