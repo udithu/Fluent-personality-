@@ -52,8 +52,8 @@ router.post('/:id/restore', requireAuth, requireAdmin, async (req, res) => {
             `INSERT INTO courses (
               slug, title, title_hi, category, level, duration, price_inr, original_price_inr,
               is_free, course_link, course_link_label, course_links_json, course_images_json, course_videos_json,
-              badge, short_desc, short_desc_hi, highlights_json, syllabus_json, outcomes_json, comparison_json, is_featured
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              badge, short_desc, short_desc_hi, highlights_json, syllabus_json, outcomes_json, comparison_json, is_featured, is_coming_soon
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
               `${payload.slug || 'restored-course'}-${Date.now().toString().slice(-3)}`,
               payload.title,
@@ -76,7 +76,8 @@ router.post('/:id/restore', requireAuth, requireAdmin, async (req, res) => {
               payload.syllabus_json || '[]',
               payload.outcomes_json || '[]',
               payload.comparison_json || '{}',
-              payload.is_featured ? 1 : 0
+              payload.is_featured ? 1 : 0,
+              payload.is_coming_soon ? 1 : 0
             ]
           );
           break;

@@ -56,7 +56,12 @@ async function formatSettings() {
 }
 
 router.get('/', async (req, res) => {
-  res.json({ settings: await formatSettings() });
+  try {
+    res.json({ settings: await formatSettings() });
+  } catch (err) {
+    console.error('Get settings error:', err);
+    res.status(500).json({ error: 'Failed to load site settings.' });
+  }
 });
 
 router.put('/', requireAuth, requireAdmin, async (req, res) => {

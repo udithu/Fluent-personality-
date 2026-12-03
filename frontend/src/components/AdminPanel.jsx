@@ -583,10 +583,15 @@ export default function AdminPanel({
         short_desc: courseDesc
       };
       if (editingCourseId) {
-        await api.updateCourse(editingCourseId, payload);
-        notify('Course updated successfully!');
+        const res = await api.updateCourse(editingCourseId, payload);
+        const saved = res?.course;
+        notify(
+          saved?.is_coming_soon
+            ? 'Course updated (Coming Soon active)!'
+            : 'Course updated successfully!'
+        );
       } else {
-        await api.createCourse({
+        const res = await api.createCourse({
           ...payload,
           highlights: ['Live weekly practice', 'Downloadable templates', 'Certificate included'],
           syllabus: [
@@ -597,10 +602,11 @@ export default function AdminPanel({
             }
           ]
         });
-        notify('New course created!');
+        const saved = res?.course;
+        notify(saved?.is_coming_soon ? 'New Coming Soon course created!' : 'New course created!');
       }
       resetCourseForm();
-      onRefreshAll();
+      await onRefreshAll();
     } catch (err) {
       notify(err.message);
     }
@@ -1427,9 +1433,17 @@ export default function AdminPanel({
                         className={`btn btn-sm ${c.is_coming_soon ? 'btn-primary' : 'btn-outline'}`}
                         title="Toggle Coming Soon status"
                         onClick={async () => {
-                          await api.updateCourse(c.id, { is_coming_soon: !c.is_coming_soon });
-                          notify(c.is_coming_soon ? `"${c.title}" is now Live for enrollment.` : `"${c.title}" marked as Coming Soon.`);
-                          onRefreshAll();
+                          try {
+                            const res = await api.updateCourse(c.id, { is_coming_soon: !c.is_coming_soon });
+                            const nextState = Boolean(res?.course?.is_coming_soon);
+                            if (editingCourseId === c.id) {
+                              setCourseIsComingSoon(nextState);
+                            }
+                            notify(nextState ? `"${c.title}" marked as Coming Soon.` : `"${c.title}" is now Live for enrollment.`);
+                            await onRefreshAll();
+                          } catch (err) {
+                            notify(err.message);
+                          }
                         }}
                       >
                         {c.is_coming_soon ? 'Make Live' : 'Coming Soon'}

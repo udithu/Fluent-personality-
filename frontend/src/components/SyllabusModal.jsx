@@ -9,9 +9,16 @@ export default function SyllabusModal({ course, onClose, onAddToCart }) {
       <div className="modal-card" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, marginBottom: 16 }}>
           <div>
-            <span className="badge badge-amber" style={{ marginBottom: 8 }}>
-              {course.category} • {course.level}
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+              <span className="badge badge-amber">
+                {course.category} • {course.level}
+              </span>
+              {course.is_coming_soon && (
+                <span className="badge badge-amber">
+                  <Clock size={12} /> Coming Soon
+                </span>
+              )}
+            </div>
             <h2 style={{ margin: 0, fontSize: '1.6rem' }}>{course.title}</h2>
             <p style={{ margin: '6px 0 0', color: 'var(--slate)', fontSize: '0.9rem' }}>
               <Clock size={14} style={{ verticalAlign: 'middle', marginRight: 6 }} />
@@ -86,7 +93,7 @@ export default function SyllabusModal({ course, onClose, onAddToCart }) {
               onClose();
             }}
           >
-            <ShoppingCart size={16} />
+            {course.is_coming_soon ? <Clock size={16} /> : <ShoppingCart size={16} />}
             <span>
               {course.is_coming_soon
                 ? 'Coming Soon'

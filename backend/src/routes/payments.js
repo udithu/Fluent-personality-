@@ -88,10 +88,14 @@ async function resolveCartAndDiscount(items, couponCode) {
       [Number(item.courseId)]
     );
     if (!course) {
-      throw new Error(`Course ID ${item.courseId} not found.`);
+      const err = new Error(`Course ID ${item.courseId} not found.`);
+      err.statusCode = 404;
+      throw err;
     }
-    if (course.is_coming_soon) {
-      throw new Error(`"${course.title}" is coming soon and enrollment is not open yet.`);
+    if (Boolean(Number(course.is_coming_soon))) {
+      const err = new Error(`"${course.title}" is coming soon and enrollment is not open yet.`);
+      err.statusCode = 409;
+      throw err;
     }
     const qty = Math.max(1, Number(item.qty || 1));
     const unitPrice = course.is_free ? 0 : Number(course.price_inr || 0);
@@ -164,7 +168,7 @@ paymentRouter.post('/create-order', requireAuth, async (req, res) => {
     });
   } catch (err) {
     console.error('Create payment order error:', err);
-    res.status(400).json({ error: err.message || 'Failed to initialize payment.' });
+    res.status(err.statusCode || 400).json({ error: err.message || 'Failed to initialize payment.' });
   }
 });
 
@@ -253,6 +257,7 @@ paymentRouter.post('/verify', requireAuth, async (req, res) => {
     });
   } catch (err) {
     console.error('Verify payment error:', err);
-    res.status(500).json({ error: 'Failed to verify payment and unlock courses.' });
+    const status = err.statusCode || 500;
+    res.status(status).json({ error: err.statusCode ? err.message : 'Failed to verify payment and unlock courses.' });
   }
 });

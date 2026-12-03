@@ -17,6 +17,7 @@ export default function CartDrawer({
   isOpen,
   onClose,
   cart,
+  courses = [],
   onUpdateQty,
   onRemove,
   onClearCart,
@@ -35,6 +36,13 @@ export default function CartDrawer({
   const [emailInfo, setEmailInfo] = useState(null);
 
   if (!isOpen) return null;
+
+  const comingSoonIds = new Set(
+    cart
+      .filter((item) => Boolean(courses.find((c) => c.id === item.id)?.is_coming_soon))
+      .map((item) => item.id)
+  );
+  const hasComingSoonItem = comingSoonIds.size > 0;
 
   const subtotal = cart.reduce((sum, item) => sum + item.price_inr * item.qty, 0);
   const discount = appliedCoupon
@@ -289,10 +297,15 @@ export default function CartDrawer({
         ) : (
           <>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12, flex: 1, overflowY: 'auto', marginBottom: 16 }}>
-              {cart.map((item) => (
+              {cart.map((item) => {
+                const isItemComingSoon = comingSoonIds.has(item.id);
+                return (
                 <div key={item.id} style={{ padding: 12, borderRadius: 12, border: '1px solid var(--border)', background: 'var(--cream)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
-                    <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{item.title}</div>
+                    <div style={{ fontWeight: 700, fontSize: '0.92rem', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <span>{item.title}</span>
+                      {isItemComingSoon && <span className="badge badge-amber">Coming Soon</span>}
+                    </div>
                     <button type="button" className="btn btn-ghost btn-sm" onClick={() => onRemove(item.id)} aria-label="Remove item">
                       <Trash2 size={15} color="var(--rose)" />
                     </button>
@@ -310,7 +323,8 @@ export default function CartDrawer({
                     <strong>{item.price_inr === 0 ? 'FREE' : `₹${(item.price_inr * item.qty).toLocaleString('en-IN')}`}</strong>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
 
             {subtotal > 0 && (
@@ -376,11 +390,28 @@ export default function CartDrawer({
               </div>
             )}
 
+            {hasComingSoonItem && (
+              <div
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 10,
+                  background: 'rgba(245, 158, 11, 0.14)',
+                  border: '1px solid var(--amber)',
+                  color: 'var(--amber-hover)',
+                  fontSize: '0.84rem',
+                  fontWeight: 700,
+                  marginBottom: 10
+                }}
+              >
+                One or more courses in your cart are marked Coming Soon. Remove them to proceed with checkout.
+              </div>
+            )}
+
             <button
               type="button"
               className="btn btn-primary"
               style={{ width: '100%' }}
-              disabled={processing || (total > 0 && !paymentGateway?.configured)}
+              disabled={processing || hasComingSoonItem || (total > 0 && !paymentGateway?.configured)}
               onClick={handleCheckout}
             >
               <CreditCard size={17} />

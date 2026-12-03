@@ -24,8 +24,8 @@ router.post('/', requireAuth, async (req, res) => {
       if (!course) {
         return res.status(404).json({ error: `Course ID ${item.courseId} not found.` });
       }
-      if (course.is_coming_soon) {
-        return res.status(400).json({ error: `"${course.title}" is coming soon and enrollment is not open yet.` });
+      if (Boolean(Number(course.is_coming_soon))) {
+        return res.status(409).json({ error: `"${course.title}" is coming soon and enrollment is not open yet.` });
       }
       const qty = Math.max(1, Number(item.qty || 1));
       const unitPrice = course.is_free ? 0 : Number(course.price_inr || 0);

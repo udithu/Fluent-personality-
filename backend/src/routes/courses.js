@@ -12,6 +12,18 @@ function safeJsonParse(str, fallback = []) {
   }
 }
 
+function parseBooleanFlag(value, defaultValue = false) {
+  if (value === undefined || value === null || value === '') return defaultValue;
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'number') return value !== 0;
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase();
+    if (['true', '1', 'yes', 'on'].includes(normalized)) return true;
+    if (['false', '0', 'no', 'off'].includes(normalized)) return false;
+  }
+  return Boolean(value);
+}
+
 function formatCourse(row) {
   if (!row) return null;
   const price = Number(row.price_inr || 0);
@@ -24,6 +36,7 @@ function formatCourse(row) {
       : primaryLink
       ? [{ label: primaryLabel, url: primaryLink }]
       : [];
+  const isComingSoon = parseBooleanFlag(row.is_coming_soon, false);
 
   return {
     id: row.id,
@@ -35,7 +48,7 @@ function formatCourse(row) {
     duration: row.duration,
     price_inr: price,
     original_price_inr: Number(row.original_price_inr || 0),
-    is_free: Boolean(row.is_free) || price === 0,
+    is_free: parseBooleanFlag(row.is_free, false) || price === 0,
     course_link: primaryLink,
     course_link_label: primaryLabel,
     course_links: mergedLinks,
@@ -47,8 +60,9 @@ function formatCourse(row) {
     highlights: safeJsonParse(row.highlights_json, []),
     syllabus: safeJsonParse(row.syllabus_json, []),
     outcomes: safeJsonParse(row.outcomes_json, []),
-    is_featured: Boolean(row.is_featured),
-    is_coming_soon: Boolean(row.is_coming_soon),
+    is_featured: parseBooleanFlag(row.is_featured, false),
+    is_coming_soon: isComingSoon,
+    isComingSoon,
     created_at: row.created_at
   };
 }
@@ -127,14 +141,17 @@ router.post('/', requireAuth, requireAdmin, async (req, res) => {
       syllabus = [],
       outcomes = [],
       is_featured = false,
-      is_coming_soon = false
+      is_coming_soon,
+      isComingSoon
     } = req.body || {};
 
     if (!title || !category || !level || !duration || !short_desc) {
       return res.status(400).json({ error: 'Missing required course fields.' });
     }
 
-    const finalFree = Boolean(is_free) || Number(price_inr) === 0;
+    const finalFree = parseBooleanFlag(is_free, false) || Number(price_inr) === 0;
+    const finalFeatured = parseBooleanFlag(is_featured, false);
+    const finalComingSoon = parseBooleanFlag(is_coming_soon !== undefined ? is_coming_soon : isComingSoon, false);
     const finalPrice = finalFree ? 0 : Number(price_inr);
     const cleanLinks = Array.isArray(course_links)
       ? course_links.filter((l) => l && String(l.url || '').trim()).map((l) => ({
@@ -195,8 +212,8 @@ router.post('/', requireAuth, requireAdmin, async (req, res) => {
         JSON.stringify(highlights),
         JSON.stringify(syllabus),
         JSON.stringify(outcomes),
-        is_featured ? 1 : 0,
-        is_coming_soon ? 1 : 0
+        finalFeatured ? 1 : 0,
+        finalComingSoon ? 1 : 0
       ]
     );
 
@@ -208,7 +225,7 @@ router.post('/', requireAuth, requireAdmin, async (req, res) => {
   }
 });
 
-router.put('/:id', requireAuth, requireAdmin, async (req, res) => {
+async function updateCourseHandler(req, res) {
   try {
     const id = Number(req.params.id);
     const existing = await queryOne('SELECT * FROM courses WHERE id = ?', [id]);
@@ -219,15 +236,24 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res) => {
     const body = req.body || {};
     const nextFree =
       body.is_free !== undefined
-        ? Boolean(body.is_free)
+        ? parseBooleanFlag(body.is_free, Boolean(existing.is_free))
         : body.price_inr !== undefined
         ? Number(body.price_inr) === 0
-        : Boolean(existing.is_free);
+        : parseBooleanFlag(existing.is_free, false);
     const nextPrice = nextFree
       ? 0
       : body.price_inr !== undefined
       ? Number(body.price_inr)
       : existing.price_inr;
+    const hasComingSoon = body.is_coming_soon !== undefined || body.isComingSoon !== undefined;
+    const rawComingSoon = body.is_coming_soon !== undefined ? body.is_coming_soon : body.isComingSoon;
+    const nextComingSoon = hasComingSoon
+      ? parseBooleanFlag(rawComingSoon, parseBooleanFlag(existing.is_coming_soon, false))
+      : parseBooleanFlag(existing.is_coming_soon, false);
+    const nextFeatured =
+      body.is_featured !== undefined
+        ? parseBooleanFlag(body.is_featured, parseBooleanFlag(existing.is_featured, false))
+        : parseBooleanFlag(existing.is_featured, false);
 
     const nextLinksJson = Array.isArray(body.course_links)
       ? JSON.stringify(
@@ -289,8 +315,8 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res) => {
         body.highlights ? JSON.stringify(body.highlights) : existing.highlights_json,
         body.syllabus ? JSON.stringify(body.syllabus) : existing.syllabus_json,
         body.outcomes ? JSON.stringify(body.outcomes) : existing.outcomes_json,
-        body.is_featured !== undefined ? (body.is_featured ? 1 : 0) : existing.is_featured,
-        body.is_coming_soon !== undefined ? (body.is_coming_soon ? 1 : 0) : (existing.is_coming_soon || 0),
+        nextFeatured ? 1 : 0,
+        nextComingSoon ? 1 : 0,
         id
       ]
     );
@@ -301,7 +327,10 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res) => {
     console.error('Update course error:', err);
     res.status(500).json({ error: 'Failed to update course.' });
   }
-});
+}
+
+router.put('/:id', requireAuth, requireAdmin, updateCourseHandler);
+router.patch('/:id', requireAuth, requireAdmin, updateCourseHandler);
 
 router.delete('/:id', requireAuth, requireAdmin, async (req, res) => {
   try {

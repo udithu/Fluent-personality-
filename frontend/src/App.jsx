@@ -484,6 +484,7 @@ export default function App() {
           if (user) loadUserData();
         }}
         cart={cart}
+        courses={courses}
         onUpdateQty={handleUpdateQty}
         onRemove={handleRemoveCart}
         onClearCart={() => setCart([])}
