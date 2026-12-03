@@ -166,6 +166,8 @@ export default function PracticeLab({
   const timerRef = useRef(null);
   const recognitionRef = useRef(null);
   const baseNotesRef = useRef('');
+  const recordingRef = useRef(false);
+  const latestNotesRef = useRef('');
 
   // Writing state
   const [writingPrompt, setWritingPrompt] = useState(WRITING_TEMPLATES[0].prompt);
@@ -199,7 +201,12 @@ export default function PracticeLab({
   const currentPromptText = activeTopics[safePromptIdx] || SPEAKING_PROMPTS[0];
 
   useEffect(() => {
+    latestNotesRef.current = spokenNotes;
+  }, [spokenNotes]);
+
+  useEffect(() => {
     return () => {
+      recordingRef.current = false;
       if (timerRef.current) clearInterval(timerRef.current);
       if (recognitionRef.current) {
         try {
@@ -213,28 +220,44 @@ export default function PracticeLab({
 
   const startSpeechRecognition = () => {
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRec) return;
+    if (!SpeechRec) {
+      setSpeakStatus('Live speech-to-text is not supported in this browser. Audio recording works — type or paste your transcript below to check filler words.');
+      return;
+    }
     try {
       const rec = new SpeechRec();
       rec.continuous = true;
       rec.interimResults = true;
       rec.lang = 'en-US';
-      baseNotesRef.current = spokenNotes.trim();
+      baseNotesRef.current = latestNotesRef.current.trim();
       rec.onresult = (event) => {
         let transcript = '';
         for (let i = 0; i < event.results.length; i += 1) {
           transcript += event.results[i][0].transcript + ' ';
         }
         const combined = [baseNotesRef.current, transcript.trim()].filter(Boolean).join(' ');
+        latestNotesRef.current = combined;
         setSpokenNotes(combined);
       };
-      rec.onerror = () => {
-        // Non-fatal: audio recording & manual transcript still work
+      rec.onerror = (event) => {
+        if (event?.error && event.error !== 'no-speech' && event.error !== 'aborted') {
+          setSpeakStatus(`Speech-to-text note (${event.error}): Audio still records; you can also type or paste text below to check filler words.`);
+        }
+      };
+      rec.onend = () => {
+        if (recordingRef.current && recognitionRef.current === rec) {
+          baseNotesRef.current = latestNotesRef.current.trim();
+          try {
+            rec.start();
+          } catch {
+            // ignore restart error
+          }
+        }
       };
       recognitionRef.current = rec;
       rec.start();
     } catch {
-      // SpeechRecognition unavailable; continue with audio recording
+      setSpeakStatus('Live speech-to-text could not start. Type or paste your transcript below to check filler words.');
     }
   };
 
@@ -244,7 +267,7 @@ export default function PracticeLab({
     setAudioData('');
     setElapsedSec(0);
     setSecondsLeft(60);
-    startSpeechRecognition();
+    recordingRef.current = true;
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -269,6 +292,7 @@ export default function PracticeLab({
       mediaRecorderRef.current = mr;
       mr.start();
       setRecording(true);
+      startSpeechRecognition();
 
       timerRef.current = setInterval(() => {
         setSecondsLeft((prev) => {
@@ -297,6 +321,7 @@ export default function PracticeLab({
   };
 
   const stopRecording = () => {
+    recordingRef.current = false;
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
