@@ -231,8 +231,76 @@ button, input, select, textarea {
   }
 }
 
+@keyframes modalPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes backdropFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes liveDotPing {
+  0% {
+    transform: scale(1);
+    opacity: 0.78;
+  }
+  75%, 100% {
+    transform: scale(2.25);
+    opacity: 0;
+  }
+}
+
+@keyframes liveDotBlink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.32;
+  }
+}
+
+.live-dot-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+}
+
+.live-dot-ping {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #EF4444;
+  animation: liveDotPing 1.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.live-dot-core {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #EF4444;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25);
+  animation: liveDotBlink 1.4s ease-in-out infinite;
+}
+
 .animate-fade-up {
-  animation: fadeSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fadeSlideUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-float {
@@ -241,8 +309,15 @@ button, input, select, textarea {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-up,
-  .animate-float {
+  .animate-float,
+  .live-dot-ping,
+  .live-dot-core,
+  .modal-backdrop,
+  .modal-card {
     animation: none !important;
+  }
+  .live-dot-ping {
+    display: none;
   }
   * {
     transition-duration: 0.01ms !important;
@@ -283,6 +358,7 @@ button, input, select, textarea {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  transition: background-color 180ms ease, color 180ms ease, transform 180ms ease;
 }
 
 .social-icon-btn {
@@ -407,9 +483,13 @@ button, input, select, textarea {
   font-size: 0.92rem;
   cursor: pointer;
   border: 1px solid transparent;
-  transition: all 0.18s ease;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
   text-decoration: none;
   white-space: nowrap;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .btn-sm {
@@ -662,6 +742,12 @@ button, input, select, textarea {
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
   padding: 24px;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease, border-color 220ms ease;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
 }
 
 .filter-pills {
@@ -794,6 +880,7 @@ button, input, select, textarea {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  transition: background-color 180ms ease, color 180ms ease, transform 180ms ease;
 }
 
 .tab-btn.active {
@@ -858,11 +945,13 @@ button, input, select, textarea {
   align-items: center;
   justify-content: center;
   padding: 16px;
+  animation: backdropFadeIn 180ms ease-out both;
 }
 
 .modal-card {
   width: 100%;
   max-width: 720px;
+  animation: modalPopIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
   max-height: 90vh;
   overflow-y: auto;
   background: var(--white);

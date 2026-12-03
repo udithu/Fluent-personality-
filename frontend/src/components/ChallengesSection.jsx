@@ -86,9 +86,16 @@ export default function ChallengesSection({ leaderboard, onShowMore }) {
           <div style={{ position: 'relative', zIndex: 1 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 14, marginBottom: 22 }}>
               <div>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-                  <span className="badge badge-amber">
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
+                  <span className="badge badge-amber" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <span className="live-dot-wrap" aria-hidden="true">
+                      <span className="live-dot-ping" />
+                      <span className="live-dot-core" />
+                    </span>
                     <Trophy size={12} /> Joined Challenges Leaderboard
+                  </span>
+                  <span style={{ fontSize: '0.78rem', color: '#FCA5A5', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+                    Live
                   </span>
                   <span style={{ fontSize: '0.8rem', color: '#E2E8F0', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                     <Calendar size={13} /> {totalDays}-Day Track

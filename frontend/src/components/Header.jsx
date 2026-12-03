@@ -129,7 +129,11 @@ export default function Header({
         <div className="announcement-bar">
           <div className="container announcement-inner">
             <div className="announcement-content">
-              <span className="badge badge-amber">
+              <span className="badge badge-amber" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <span className="live-dot-wrap" aria-hidden="true">
+                  <span className="live-dot-ping" />
+                  <span className="live-dot-core" />
+                </span>
                 <Megaphone size={12} /> Update
               </span>
               <span className="announcement-text">{settings.announcement_text}</span>

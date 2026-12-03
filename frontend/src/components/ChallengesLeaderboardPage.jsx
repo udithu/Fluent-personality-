@@ -13,7 +13,13 @@ export default function ChallengesLeaderboardPage({ leaderboard, onNavigate }) {
       <div className="container" style={{ maxWidth: 1060 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 14, marginBottom: 24 }}>
           <div>
-            <div className="section-eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <div className="section-eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              {leaderboard?.isEnabled && (
+                <span className="live-dot-wrap" aria-hidden="true">
+                  <span className="live-dot-ping" />
+                  <span className="live-dot-core" />
+                </span>
+              )}
               <Trophy size={14} /> Joined Challenges Leaderboard
             </div>
             <h1 className="section-title" style={{ marginBottom: 6 }}>
