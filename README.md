@@ -40,5 +40,5 @@ The Vite dev server runs on `http://localhost:5173` and proxies `/api/*` to `htt
 
 ## Demo Credentials
 - **Student:** `student@fluentpersonality.in` / `Fluent@123`
-- **Admin:** `admin@fluentpersonality.in` / `Admin@123`
+- **Admin:** `admin@fluentpersonality.com` / `Girish@2026`
 - **Promo Code:** `FLUENT20` (20% off)

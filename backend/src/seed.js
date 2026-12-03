@@ -735,13 +735,19 @@ export async function runSeed() {
     }
   }
 
-  const demoAdmin = await queryOne('SELECT id FROM users WHERE email = ?', ['admin@fluentpersonality.in']);
-  if (!demoAdmin) {
-    const adminHash = bcrypt.hashSync('Admin@123', 10);
+  const adminHash = bcrypt.hashSync('Girish@2026', 10);
+  const newAdmin = await queryOne('SELECT id FROM users WHERE email = ?', ['admin@fluentpersonality.com']);
+  const legacyAdmin = await queryOne('SELECT id FROM users WHERE email = ?', ['admin@fluentpersonality.in']);
+  if (!newAdmin && legacyAdmin) {
+    await runSql(
+      'UPDATE users SET email = ?, password_hash = ? WHERE id = ?',
+      ['admin@fluentpersonality.com', adminHash, legacyAdmin.id]
+    );
+  } else if (!newAdmin) {
     await runSql(
       `INSERT INTO users (name, email, password_hash, phone, role, streak_days, streak_freezes)
        VALUES (?, ?, ?, ?, 'admin', 1, 2)`,
-      ['Fluent Admin', 'admin@fluentpersonality.in', adminHash, '+91 90000 00000']
+      ['Fluent Admin', 'admin@fluentpersonality.com', adminHash, '+91 90000 00000']
     );
   }
 
