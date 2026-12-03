@@ -23,6 +23,7 @@ export default function CourseCatalog({
   onEnrollFree,
   enrolledIds = [],
   paymentGateway = null,
+  loading = false,
   standalone = false
 }) {
   const HeadingTag = standalone ? 'h1' : 'h2';
@@ -103,7 +104,18 @@ export default function CourseCatalog({
           ))}
         </div>
 
-        {filtered.length === 0 ? (
+        {loading && courses.length === 0 ? (
+          <div className="courses-grid" aria-busy="true" aria-label="Loading courses">
+            {[1, 2, 3].map((n) => (
+              <div key={n} className="card course-card" style={{ gap: 14 }}>
+                <div className="skeleton-box" style={{ height: 22, width: '42%' }} />
+                <div className="skeleton-box" style={{ height: 26, width: '85%' }} />
+                <div className="skeleton-box" style={{ height: 54, width: '100%' }} />
+                <div className="skeleton-box" style={{ height: 40, width: '100%', marginTop: 12 }} />
+              </div>
+            ))}
+          </div>
+        ) : filtered.length === 0 ? (
           <div className="card" style={{ textAlign: 'center', padding: 48 }}>
             <h3 style={{ marginTop: 0 }}>No courses match your filter</h3>
             <p style={{ color: 'var(--slate)' }}>Try clearing your search or switching to All categories.</p>

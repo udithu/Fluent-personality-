@@ -321,6 +321,31 @@ button, input, select, textarea {
   animation: gentleFloat 5s ease-in-out infinite;
 }
 
+@keyframes skeletonPulse {
+  0%, 100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.skeleton-box {
+  background: var(--border);
+  border-radius: 10px;
+  animation: skeletonPulse 1.4s ease-in-out infinite;
+}
+
+[data-theme="dark"] .skeleton-box {
+  background: rgba(148, 163, 184, 0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-box {
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-up,
   .animate-float,

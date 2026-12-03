@@ -4,6 +4,7 @@ import { ArrowRight, BookOpen, Calendar, Clock, User, X } from 'lucide-react';
 export default function BlogSection({
   copy,
   blogs = [],
+  loading = false,
   previewMode = false,
   onExploreMore,
   onActiveArticleChange,
@@ -56,7 +57,20 @@ export default function BlogSection({
           </div>
         )}
 
-        {visibleBlogs.length === 0 ? (
+        {loading && blogs.length === 0 ? (
+          <div className="courses-grid" aria-busy="true" aria-label="Loading blog articles">
+            {[1, 2, 3].map((n) => (
+              <div key={n} className="card course-card" style={{ padding: 0, overflow: 'hidden' }}>
+                <div className="skeleton-box" style={{ height: 180, borderRadius: 0 }} />
+                <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div className="skeleton-box" style={{ height: 20, width: '35%' }} />
+                  <div className="skeleton-box" style={{ height: 24, width: '90%' }} />
+                  <div className="skeleton-box" style={{ height: 44, width: '100%' }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : visibleBlogs.length === 0 ? (
           <div className="card" style={{ textAlign: 'center', color: 'var(--slate)' }}>
             No blog articles published yet. Admins can publish articles from the Admin Panel.
           </div>

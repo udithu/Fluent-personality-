@@ -22,7 +22,7 @@ function toEmbedUrl(url) {
   return '';
 }
 
-export default function ShowcaseSection({ copy, videos = [], photos = [], standalone = false }) {
+export default function ShowcaseSection({ copy, videos = [], photos = [], loading = false, standalone = false }) {
   const HeadingTag = standalone ? 'h1' : 'h2';
   const featuredPhoto = photos[0] || null;
   const gridPhotos = photos.slice(1);
@@ -42,7 +42,19 @@ export default function ShowcaseSection({ copy, videos = [], photos = [], standa
         <h3 style={{ margin: '0 0 16px', display: 'flex', alignItems: 'center', gap: 8 }}>
           <PlayCircle size={22} color="var(--amber-hover)" /> Student Video Stories
         </h3>
-        {videos.length === 0 ? (
+        {loading && videos.length === 0 ? (
+          <div className="videos-grid" style={{ marginBottom: 44 }} aria-busy="true" aria-label="Loading student videos">
+            {[1, 2].map((n) => (
+              <div key={n} className="card" style={{ padding: 0, overflow: 'hidden' }}>
+                <div className="skeleton-box" style={{ aspectRatio: '16/9', borderRadius: 0 }} />
+                <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div className="skeleton-box" style={{ height: 18, width: '40%' }} />
+                  <div className="skeleton-box" style={{ height: 22, width: '80%' }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : videos.length === 0 ? (
           <div className="card" style={{ marginBottom: 36, color: 'var(--slate)' }}>
             No student videos added yet. Admins can add video links from the Admin Panel.
           </div>
@@ -83,7 +95,9 @@ export default function ShowcaseSection({ copy, videos = [], photos = [], standa
         <h3 style={{ margin: '0 0 16px', display: 'flex', alignItems: 'center', gap: 8 }}>
           <Camera size={22} color="var(--amber-hover)" /> Live Cohort & Workshop Photo Gallery
         </h3>
-        {!featuredPhoto ? (
+        {loading && !featuredPhoto ? (
+          <div className="skeleton-box" style={{ height: 260, width: '100%' }} aria-busy="true" aria-label="Loading photo gallery" />
+        ) : !featuredPhoto ? (
           <div className="card" style={{ color: 'var(--slate)' }}>
             No gallery photos added yet. Admins can upload or link photos from the Admin Panel.
           </div>

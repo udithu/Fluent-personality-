@@ -65,6 +65,7 @@ export default function App() {
   const [currentRoute, setCurrentRoute] = useState(() => normalizeRoute(window.location.pathname));
 
   const [courses, setCourses] = useState([]);
+  const [publicLoading, setPublicLoading] = useState(true);
   const [categories, setCategories] = useState([]);
   const [speakingTopics, setSpeakingTopics] = useState([]);
   const [quizQuestions, setQuizQuestions] = useState([]);
@@ -162,6 +163,8 @@ export default function App() {
       setChallengeLeaderboard(chalRes);
     } catch (err) {
       console.error('Failed to load site data:', err);
+    } finally {
+      setPublicLoading(false);
     }
   }, []);
 
@@ -292,6 +295,7 @@ export default function App() {
             onEnrollFree={handleEnrollFree}
             enrolledIds={enrolledIds}
             paymentGateway={settings.payment_gateway}
+            loading={publicLoading}
             standalone={true}
           />
         );
@@ -320,12 +324,13 @@ export default function App() {
       case '/mentors':
         return <MentorsSection copy={copy} mentors={mentors} standalone={true} />;
       case '/showcase':
-        return <ShowcaseSection copy={copy} videos={videos} photos={gallery} standalone={true} />;
+        return <ShowcaseSection copy={copy} videos={videos} photos={gallery} loading={publicLoading} standalone={true} />;
       case '/blog':
         return (
           <BlogSection
             copy={copy}
             blogs={blogs}
+            loading={publicLoading}
             previewMode={false}
             onActiveArticleChange={setActiveBlogArticle}
             standalone={true}
@@ -398,9 +403,10 @@ export default function App() {
               onEnrollFree={handleEnrollFree}
               enrolledIds={enrolledIds}
               paymentGateway={settings.payment_gateway}
+              loading={publicLoading}
             />
             <MentorsSection copy={copy} mentors={mentors} />
-            <ShowcaseSection copy={copy} videos={videos} photos={gallery} />
+            <ShowcaseSection copy={copy} videos={videos} photos={gallery} loading={publicLoading} />
             <PracticeLab
               copy={copy}
               user={user}
@@ -414,6 +420,7 @@ export default function App() {
             <BlogSection
               copy={copy}
               blogs={blogs}
+              loading={publicLoading}
               previewMode={true}
               onExploreMore={() => handleNavigate('/blog')}
               onActiveArticleChange={setActiveBlogArticle}
