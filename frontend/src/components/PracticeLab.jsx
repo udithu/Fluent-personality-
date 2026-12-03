@@ -402,15 +402,30 @@ export default function PracticeLab({
   const avgSentenceLen = sentences.length ? Math.round(words.length / sentences.length) : 0;
   const passiveMatches = writingText.match(/\b(was|were|is|are|been)\s+\w+ed\b/gi) || [];
   const fillerWriteMatches = writingText.match(/\b(very|really|just|actually|kind of|sort of)\b/gi) || [];
+  const slangMatches = writingText.match(/\b(u|ur|pls|plz|asap|thx|omg|btw|gonna|wanna)\b/gi) || [];
+  const lowercaseIMatches = writingText.match(/(?:^|\s)i(?=\s|'|$)/g) || [];
+  const missingEndPunctuation = writingText.trim().length > 15 && !/[.!?]$/.test(writingText.trim());
   const clarityScore = Math.max(
-    55,
-    Math.min(98, 95 - Math.max(0, avgSentenceLen - 18) * 2 - fillerWriteMatches.length * 3 - passiveMatches.length * 2)
+    35,
+    Math.min(
+      98,
+      95 -
+        Math.max(0, avgSentenceLen - 18) * 2 -
+        fillerWriteMatches.length * 3 -
+        passiveMatches.length * 2 -
+        slangMatches.length * 7 -
+        lowercaseIMatches.length * 5 -
+        (missingEndPunctuation ? 6 : 0)
+    )
   );
-  const detectedTone = /thank|warm|regards|happy|appreciate/i.test(writingText)
-    ? 'Warm & Professional'
-    : /urgent|immediately|must|deadline/i.test(writingText)
-    ? 'Direct & Assertive'
-    : 'Neutral & Informative';
+  const detectedTone =
+    slangMatches.length > 0
+      ? 'Casual / Informal'
+      : /thank|warm|regards|happy|appreciate/i.test(writingText)
+      ? 'Warm & Professional'
+      : /urgent|immediately|must|deadline/i.test(writingText)
+      ? 'Direct & Assertive'
+      : 'Neutral & Informative';
 
   const handleSaveWriting = async () => {
     if (!user) {

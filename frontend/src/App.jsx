@@ -48,9 +48,15 @@ const VALID_ROUTES = [
   '/admin'
 ];
 
+const ROUTE_ALIASES = {
+  '/practice-lab': '/practice',
+  '/challenges': '/challenges-leaderboard'
+};
+
 function normalizeRoute(pathname) {
   const clean = pathname === '/' ? '/' : pathname.replace(/\/+$/, '');
-  return VALID_ROUTES.includes(clean) ? clean : '/';
+  const resolved = ROUTE_ALIASES[clean] || clean;
+  return VALID_ROUTES.includes(resolved) ? resolved : '/';
 }
 
 export default function App() {
@@ -473,6 +479,11 @@ export default function App() {
 
       <SyllabusModal
         course={syllabusCourse}
+        isEnrolled={syllabusCourse ? enrolledIds.includes(syllabusCourse.id) : false}
+        onOpenPortal={() => {
+          setSyllabusCourse(null);
+          handleNavigate('/my-learning');
+        }}
         onClose={() => setSyllabusCourse(null)}
         onAddToCart={handleAddToCart}
       />

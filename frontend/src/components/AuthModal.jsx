@@ -95,7 +95,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }) {
               ? 'Create Your Student Account'
               : 'Reset Your Password'}
           </h2>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close modal">
             <X size={20} />
           </button>
         </div>

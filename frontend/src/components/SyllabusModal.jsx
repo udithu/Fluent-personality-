@@ -1,7 +1,7 @@
 import React from 'react';
 import { Award, CheckCircle2, Clock, ShoppingCart, X } from 'lucide-react';
 
-export default function SyllabusModal({ course, onClose, onAddToCart }) {
+export default function SyllabusModal({ course, isEnrolled = false, onOpenPortal, onClose, onAddToCart }) {
   if (!course) return null;
 
   return (
@@ -84,19 +84,31 @@ export default function SyllabusModal({ course, onClose, onAddToCart }) {
           </div>
           <button
             type="button"
-            className={`btn ${course.is_coming_soon ? 'btn-outline' : 'btn-primary'}`}
+            className={`btn ${course.is_coming_soon ? 'btn-outline' : isEnrolled ? 'btn-navy' : 'btn-primary'}`}
             disabled={Boolean(course.is_coming_soon)}
             style={course.is_coming_soon ? { opacity: 0.65, cursor: 'not-allowed' } : undefined}
             onClick={() => {
               if (course.is_coming_soon) return;
+              if (isEnrolled && onOpenPortal) {
+                onOpenPortal();
+                return;
+              }
               onAddToCart(course);
               onClose();
             }}
           >
-            {course.is_coming_soon ? <Clock size={16} /> : <ShoppingCart size={16} />}
+            {course.is_coming_soon ? (
+              <Clock size={16} />
+            ) : isEnrolled ? (
+              <CheckCircle2 size={16} />
+            ) : (
+              <ShoppingCart size={16} />
+            )}
             <span>
               {course.is_coming_soon
                 ? 'Coming Soon'
+                : isEnrolled
+                ? 'Enrolled — Open My Learning'
                 : course.is_free || course.price_inr === 0
                 ? 'Enroll Free Now'
                 : 'Buy Now / Enroll'}

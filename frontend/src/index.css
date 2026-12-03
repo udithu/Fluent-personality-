@@ -455,7 +455,7 @@ button, input, select, textarea {
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
 }
 
 .nav-link {
@@ -1117,7 +1117,7 @@ button, input, select, textarea {
 }
 
 /* Responsive Breakpoints */
-@media (max-width: 1320px) {
+@media (max-width: 1380px) {
   .nav-links {
     display: none;
   }
@@ -1143,7 +1143,7 @@ button, input, select, textarea {
     grid-template-columns: 1fr;
   }
   .hero-metrics {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr !important;
     gap: 12px;
   }
   .header-inner {

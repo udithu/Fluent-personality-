@@ -15,6 +15,15 @@ export default function AutoPopupModal({ settings, onNavigate }) {
       return;
     }
 
+    try {
+      if (sessionStorage.getItem('fp_popup_dismissed') === '1') {
+        setVisible(false);
+        return;
+      }
+    } catch {
+      // ignore storage access errors
+    }
+
     const showTimer = setTimeout(() => {
       setVisible(true);
       setClosing(false);
@@ -27,6 +36,11 @@ export default function AutoPopupModal({ settings, onNavigate }) {
 
     const hideTimer = setTimeout(() => {
       setVisible(false);
+      try {
+        sessionStorage.setItem('fp_popup_dismissed', '1');
+      } catch {
+        // ignore
+      }
     }, durationSec * 1000 + 350);
 
     const tick = setInterval(() => {
@@ -44,6 +58,11 @@ export default function AutoPopupModal({ settings, onNavigate }) {
   if (!visible || !enabled) return null;
 
   const dismiss = () => {
+    try {
+      sessionStorage.setItem('fp_popup_dismissed', '1');
+    } catch {
+      // ignore
+    }
     setClosing(true);
     setTimeout(() => setVisible(false), 180);
   };

@@ -188,7 +188,7 @@ export default function CartDrawer({
       <div className="drawer-panel" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, paddingBottom: 12, borderBottom: '1px solid var(--border)' }}>
           <h3 style={{ margin: 0 }}>Your Learning Cart ({cart.reduce((a, b) => a + b.qty, 0)})</h3>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close cart">
             <X size={20} />
           </button>
         </div>
