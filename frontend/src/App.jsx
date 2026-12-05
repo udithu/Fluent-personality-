@@ -28,7 +28,9 @@ import AnonymousComplaintPage from './components/AnonymousComplaintPage';
 import Challenge30DayPoster from './components/Challenge30DayPoster';
 import SeoHead, {
   buildBlogPostingSchema,
+  buildBreadcrumbSchema,
   buildCoursesSchema,
+  buildFaqSchema,
   buildOrganizationSchema
 } from './components/SeoHead';
 
@@ -82,23 +84,31 @@ export default function App() {
   const [challengeLeaderboard, setChallengeLeaderboard] = useState(null);
   const [poster30Day, setPoster30Day] = useState(null);
   const [fillerWords, setFillerWords] = useState([]);
-  const [settings, setSettings] = useState({
-    brand_name: 'Fluent Personality',
-    tagline: 'Think Better, Speak Better, Become Better.',
-    logo_url: '/logo.jpg',
-    trained_students_count: 18500,
-    announcement_active: true,
-    announcement_text: '',
-    announcement_cta_text: 'Explore Courses',
-    announcement_cta_link: '/courses',
-    popup_enabled: false,
-    popup_image: '',
-    popup_title: '',
-    popup_caption: '',
-    popup_duration_seconds: 5,
-    popup_link: '/courses',
-    hero_highlights: [],
-    social_links: []
+  const [settings, setSettings] = useState(() => {
+    let cachedAnn = {};
+    try {
+      cachedAnn = JSON.parse(sessionStorage.getItem('fp_announcement_cache') || '{}');
+    } catch {
+      cachedAnn = {};
+    }
+    return {
+      brand_name: 'Fluent Personality',
+      tagline: 'Think Better, Speak Better, Become Better.',
+      logo_url: '/logo.jpg',
+      trained_students_count: 18500,
+      announcement_active: cachedAnn.announcement_active ?? false,
+      announcement_text: cachedAnn.announcement_text || '',
+      announcement_cta_text: cachedAnn.announcement_cta_text || 'Explore Courses',
+      announcement_cta_link: cachedAnn.announcement_cta_link || '/courses',
+      popup_enabled: false,
+      popup_image: '',
+      popup_title: '',
+      popup_caption: '',
+      popup_duration_seconds: 5,
+      popup_link: '/courses',
+      hero_highlights: [],
+      social_links: []
+    };
   });
 
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -166,7 +176,22 @@ export default function App() {
         api.getFillerWords(false).catch(() => ({ fillerWords: [] }))
       ]);
       setCourses(cRes.courses || []);
-      if (sRes.settings) setSettings((prev) => ({ ...prev, ...sRes.settings }));
+      if (sRes.settings) {
+        setSettings((prev) => ({ ...prev, ...sRes.settings }));
+        try {
+          sessionStorage.setItem(
+            'fp_announcement_cache',
+            JSON.stringify({
+              announcement_active: sRes.settings.announcement_active,
+              announcement_text: sRes.settings.announcement_text,
+              announcement_cta_text: sRes.settings.announcement_cta_text,
+              announcement_cta_link: sRes.settings.announcement_cta_link
+            })
+          );
+        } catch {
+          // ignore storage errors
+        }
+      }
       setMentors(mRes.mentors || []);
       setVideos(vRes.videos || []);
       setGallery(gRes.photos || []);
@@ -465,7 +490,15 @@ export default function App() {
 
   const isPrivateRoute = currentRoute === '/admin' || currentRoute === '/my-learning';
   const orgSchema = buildOrganizationSchema(settings);
-  let seoProps = { route: currentRoute, structuredData: isPrivateRoute ? null : orgSchema };
+  const breadcrumbSchema = buildBreadcrumbSchema(currentRoute);
+  let seoProps = {
+    route: currentRoute,
+    structuredData: isPrivateRoute
+      ? null
+      : currentRoute === '/'
+      ? [orgSchema, breadcrumbSchema, buildFaqSchema()]
+      : [orgSchema, breadcrumbSchema]
+  };
 
   if (activeBlogArticle) {
     const blogSchema = buildBlogPostingSchema(activeBlogArticle, settings);

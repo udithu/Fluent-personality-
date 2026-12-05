@@ -72,11 +72,63 @@ export function buildCoursesSchema(courses = [], settings) {
           category: course.is_free || course.price_inr === 0 ? 'Free' : 'Paid',
           price: Number(course.price_inr || 0),
           priceCurrency: 'INR',
-          availability: 'https://schema.org/InStock',
+          availability: course.is_coming_soon ? 'https://schema.org/PreOrder' : 'https://schema.org/InStock',
           url: `${SITE_URL}/courses`
         }
       }
     }))
+  };
+}
+
+export function buildBreadcrumbSchema(route = '/') {
+  const items = [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` }
+  ];
+  if (route && route !== '/' && ROUTE_SEO[route]) {
+    items.push({
+      '@type': 'ListItem',
+      position: 2,
+      name: ROUTE_SEO[route].title.split('|')[0].trim(),
+      item: `${SITE_URL}${route}`
+    });
+  }
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items
+  };
+}
+
+export function buildFaqSchema() {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: [
+      {
+        '@type': 'Question',
+        name: 'Does Fluent Personality offer free Spoken English courses?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Yes! Fluent Personality offers 100% free starter Spoken English and writing workshops alongside structured paid cohorts.'
+        }
+      },
+      {
+        '@type': 'Question',
+        name: 'How can I practice English speaking daily on Fluent Personality?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Use our Interactive Practice Lab for 60-second fluency drills with live filler-word detection, Writing Studio templates, Vocabulary Flip Cards, and the live English Room.'
+        }
+      },
+      {
+        '@type': 'Question',
+        name: 'Do I receive a certificate after completing a course?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Yes, learners can unlock and download a verified single-page PDF certificate from My Learning Portal once approved.'
+        }
+      }
+    ]
   };
 }
 

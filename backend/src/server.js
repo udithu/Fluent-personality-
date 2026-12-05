@@ -4,7 +4,7 @@ import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { initDb } from './db.js';
+import { initDb, queryAll } from './db.js';
 import { runSeed } from './seed.js';
 import authRoutes from './routes/auth.js';
 import courseRoutes from './routes/courses.js';
@@ -107,6 +107,63 @@ app.use('/api/admin/complaints', complaintsRoutes);
 
 app.use('/api/*', (req, res) => {
   res.status(404).json({ error: `API route not found: ${req.method} ${req.originalUrl}` });
+});
+
+// Dynamic SEO routes: /robots.txt and /sitemap.xml
+app.get('/robots.txt', (req, res) => {
+  const siteUrl = (process.env.CLIENT_URL || 'https://fluentpersonality.com').replace(/\/+$/, '');
+  res.type('text/plain').send(
+    `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /my-learning\n\nSitemap: ${siteUrl}/sitemap.xml\n`
+  );
+});
+
+app.get('/sitemap.xml', async (req, res) => {
+  try {
+    const siteUrl = (process.env.CLIENT_URL || 'https://fluentpersonality.com').replace(/\/+$/, '');
+    const today = new Date().toISOString().slice(0, 10);
+    const staticRoutes = [
+      { path: '/', changefreq: 'weekly', priority: '1.0' },
+      { path: '/courses', changefreq: 'weekly', priority: '0.9' },
+      { path: '/practice', changefreq: 'weekly', priority: '0.8' },
+      { path: '/quiz', changefreq: 'monthly', priority: '0.8' },
+      { path: '/mentors', changefreq: 'monthly', priority: '0.7' },
+      { path: '/showcase', changefreq: 'weekly', priority: '0.7' },
+      { path: '/blog', changefreq: 'weekly', priority: '0.8' },
+      { path: '/speaking-material', changefreq: 'weekly', priority: '0.8' },
+      { path: '/chat', changefreq: 'daily', priority: '0.7' },
+      { path: '/challenges-leaderboard', changefreq: 'daily', priority: '0.7' },
+      { path: '/complaint', changefreq: 'monthly', priority: '0.6' },
+      { path: '/about', changefreq: 'monthly', priority: '0.6' },
+      { path: '/contact', changefreq: 'monthly', priority: '0.7' },
+      { path: '/privacy-policy', changefreq: 'yearly', priority: '0.4' },
+      { path: '/cookie-policy', changefreq: 'yearly', priority: '0.4' }
+    ];
+    let blogUrls = [];
+    try {
+      const blogs = await queryAll('SELECT slug, created_at FROM blogs WHERE is_published = 1 ORDER BY id DESC LIMIT 100');
+      blogUrls = blogs
+        .filter((b) => b.slug)
+        .map((b) => ({
+          path: `/blog/${b.slug}`,
+          lastmod: b.created_at ? new Date(b.created_at).toISOString().slice(0, 10) : today,
+          changefreq: 'monthly',
+          priority: '0.7'
+        }));
+    } catch {
+      blogUrls = [];
+    }
+    const allUrls = [...staticRoutes.map((r) => ({ ...r, lastmod: today })), ...blogUrls];
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${allUrls
+      .map(
+        (u) =>
+          `  <url>\n    <loc>${siteUrl}${u.path}</loc>\n    <lastmod>${u.lastmod}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`
+      )
+      .join('\n')}\n</urlset>`;
+    res.type('application/xml').send(xml);
+  } catch (err) {
+    console.error('Dynamic sitemap error:', err);
+    res.status(500).type('text/plain').send('Failed to generate sitemap');
+  }
 });
 
 // Serve built React frontend in production (supports both Hostinger Root=backend and full monorepo)
