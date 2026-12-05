@@ -68,6 +68,14 @@ export const api = {
   getInquiries: () => request('/admin/inquiries'),
   updateInquiryStatus: (id, status) =>
     request(`/admin/inquiries/${id}`, { method: 'PUT', body: JSON.stringify({ status }) }),
+  deleteInquiry: (id) => request(`/admin/inquiries/${id}`, { method: 'DELETE' }),
+
+  getReviews: () => request('/reviews'),
+  submitReview: (payload) => request('/reviews', { method: 'POST', body: JSON.stringify(payload) }),
+  getAdminReviews: () => request('/admin/reviews/manage'),
+  updateAdminReview: (id, payload) =>
+    request(`/admin/reviews/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteAdminReview: (id) => request(`/admin/reviews/${id}`, { method: 'DELETE' }),
 
   register: (payload) => request('/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
   login: (payload) => request('/auth/login', { method: 'POST', body: JSON.stringify(payload) }),

@@ -28,6 +28,7 @@ export default function Header({
     { path: '/quiz', label: copy.navQuiz },
     { path: '/mentors', label: copy.navMentors },
     { path: '/showcase', label: copy.navShowcase },
+    { path: '/reviews', label: copy.navReviews || 'Reviews' },
     { path: '/blog', label: copy.navBlog },
     { path: '/contact', label: copy.navContact },
     { path: '/my-learning', label: copy.navPortal }

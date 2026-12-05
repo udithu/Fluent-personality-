@@ -251,6 +251,14 @@ export const ROUTE_SEO = {
     ogType: 'website',
     robots: 'index,follow'
   },
+  '/reviews': {
+    title: 'Learner Reviews & Testimonials | Fluent Personality',
+    description:
+      'Read verified learner reviews and share your Fluent Personality spoken English, writing, and personality development experience.',
+    canonicalPath: '/reviews',
+    ogType: 'website',
+    robots: 'index,follow'
+  },
   '/about': {
     title: 'About Fluent Personality — Our Mission & Teaching Philosophy',
     description:

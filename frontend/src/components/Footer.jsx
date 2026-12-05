@@ -29,6 +29,7 @@ export default function Footer({ copy = {}, settings, onNavigate }) {
               <a href="/courses" style={{ color: '#CBD5E1', textDecoration: 'none' }} onClick={(e) => { e.preventDefault(); onNavigate('/courses'); }}>{copy.footerAllCourses || 'All Courses (Paid & Free)'}</a>
               <a href="/mentors" style={{ color: '#CBD5E1', textDecoration: 'none' }} onClick={(e) => { e.preventDefault(); onNavigate('/mentors'); }}>{copy.footerOurMentors || 'Our Mentors'}</a>
               <a href="/showcase" style={{ color: '#CBD5E1', textDecoration: 'none' }} onClick={(e) => { e.preventDefault(); onNavigate('/showcase'); }}>{copy.footerShowcase || 'Student Videos & Gallery'}</a>
+              <a href="/reviews" style={{ color: '#CBD5E1', textDecoration: 'none' }} onClick={(e) => { e.preventDefault(); onNavigate('/reviews'); }}>{copy.footerReviews || 'Learner Reviews'}</a>
               <a href="/blog" style={{ color: '#CBD5E1', textDecoration: 'none' }} onClick={(e) => { e.preventDefault(); onNavigate('/blog'); }}>{copy.footerBlog || 'Fluency Blog'}</a>
               <a href="/contact" style={{ color: '#CBD5E1', textDecoration: 'none' }} onClick={(e) => { e.preventDefault(); onNavigate('/contact'); }}>{copy.footerContact || 'Contact & Direct Join'}</a>
             </div>

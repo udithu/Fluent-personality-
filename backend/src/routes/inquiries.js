@@ -101,4 +101,19 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res) => {
   }
 });
 
+router.delete('/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = await queryOne('SELECT id FROM inquiries WHERE id = ?', [id]);
+    if (!existing) {
+      return res.status(404).json({ error: 'Inquiry not found.' });
+    }
+    await runSql('DELETE FROM inquiries WHERE id = ?', [id]);
+    res.json({ deleted: true, id });
+  } catch (err) {
+    console.error('Delete inquiry error:', err);
+    res.status(500).json({ error: 'Failed to delete inquiry.' });
+  }
+});
+
 export default router;

@@ -19,6 +19,7 @@ import GhostChatBanner from './components/GhostChatBanner';
 import ChallengesSection from './components/ChallengesSection';
 import AnonymousComplaintSection from './components/AnonymousComplaintSection';
 import Challenge30DayPoster from './components/Challenge30DayPoster';
+import ReviewsSection from './components/ReviewsSection';
 
 const StudentPortal = lazy(() => import('./components/StudentPortal'));
 const AdminPanel = lazy(() => import('./components/AdminPanel'));
@@ -26,6 +27,7 @@ const GhostChatRoom = lazy(() => import('./components/GhostChatRoom'));
 const SpeakingMaterialPage = lazy(() => import('./components/SpeakingMaterialPage'));
 const ChallengesLeaderboardPage = lazy(() => import('./components/ChallengesLeaderboardPage'));
 const ChallengeFinishersPage = lazy(() => import('./components/ChallengeFinishersPage'));
+const ReviewsPage = lazy(() => import('./components/ReviewsPage'));
 const AnonymousComplaintPage = lazy(() => import('./components/AnonymousComplaintPage'));
 const AboutPage = lazy(() => import('./components/StaticPages').then((m) => ({ default: m.AboutPage })));
 const PrivacyPolicyPage = lazy(() => import('./components/StaticPages').then((m) => ({ default: m.PrivacyPolicyPage })));
@@ -50,6 +52,7 @@ const VALID_ROUTES = [
   '/chat',
   '/challenges-leaderboard',
   '/challenge-finishers',
+  '/reviews',
   '/contact',
   '/complaint',
   '/about',
@@ -102,6 +105,8 @@ export default function App() {
   const [blogs, setBlogs] = useState(() => (Array.isArray(initialPublicCache.blogs) ? initialPublicCache.blogs : []));
   const [challengeLeaderboard, setChallengeLeaderboard] = useState(() => initialPublicCache.challengeLeaderboard || null);
   const [poster30Day, setPoster30Day] = useState(() => initialPublicCache.poster30Day || null);
+  const [reviews, setReviews] = useState([]);
+  const [reviewsStats, setReviewsStats] = useState({ count: 0, averageRating: 0 });
   const [fillerWords, setFillerWords] = useState([]);
   const [settings, setSettings] = useState(() => {
     let cachedAnn = {};
@@ -179,7 +184,7 @@ export default function App() {
 
   const loadPublicData = useCallback(async () => {
     try {
-      const [cRes, sRes, mRes, vRes, gRes, vocRes, bRes, catRes, topRes, quizRes, chalRes, posterRes, fwRes] = await Promise.all([
+      const [cRes, sRes, mRes, vRes, gRes, vocRes, bRes, catRes, topRes, quizRes, chalRes, posterRes, fwRes, revRes] = await Promise.all([
         api.getCourses(),
         api.getSettings(),
         api.getMentors(),
@@ -192,7 +197,8 @@ export default function App() {
         api.getQuizQuestions().catch(() => ({ questions: [] })),
         api.getChallengeLeaderboard().catch(() => null),
         api.get30DayPoster().catch(() => null),
-        api.getFillerWords(false).catch(() => ({ fillerWords: [] }))
+        api.getFillerWords(false).catch(() => ({ fillerWords: [] })),
+        api.getReviews().catch(() => ({ reviews: [], stats: { count: 0, averageRating: 0 } }))
       ]);
       setCourses(cRes.courses || []);
       if (sRes.settings) {
@@ -223,6 +229,8 @@ export default function App() {
       setQuizQuestions(quizRes.questions || []);
       setChallengeLeaderboard(chalRes);
       setPoster30Day(posterRes);
+      setReviews(revRes?.reviews || []);
+      setReviewsStats(revRes?.stats || { count: 0, averageRating: 0 });
       setFillerWords(fwRes?.fillerWords || []);
       try {
         sessionStorage.setItem(
@@ -432,6 +440,17 @@ export default function App() {
         );
       case '/challenge-finishers':
         return <ChallengeFinishersPage poster={poster30Day} copy={copy} onNavigate={handleNavigate} />;
+      case '/reviews':
+        return (
+          <ReviewsPage
+            copy={copy}
+            reviews={reviews}
+            stats={reviewsStats}
+            courses={courses}
+            onNavigate={handleNavigate}
+            onShowToast={showToast}
+          />
+        );
       case '/mentors':
         return <MentorsSection copy={copy} mentors={mentors} standalone={true} />;
       case '/showcase':
@@ -529,6 +548,19 @@ export default function App() {
             />
             <MentorsSection copy={copy} mentors={mentors} />
             <ShowcaseSection copy={copy} videos={videos} photos={gallery} loading={publicLoading} />
+            <ReviewsSection
+              copy={copy}
+              reviews={reviews}
+              stats={reviewsStats}
+              onOpenReviews={() => handleNavigate('/reviews')}
+              onWriteReview={() => {
+                handleNavigate('/reviews');
+                setTimeout(() => {
+                  const el = document.getElementById('submit-review-form');
+                  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 220);
+              }}
+            />
             <PracticeLab
               copy={copy}
               user={user}

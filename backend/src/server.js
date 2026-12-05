@@ -31,6 +31,7 @@ import pagesRoutes from './routes/pages.js';
 import challengesRoutes from './routes/challenges.js';
 import fillerWordsRoutes from './routes/fillerWords.js';
 import complaintsRoutes from './routes/complaints.js';
+import reviewsRoutes from './routes/reviews.js';
 
 dotenv.config();
 
@@ -141,6 +142,8 @@ app.use('/api/filler-words', fillerWordsRoutes);
 app.use('/api/admin/filler-words', fillerWordsRoutes);
 app.use('/api/complaints', complaintsRoutes);
 app.use('/api/admin/complaints', complaintsRoutes);
+app.use('/api/reviews', reviewsRoutes);
+app.use('/api/admin/reviews', reviewsRoutes);
 
 app.use('/api/*', (req, res) => {
   res.status(404).json({ error: `API route not found: ${req.method} ${req.originalUrl}` });
@@ -170,6 +173,7 @@ app.get('/sitemap.xml', async (req, res) => {
       { path: '/chat', changefreq: 'daily', priority: '0.7' },
       { path: '/challenges-leaderboard', changefreq: 'daily', priority: '0.7' },
       { path: '/challenge-finishers', changefreq: 'daily', priority: '0.7' },
+      { path: '/reviews', changefreq: 'weekly', priority: '0.8' },
       { path: '/complaint', changefreq: 'monthly', priority: '0.6' },
       { path: '/about', changefreq: 'monthly', priority: '0.6' },
       { path: '/contact', changefreq: 'monthly', priority: '0.7' },

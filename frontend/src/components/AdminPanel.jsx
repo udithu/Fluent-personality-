@@ -24,6 +24,7 @@ import {
   Save,
   Search,
   Shield,
+  Star,
   Tag,
   Trash2,
   Trophy,
@@ -33,6 +34,7 @@ import {
 import { api } from '../api';
 import AdminExtraTabs from './AdminExtraTabs';
 import AdminChallengesTab from './AdminChallengesTab';
+import AdminReviewsTab from './AdminReviewsTab';
 import AdminNewFeatureTabs, { InquiryForwardSettingsBox } from './AdminNewFeatureTabs';
 
 function readFileAsDataUrl(file, cb) {
@@ -850,6 +852,9 @@ export default function AdminPanel({
           </button>
           <button type="button" className={`tab-btn ${tab === 'inquiries' ? 'active' : ''}`} onClick={() => setTab('inquiries')}>
             <PhoneCall size={15} /> Inquiries ({inquiries.length})
+          </button>
+          <button type="button" className={`tab-btn ${tab === 'reviews' ? 'active' : ''}`} onClick={() => setTab('reviews')}>
+            <Star size={15} /> Reviews
           </button>
           <button type="button" className={`tab-btn ${tab === 'topics' ? 'active' : ''}`} onClick={() => setTab('topics')}>
             <Mic size={15} /> Fluency Topics
@@ -2045,6 +2050,7 @@ export default function AdminPanel({
                     <th>Course / Message</th>
                     <th>Email Forward</th>
                     <th>Status</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2100,6 +2106,25 @@ export default function AdminPanel({
                           <option value="Joined">Joined</option>
                         </select>
                       </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          style={{ color: '#DC2626', borderColor: 'rgba(220, 38, 38, 0.35)' }}
+                          onClick={async () => {
+                            if (!window.confirm(`Permanently delete inquiry from "${inq.name || inq.phone}"?`)) return;
+                            try {
+                              await api.deleteInquiry(inq.id);
+                              setInquiries((prev) => prev.filter((item) => item.id !== inq.id));
+                              notify('Inquiry deleted permanently.');
+                            } catch (err) {
+                              notify(err.message || 'Failed to delete inquiry.');
+                            }
+                          }}
+                        >
+                          <Trash2 size={14} /> Delete
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -2107,6 +2132,9 @@ export default function AdminPanel({
             </div>
           </div>
         )}
+
+        {/* REVIEWS MANAGEMENT */}
+        {tab === 'reviews' && <AdminReviewsTab notify={notify} onRefreshAll={onRefreshAll} />}
 
         <AdminExtraTabs tab={tab} onRefreshAll={onRefreshAll} notify={notify} />
         {tab === 'challenges' && <AdminChallengesTab onRefreshAll={onRefreshAll} notify={notify} />}
