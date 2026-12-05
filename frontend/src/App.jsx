@@ -109,7 +109,7 @@ export default function App() {
       popup_caption: '',
       popup_duration_seconds: 5,
       popup_link: '/courses',
-      hero_highlights: [],
+      hero_highlights: Array.isArray(cachedAnn.hero_highlights) ? cachedAnn.hero_highlights : [],
       social_links: []
     };
   });
@@ -188,7 +188,8 @@ export default function App() {
               announcement_active: sRes.settings.announcement_active,
               announcement_text: sRes.settings.announcement_text,
               announcement_cta_text: sRes.settings.announcement_cta_text,
-              announcement_cta_link: sRes.settings.announcement_cta_link
+              announcement_cta_link: sRes.settings.announcement_cta_link,
+              hero_highlights: Array.isArray(sRes.settings.hero_highlights) ? sRes.settings.hero_highlights : []
             })
           );
         } catch {

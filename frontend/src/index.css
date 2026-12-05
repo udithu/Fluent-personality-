@@ -1178,6 +1178,20 @@ a,
 }
 
 @media (max-width: 768px) {
+  .site-header {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--white);
+  }
+  [data-theme="dark"] .site-header {
+    background: #0F1E33;
+  }
+  .animate-fade-up {
+    animation: none;
+  }
+  .animate-float {
+    animation: none;
+  }
   input.input,
   textarea.input,
   select.input {
