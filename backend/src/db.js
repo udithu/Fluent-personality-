@@ -399,7 +399,10 @@ export async function initDb() {
     ['enrollments', 'certificate_allowed', 'TINYINT(1) NOT NULL DEFAULT 0'],
     ['practice_logs', 'deleted_at', 'DATETIME NULL'],
     ['inquiries', 'forward_status', "VARCHAR(64) DEFAULT ''"],
-    ['inquiries', 'forwarded_to', "VARCHAR(191) DEFAULT ''"]
+    ['inquiries', 'forwarded_to', "VARCHAR(191) DEFAULT ''"],
+    ['anonymous_complaints', 'admin_reply', 'TEXT'],
+    ['anonymous_complaints', 'replied_at', 'DATETIME NULL'],
+    ['anonymous_complaints', 'replied_by', "VARCHAR(191) DEFAULT ''"]
   ];
 
   for (const [tableName, colName, colDef] of columnMigrations) {

@@ -342,42 +342,58 @@ async function build30DayPosterPayload() {
     'Every single day of practice builds unshakable confidence. Celebrating our dedicated learners who completed all 30 days!';
 
   const manualFinishers = await queryAll(
-    'SELECT * FROM challenge_30day_finishers ORDER BY sort_order ASC, id ASC'
+    'SELECT * FROM challenge_30day_finishers ORDER BY days_completed DESC, sort_order ASC, id ASC'
   );
 
-  // Auto-include any challenge participants who reached 30+ completed days
+  // Determine if the active challenge has completed its configured full duration (duration_days)
   const leaderboard = await buildLeaderboardPayload(true);
-  const auto30 = (leaderboard.participants || []).filter((p) => Number(p.completed_days || 0) >= 30);
+  const durationDays = Math.max(1, Number(leaderboard.challenge?.duration_days || 30));
+  const dates = Array.isArray(leaderboard.dates) ? leaderboard.dates : [];
+  const lastChallengeDate = dates.length > 0 ? dates[dates.length - 1].date : '';
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const isChallengeCompleted = Boolean(lastChallengeDate && todayIso >= lastChallengeDate);
 
-  const merged = [...manualFinishers.map((f) => ({
-    id: f.id,
-    name: f.name,
-    photo_url: f.photo_url || '',
-    note: f.note || 'Completed all 30 days with unstoppable consistency!',
-    days_completed: Number(f.days_completed || 30),
-    participant_id: f.participant_id || null,
-    is_manual: true
-  }))];
+  // Auto-include participants who completed the full configured challenge duration
+  const autoCompleted = (leaderboard.participants || []).filter(
+    (p) => Number(p.completed_days || 0) >= durationDays
+  );
+
+  const merged = [
+    ...manualFinishers
+      .filter((f) => Number(f.days_completed || 0) >= durationDays)
+      .map((f) => ({
+        id: f.id,
+        name: f.name,
+        photo_url: f.photo_url || '',
+        note: f.note || `Completed all ${durationDays} days with unstoppable consistency!`,
+        days_completed: Number(f.days_completed || durationDays),
+        participant_id: f.participant_id || null,
+        is_manual: true
+      }))
+  ];
 
   const existingNames = new Set(merged.map((m) => m.name.trim().toLowerCase()));
   const existingPartIds = new Set(merged.filter((m) => m.participant_id).map((m) => Number(m.participant_id)));
 
-  for (const p of auto30) {
+  for (const p of autoCompleted) {
     if (!existingPartIds.has(Number(p.id)) && !existingNames.has(p.name.trim().toLowerCase())) {
       merged.push({
         id: `auto-${p.id}`,
         name: p.name,
         photo_url: p.photo_url || '',
-        note: 'Completed all 30 days of the speaking challenge!',
-        days_completed: Number(p.completed_days || 30),
+        note: `Completed all ${durationDays} days of the speaking challenge!`,
+        days_completed: Number(p.completed_days || durationDays),
         participant_id: p.id,
         is_manual: false
       });
     }
   }
 
+  // Always auto-rank finishers by completed days descending (1st, 2nd, 3rd...)
+  merged.sort((a, b) => Number(b.days_completed || 0) - Number(a.days_completed || 0));
+
   const closestParticipants = (leaderboard.participants || [])
-    .filter((p) => Number(p.completed_days || 0) > 0 && Number(p.completed_days || 0) < 30)
+    .filter((p) => Number(p.completed_days || 0) > 0 && Number(p.completed_days || 0) < durationDays)
     .sort((a, b) => b.completed_days - a.completed_days)
     .slice(0, 3)
     .map((p) => ({
@@ -389,9 +405,14 @@ async function build30DayPosterPayload() {
 
   return {
     enabled,
+    isChallengeCompleted,
+    durationDays,
+    challengeEndDate: lastChallengeDate,
     title,
     message,
-    finishers: merged,
+    // Public finishers are only shown after the challenge completes its full duration
+    finishers: isChallengeCompleted ? merged : [],
+    allFinishersPreview: merged,
     manualFinishers,
     closestParticipants
   };
@@ -431,7 +452,10 @@ router.put('/finishers-poster/settings', requireAuth, requireAdmin, async (req, 
 router.post('/finishers-poster/sync', requireAuth, requireAdmin, async (req, res) => {
   try {
     const leaderboard = await buildLeaderboardPayload(true);
-    const qualified = (leaderboard.participants || []).filter((p) => Number(p.completed_days || 0) >= 30);
+    const durationDays = Math.max(1, Number(leaderboard.challenge?.duration_days || 30));
+    const qualified = (leaderboard.participants || []).filter(
+      (p) => Number(p.completed_days || 0) >= durationDays
+    );
     let addedCount = 0;
     for (const p of qualified) {
       const exists = await queryOne(

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, ExternalLink, FileText } from 'lucide-react';
+import { BookOpen, Download, ExternalLink, FileText } from 'lucide-react';
 import { api } from '../api';
 
 export default function SpeakingMaterialPage() {
@@ -13,7 +13,7 @@ export default function SpeakingMaterialPage() {
     let active = true;
     setLoading(true);
     api
-      .getMaterials(page, 5)
+      .getMaterials(page, 15)
       .then((res) => {
         if (!active) return;
         setItems(res.paginated || []);
@@ -31,19 +31,19 @@ export default function SpeakingMaterialPage() {
 
   return (
     <section className="section">
-      <div className="container" style={{ maxWidth: 980 }}>
+      <div className="container" style={{ maxWidth: 920 }}>
         <div className="section-header">
           <div>
             <div className="section-eyebrow">Study Library</div>
             <h1 className="section-title">English Speaking Material</h1>
             <p className="section-desc">
-              Read curated English speaking guides, conversation scripts, and fluency PDFs directly on the page ({total} total materials, 5 per page).
+              Browse all curated English speaking guides, conversation scripts, and fluency PDFs in a clean list ({total} total PDF{total === 1 ? '' : 's'}).
             </p>
           </div>
         </div>
 
         {loading ? (
-          <div className="card" style={{ textAlign: 'center', padding: 40, color: 'var(--slate)' }}>
+          <div className="card" style={{ textAlign: 'center', padding: 36, color: 'var(--slate)' }}>
             Loading English Speaking Materials...
           </div>
         ) : items.length === 0 ? (
@@ -55,50 +55,95 @@ export default function SpeakingMaterialPage() {
             </p>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
+          <div
+            className="card"
+            style={{
+              padding: 0,
+              overflow: 'hidden',
+              border: '1px solid var(--border)'
+            }}
+            role="list"
+            aria-label="English Speaking Material PDF List"
+          >
             {items.map((mat, idx) => (
-              <article key={mat.id} className="card" style={{ padding: 24 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
-                  <div>
-                    <span className="badge badge-amber" style={{ marginBottom: 8 }}>
-                      <FileText size={12} /> Material #{(page - 1) * 5 + idx + 1}
-                    </span>
-                    <h2 style={{ margin: '0 0 6px', fontSize: '1.35rem' }}>{mat.heading}</h2>
+              <div
+                key={mat.id}
+                role="listitem"
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 14,
+                  flexWrap: 'wrap',
+                  padding: '16px 20px',
+                  borderBottom: idx < items.length - 1 ? '1px solid var(--border)' : 'none',
+                  background: 'var(--white)'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flex: '1 1 280px', minWidth: 0 }}>
+                  <div
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: 10,
+                      background: 'var(--cream)',
+                      border: '1px solid var(--border)',
+                      display: 'grid',
+                      placeItems: 'center',
+                      flexShrink: 0,
+                      marginTop: 2
+                    }}
+                  >
+                    <FileText size={18} color="var(--amber-hover)" />
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span className="badge badge-amber" style={{ fontSize: '0.7rem' }}>
+                        #{(page - 1) * 15 + idx + 1} • PDF
+                      </span>
+                      {mat.created_at && (
+                        <span style={{ fontSize: '0.76rem', color: 'var(--slate)' }}>
+                          {new Date(mat.created_at).toLocaleDateString('en-IN')}
+                        </span>
+                      )}
+                    </div>
+                    <h2 style={{ margin: '4px 0 2px', fontSize: '1.04rem', color: 'var(--navy)', wordBreak: 'break-word' }}>
+                      {mat.heading}
+                    </h2>
                     {mat.description && (
-                      <p style={{ margin: 0, color: 'var(--slate)', fontSize: '0.94rem' }}>{mat.description}</p>
+                      <p style={{ margin: 0, color: 'var(--slate)', fontSize: '0.86rem', lineHeight: 1.45 }}>
+                        {mat.description}
+                      </p>
                     )}
                   </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', flexShrink: 0 }}>
                   <a
                     href={mat.pdf_url}
                     target="_blank"
                     rel="noopener noreferrer"
+                    className="btn btn-primary btn-sm"
+                  >
+                    <ExternalLink size={14} /> Open PDF
+                  </a>
+                  <a
+                    href={mat.pdf_url}
+                    download
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="btn btn-outline btn-sm"
                   >
-                    <ExternalLink size={14} /> Open Fullscreen PDF
+                    <Download size={14} /> Download
                   </a>
                 </div>
-
-                <div
-                  style={{
-                    borderRadius: 12,
-                    overflow: 'hidden',
-                    border: '1px solid var(--border)',
-                    background: 'var(--cream)'
-                  }}
-                >
-                  <iframe
-                    src={`${mat.pdf_url}#view=FitH`}
-                    title={mat.heading}
-                    style={{ width: '100%', height: 520, border: 'none', display: 'block' }}
-                  />
-                </div>
-              </article>
+              </div>
             ))}
           </div>
         )}
 
         {totalPages > 1 && (
-          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 28, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 24, flexWrap: 'wrap' }}>
             <button
               type="button"
               className="btn btn-outline btn-sm"

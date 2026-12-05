@@ -102,9 +102,14 @@ export default function AdminNewFeatureTabs({ tab, onRefreshAll, notify }) {
 
   // 2. Anonymous Complaints state
   const [complaints, setComplaints] = useState([]);
+  const [replyingId, setReplyingId] = useState(null);
+  const [replyDraft, setReplyDraft] = useState('');
 
   // 3. 30-Day Finishers Poster state
   const [posterEnabled, setPosterEnabled] = useState(true);
+  const [posterCompleted, setPosterCompleted] = useState(false);
+  const [posterDurationDays, setPosterDurationDays] = useState(30);
+  const [posterEndDate, setPosterEndDate] = useState('');
   const [posterTitle, setPosterTitle] = useState('Congratulations to Our 30-Day Challenge Finishers!');
   const [posterMessage, setPosterMessage] = useState(
     'Every single day of practice builds unshakable confidence. Celebrating our dedicated learners who completed all 30 days!'
@@ -127,6 +132,9 @@ export default function AdminNewFeatureTabs({ tab, onRefreshAll, notify }) {
       } else if (tab === 'finishers_30day') {
         const res = await api.get30DayPoster();
         setPosterEnabled(res.enabled !== false);
+        setPosterCompleted(Boolean(res.isChallengeCompleted));
+        setPosterDurationDays(Number(res.durationDays || 30));
+        setPosterEndDate(res.challengeEndDate || '');
         setPosterTitle(res.title || 'Congratulations to Our 30-Day Challenge Finishers!');
         setPosterMessage(res.message || '');
         setManualFinishers(res.manualFinishers || []);
@@ -354,13 +362,90 @@ export default function AdminNewFeatureTabs({ tab, onRefreshAll, notify }) {
                     <p style={{ margin: 0, fontSize: '0.9rem', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
                       {c.message}
                     </p>
+                    {c.admin_reply && (
+                      <div
+                        style={{
+                          marginTop: 10,
+                          padding: '10px 12px',
+                          borderRadius: 10,
+                          background: 'var(--white)',
+                          border: '1px solid var(--border)',
+                          borderLeft: '3px solid var(--emerald)'
+                        }}
+                      >
+                        <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--emerald)', marginBottom: 4 }}>
+                          Admin Reply {c.replied_at ? `• ${new Date(c.replied_at).toLocaleString('en-IN')}` : ''} {c.replied_by ? `(${c.replied_by})` : ''}
+                        </div>
+                        <div style={{ fontSize: '0.86rem', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                          {c.admin_reply}
+                        </div>
+                      </div>
+                    )}
+                    {replyingId === c.id && (
+                      <form
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          if (!replyDraft.trim()) return;
+                          try {
+                            await api.replyComplaint(c.id, replyDraft.trim());
+                            setReplyingId(null);
+                            setReplyDraft('');
+                            notify('Reply saved to MySQL!');
+                            await loadTabData();
+                          } catch (err) {
+                            notify(err.message);
+                          }
+                        }}
+                        style={{ marginTop: 10, display: 'grid', gap: 8 }}
+                      >
+                        <textarea
+                          className="input"
+                          rows={2}
+                          required
+                          value={replyDraft}
+                          onChange={(e) => setReplyDraft(e.target.value)}
+                          placeholder="Write your official admin reply or resolution note..."
+                        />
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <button type="submit" className="btn btn-navy btn-sm">
+                            <Save size={14} /> Save Reply
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            onClick={() => {
+                              setReplyingId(null);
+                              setReplyDraft('');
+                            }}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </form>
+                    )}
                     {isClosed && c.closed_at && (
                       <div style={{ fontSize: '0.75rem', color: 'var(--emerald)', marginTop: 6 }}>
                         Closed on {new Date(c.closed_at).toLocaleString('en-IN')} {c.closed_by ? `by ${c.closed_by}` : ''}
                       </div>
                     )}
                   </div>
-                  <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                  <div style={{ display: 'flex', gap: 6, flexShrink: 0, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => {
+                        if (replyingId === c.id) {
+                          setReplyingId(null);
+                          setReplyDraft('');
+                        } else {
+                          setReplyingId(c.id);
+                          setReplyDraft(c.admin_reply || '');
+                        }
+                      }}
+                    >
+                      <Edit3 size={14} />
+                      <span>{c.admin_reply ? 'Edit Reply' : 'Reply'}</span>
+                    </button>
                     <button
                       type="button"
                       className={`btn btn-sm ${isClosed ? 'btn-outline' : 'btn-primary'}`}
@@ -436,16 +521,23 @@ export default function AdminNewFeatureTabs({ tab, onRefreshAll, notify }) {
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
-            <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Trophy size={19} color="var(--amber-hover)" /> 30-Day Challenge Congratulations Poster
-            </h3>
+            <div>
+              <h3 style={{ margin: '0 0 4px', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Trophy size={19} color="var(--amber-hover)" /> {posterDurationDays}-Day Challenge Congratulations Banner
+              </h3>
+              <span className={`badge ${posterCompleted ? 'badge-emerald' : 'badge-amber'}`}>
+                {posterCompleted
+                  ? `Challenge Completed (${posterEndDate}) — Banner Eligible to Show`
+                  : `Challenge Running (Ends ${posterEndDate || 'TBD'}) — Banner Auto-Shows on Completion`}
+              </span>
+            </div>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 700, cursor: 'pointer' }}>
               <input
                 type="checkbox"
                 checked={posterEnabled}
                 onChange={(e) => setPosterEnabled(e.target.checked)}
               />
-              Show Poster Section on Website
+              Enable Congratulations Banner
             </label>
           </div>
           <div style={{ display: 'grid', gap: 10 }}>

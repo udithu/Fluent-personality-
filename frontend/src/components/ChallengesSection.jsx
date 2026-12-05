@@ -47,11 +47,17 @@ export function ParticipantAvatar({ name = '', photoUrl = '', size = 54 }) {
   );
 }
 
-export default function ChallengesSection({ leaderboard, onShowMore }) {
+export default function ChallengesSection({ leaderboard, copy = {}, onShowMore }) {
   if (!leaderboard?.isEnabled || !leaderboard?.challenge) return null;
 
   const { challenge, participants = [] } = leaderboard;
-  const top3 = participants.slice(0, 3);
+  const ranked = [...participants].sort(
+    (a, b) =>
+      Number(b.completed_days || 0) - Number(a.completed_days || 0) ||
+      Number(a.sort_order || 0) - Number(b.sort_order || 0) ||
+      Number(a.id || 0) - Number(b.id || 0)
+  );
+  const top3 = ranked.slice(0, 3);
   const totalDays = Math.max(1, Number(challenge.duration_days || 30));
 
   return (
@@ -107,7 +113,7 @@ export default function ChallengesSection({ leaderboard, onShowMore }) {
               </div>
 
               <button type="button" className="btn btn-primary" onClick={onShowMore}>
-                <span>Show More</span>
+                <span>{copy.challengesShowMore || 'View More'}</span>
                 <ArrowRight size={17} />
               </button>
             </div>

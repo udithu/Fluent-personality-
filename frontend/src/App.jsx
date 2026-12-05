@@ -476,7 +476,7 @@ export default function App() {
             <AnonymousComplaintSection copy={copy} onOpenComplaint={() => handleNavigate('/complaint')} />
             <GhostChatBanner copy={copy} onOpenChat={() => handleNavigate('/chat')} />
             <ChallengesSection leaderboard={challengeLeaderboard} copy={copy} onShowMore={() => handleNavigate('/challenges-leaderboard')} />
-            <Challenge30DayPoster poster={poster30Day} copy={copy} />
+            <Challenge30DayPoster poster={poster30Day} copy={copy} previewMode={true} />
             <CourseCatalog
               copy={copy}
               lang={lang}

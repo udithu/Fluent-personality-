@@ -193,6 +193,8 @@ export const api = {
   getComplaints: () => request('/admin/complaints'),
   closeComplaint: (id, status = 'Closed') =>
     request(`/admin/complaints/${id}/close`, { method: 'PUT', body: JSON.stringify({ status }) }),
+  replyComplaint: (id, reply) =>
+    request(`/admin/complaints/${id}/reply`, { method: 'PUT', body: JSON.stringify({ reply }) }),
   deleteComplaint: (id) => request(`/admin/complaints/${id}`, { method: 'DELETE' }),
 
   get30DayPoster: () => request('/challenges/finishers-poster'),

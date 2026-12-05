@@ -93,6 +93,30 @@ router.put('/:id/close', requireAuth, requireAdmin, async (req, res) => {
   }
 });
 
+router.put('/:id/reply', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = await queryOne('SELECT * FROM anonymous_complaints WHERE id = ?', [id]);
+    if (!existing) {
+      return res.status(404).json({ error: 'Complaint not found.' });
+    }
+    const cleanReply = String(req.body?.reply || '').trim();
+    if (!cleanReply) {
+      return res.status(400).json({ error: 'Reply message cannot be empty.' });
+    }
+    const repliedBy = req.user?.email || req.user?.name || 'Admin';
+    await runSql(
+      'UPDATE anonymous_complaints SET admin_reply = ?, replied_at = NOW(), replied_by = ? WHERE id = ?',
+      [cleanReply, repliedBy, id]
+    );
+    const updated = await queryOne('SELECT * FROM anonymous_complaints WHERE id = ?', [id]);
+    res.json({ complaint: updated });
+  } catch (err) {
+    console.error('Reply complaint error:', err);
+    res.status(500).json({ error: 'Failed to save complaint reply.' });
+  }
+});
+
 router.delete('/:id', requireAuth, requireAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id);
