@@ -1,6 +1,139 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, Award, Calendar, Flame, Trophy } from 'lucide-react';
-import { CompletedFinisherAvatar, isParticipantCompleted } from './Challenge30DayPoster';
+import { ArrowRight, Award, Calendar, Flame, Sparkles, Trophy } from 'lucide-react';
+
+export function isParticipantCompleted(participant, durationDays = 30) {
+  if (!participant) return false;
+  const targetDays = Math.max(1, Number(durationDays || participant.duration_days || 30));
+  const completedDays = Number(participant.completed_days ?? participant.days_completed ?? 0);
+  if (!Number.isFinite(completedDays) || completedDays < targetDays) return false;
+  if (typeof participant.is_completed === 'boolean') {
+    return participant.is_completed && completedDays >= targetDays;
+  }
+  return completedDays >= targetDays;
+}
+
+export function CompletedFinisherAvatar({ name = '', photoUrl = '', size = 44, rank = null }) {
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [photoUrl]);
+
+  const initials =
+    String(name || 'FP')
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((s) => s[0]?.toUpperCase() || '')
+      .join('') || 'FP';
+
+  const showImage = Boolean(photoUrl && !imgError);
+  const badgeSize = Math.max(16, Math.round(size * 0.34));
+  const framePad = Math.max(3, Math.round(size * 0.065));
+  const innerMat = Math.max(2, Math.round(size * 0.04));
+
+  return (
+    <div
+      className="fp-finisher-frame"
+      aria-label={`${name} — Challenge Completed`}
+      style={{
+        position: 'relative',
+        width: size + (framePad + innerMat) * 2,
+        height: size + (framePad + innerMat) * 2,
+        borderRadius: '50%',
+        padding: framePad,
+        background:
+          rank === 1
+            ? 'conic-gradient(from 45deg, #F59E0B, #FDE68A, #D97706, #FBBF24, #F59E0B)'
+            : 'linear-gradient(135deg, #F59E0B 0%, #FDE68A 48%, #B45309 100%)',
+        boxShadow:
+          rank === 1
+            ? '0 0 0 2px rgba(245, 158, 11, 0.32), 0 6px 16px rgba(11, 37, 69, 0.28)'
+            : '0 0 0 2px rgba(245, 158, 11, 0.22), 0 4px 12px rgba(11, 37, 69, 0.2)',
+        display: 'grid',
+        placeItems: 'center',
+        flexShrink: 0
+      }}
+    >
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          borderRadius: '50%',
+          padding: innerMat,
+          background: '#0B2545',
+          display: 'grid',
+          placeItems: 'center',
+          overflow: 'hidden'
+        }}
+      >
+        {showImage ? (
+          <img
+            src={photoUrl}
+            alt={name}
+            loading="lazy"
+            decoding="async"
+            onError={() => setImgError(true)}
+            style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover', display: 'block' }}
+          />
+        ) : (
+          <div
+            style={{
+              width: '100%',
+              height: '100%',
+              borderRadius: '50%',
+              background: 'linear-gradient(135deg, #0B2545 0%, #163A63 100%)',
+              color: '#FDE68A',
+              display: 'grid',
+              placeItems: 'center',
+              fontWeight: 800,
+              fontSize: Math.max(12, Math.round(size * 0.34))
+            }}
+          >
+            {initials}
+          </div>
+        )}
+      </div>
+      <span
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          top: -2,
+          left: -2,
+          width: Math.max(14, Math.round(badgeSize * 0.72)),
+          height: Math.max(14, Math.round(badgeSize * 0.72)),
+          borderRadius: '50%',
+          background: '#F59E0B',
+          color: '#0B2545',
+          border: '2px solid #0B2545',
+          display: 'grid',
+          placeItems: 'center'
+        }}
+      >
+        <Sparkles size={Math.max(8, Math.round(badgeSize * 0.42))} strokeWidth={2.5} />
+      </span>
+      <span
+        aria-hidden="true"
+        title="Challenge Completed"
+        style={{
+          position: 'absolute',
+          bottom: -2,
+          right: -2,
+          width: badgeSize,
+          height: badgeSize,
+          borderRadius: '50%',
+          background: 'linear-gradient(135deg, #0B2545 0%, #163A63 100%)',
+          color: '#F59E0B',
+          border: '2px solid #F59E0B',
+          display: 'grid',
+          placeItems: 'center'
+        }}
+      >
+        <Trophy size={Math.max(10, Math.round(badgeSize * 0.54))} strokeWidth={2.3} />
+      </span>
+    </div>
+  );
+}
 
 export function ParticipantAvatar({ name = '', photoUrl = '', size = 54 }) {
   const [imgError, setImgError] = useState(false);

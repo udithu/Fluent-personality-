@@ -105,22 +105,6 @@ export default function AdminNewFeatureTabs({ tab, onRefreshAll, notify }) {
   const [replyingId, setReplyingId] = useState(null);
   const [replyDraft, setReplyDraft] = useState('');
 
-  // 3. 30-Day Finishers Poster state
-  const [posterEnabled, setPosterEnabled] = useState(true);
-  const [posterCompleted, setPosterCompleted] = useState(false);
-  const [posterDurationDays, setPosterDurationDays] = useState(30);
-  const [posterEndDate, setPosterEndDate] = useState('');
-  const [posterTitle, setPosterTitle] = useState('Congratulations to Our 30-Day Challenge Finishers!');
-  const [posterMessage, setPosterMessage] = useState(
-    'Every single day of practice builds unshakable confidence. Celebrating our dedicated learners who completed all 30 days!'
-  );
-  const [manualFinishers, setManualFinishers] = useState([]);
-  const [editingFinisherId, setEditingFinisherId] = useState(null);
-  const [finName, setFinName] = useState('');
-  const [finPhoto, setFinPhoto] = useState('');
-  const [finDays, setFinDays] = useState(30);
-  const [finNote, setFinNote] = useState('');
-
   const loadTabData = async () => {
     try {
       if (tab === 'filler_words') {
@@ -129,15 +113,6 @@ export default function AdminNewFeatureTabs({ tab, onRefreshAll, notify }) {
       } else if (tab === 'complaints') {
         const res = await api.getComplaints();
         setComplaints(res.complaints || []);
-      } else if (tab === 'finishers_30day') {
-        const res = await api.get30DayPoster();
-        setPosterEnabled(res.enabled !== false);
-        setPosterCompleted(Boolean(res.isChallengeCompleted));
-        setPosterDurationDays(Number(res.durationDays || 30));
-        setPosterEndDate(res.challengeEndDate || '');
-        setPosterTitle(res.title || 'Congratulations to Our 30-Day Challenge Finishers!');
-        setPosterMessage(res.message || '');
-        setManualFinishers(res.manualFinishers || []);
       }
     } catch (err) {
       notify(err.message);
@@ -145,7 +120,7 @@ export default function AdminNewFeatureTabs({ tab, onRefreshAll, notify }) {
   };
 
   useEffect(() => {
-    if (['filler_words', 'complaints', 'finishers_30day'].includes(tab)) {
+    if (['filler_words', 'complaints'].includes(tab)) {
       loadTabData();
     }
   }, [tab]);
@@ -485,208 +460,6 @@ export default function AdminNewFeatureTabs({ tab, onRefreshAll, notify }) {
             })}
           </div>
         )}
-      </div>
-    );
-  }
-
-  // --- 30-DAY FINISHERS POSTER TAB ---
-  if (tab === 'finishers_30day') {
-    const resetFinisherForm = () => {
-      setEditingFinisherId(null);
-      setFinName('');
-      setFinPhoto('');
-      setFinDays(30);
-      setFinNote('');
-    };
-
-    return (
-      <div style={{ display: 'grid', gap: 20 }}>
-        {/* Poster Settings */}
-        <form
-          className="card"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            try {
-              await api.update30DayPosterSettings({
-                enabled: posterEnabled,
-                title: posterTitle,
-                message: posterMessage
-              });
-              notify('30-Day Congratulations Poster settings saved to MySQL!');
-              await loadTabData();
-              if (onRefreshAll) await onRefreshAll();
-            } catch (err) {
-              notify(err.message);
-            }
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
-            <div>
-              <h3 style={{ margin: '0 0 4px', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Trophy size={19} color="var(--amber-hover)" /> {posterDurationDays}-Day Challenge Congratulations Banner
-              </h3>
-              <span className={`badge ${posterCompleted ? 'badge-emerald' : 'badge-amber'}`}>
-                {posterCompleted
-                  ? `Challenge Completed (${posterEndDate}) — Banner Eligible to Show`
-                  : `Challenge Running (Ends ${posterEndDate || 'TBD'}) — Banner Auto-Shows on Completion`}
-              </span>
-            </div>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 700, cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={posterEnabled}
-                onChange={(e) => setPosterEnabled(e.target.checked)}
-              />
-              Enable Congratulations Banner
-            </label>
-          </div>
-          <div style={{ display: 'grid', gap: 10 }}>
-            <div>
-              <label className="label">Poster Headline</label>
-              <input className="input" value={posterTitle} onChange={(e) => setPosterTitle(e.target.value)} required />
-            </div>
-            <div>
-              <label className="label">Congratulatory Message</label>
-              <textarea className="input" rows={2} value={posterMessage} onChange={(e) => setPosterMessage(e.target.value)} />
-            </div>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <button type="submit" className="btn btn-navy btn-sm">
-                <Save size={15} /> Save Poster Settings
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={async () => {
-                  try {
-                    const res = await api.sync30DayFinishers();
-                    notify(`Synced 30-Day finishers! Added ${res.addedCount || 0} new finisher(s).`);
-                    await loadTabData();
-                    if (onRefreshAll) await onRefreshAll();
-                  } catch (err) {
-                    notify(err.message);
-                  }
-                }}
-              >
-                <RefreshCw size={15} /> Sync from 30-Day Challenge Participants
-              </button>
-            </div>
-          </div>
-        </form>
-
-        {/* Add/Edit Finisher + List */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 20 }}>
-          <form
-            className="card"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!finName.trim()) return;
-              try {
-                const payload = {
-                  name: finName.trim(),
-                  photo_url: finPhoto.trim(),
-                  days_completed: Number(finDays || 30),
-                  note: finNote.trim()
-                };
-                if (editingFinisherId) {
-                  await api.update30DayFinisher(editingFinisherId, payload);
-                  notify('Finisher updated!');
-                } else {
-                  await api.add30DayFinisher(payload);
-                  notify('Finisher added to 30-Day Poster!');
-                }
-                resetFinisherForm();
-                await loadTabData();
-                if (onRefreshAll) await onRefreshAll();
-              } catch (err) {
-                notify(err.message);
-              }
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <h4 style={{ margin: 0 }}>{editingFinisherId ? 'Edit Finisher' : 'Add 30-Day Finisher'}</h4>
-              {editingFinisherId && (
-                <button type="button" className="btn btn-ghost btn-sm" onClick={resetFinisherForm}>
-                  Cancel
-                </button>
-              )}
-            </div>
-            <div style={{ display: 'grid', gap: 10 }}>
-              <input className="input" required value={finName} onChange={(e) => setFinName(e.target.value)} placeholder="Learner Full Name" />
-              <input className="input" value={finPhoto} onChange={(e) => setFinPhoto(e.target.value)} placeholder="Photo URL (optional)" />
-              <input className="input" type="number" min={1} max={365} value={finDays} onChange={(e) => setFinDays(e.target.value)} placeholder="Days Completed (30)" />
-              <textarea className="input" rows={2} value={finNote} onChange={(e) => setFinNote(e.target.value)} placeholder="Short congratulatory note (optional)" />
-              <button type="submit" className="btn btn-navy btn-sm">
-                <Award size={15} /> {editingFinisherId ? 'Update Finisher' : 'Add Finisher'}
-              </button>
-            </div>
-          </form>
-
-          <div className="card">
-            <h4 style={{ marginTop: 0 }}>Saved Finishers ({manualFinishers.length})</h4>
-            {manualFinishers.length === 0 ? (
-              <p style={{ fontSize: '0.86rem', color: 'var(--slate)' }}>
-                No manual finishers added yet. Click &ldquo;Sync from 30-Day Challenge Participants&rdquo; or add one manually.
-              </p>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 340, overflowY: 'auto' }}>
-                {manualFinishers.map((f) => (
-                  <div
-                    key={f.id}
-                    style={{
-                      padding: 10,
-                      borderRadius: 10,
-                      background: 'var(--cream)',
-                      border: '1px solid var(--border)',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: 8
-                    }}
-                  >
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>
-                        {f.name} <span className="badge badge-emerald" style={{ marginLeft: 4 }}>{f.days_completed}/30</span>
-                      </div>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--slate)' }}>{f.note}</div>
-                    </div>
-                    <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => {
-                          setEditingFinisherId(f.id);
-                          setFinName(f.name);
-                          setFinPhoto(f.photo_url || '');
-                          setFinDays(f.days_completed || 30);
-                          setFinNote(f.note || '');
-                        }}
-                      >
-                        <Edit3 size={14} color="var(--navy)" />
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={async () => {
-                          if (!window.confirm(`Remove ${f.name} from 30-Day Finishers?`)) return;
-                          try {
-                            await api.delete30DayFinisher(f.id);
-                            notify('Finisher removed.');
-                            await loadTabData();
-                            if (onRefreshAll) await onRefreshAll();
-                          } catch (err) {
-                            notify(err.message);
-                          }
-                        }}
-                      >
-                        <Trash2 size={14} color="var(--rose)" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
       </div>
     );
   }

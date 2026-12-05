@@ -18,7 +18,6 @@ import Footer from './components/Footer';
 import GhostChatBanner from './components/GhostChatBanner';
 import ChallengesSection from './components/ChallengesSection';
 import AnonymousComplaintSection from './components/AnonymousComplaintSection';
-import Challenge30DayPoster from './components/Challenge30DayPoster';
 import ReviewsSection from './components/ReviewsSection';
 
 const StudentPortal = lazy(() => import('./components/StudentPortal'));
@@ -26,7 +25,6 @@ const AdminPanel = lazy(() => import('./components/AdminPanel'));
 const GhostChatRoom = lazy(() => import('./components/GhostChatRoom'));
 const SpeakingMaterialPage = lazy(() => import('./components/SpeakingMaterialPage'));
 const ChallengesLeaderboardPage = lazy(() => import('./components/ChallengesLeaderboardPage'));
-const ChallengeFinishersPage = lazy(() => import('./components/ChallengeFinishersPage'));
 const ReviewsPage = lazy(() => import('./components/ReviewsPage'));
 const AnonymousComplaintPage = lazy(() => import('./components/AnonymousComplaintPage'));
 const AboutPage = lazy(() => import('./components/StaticPages').then((m) => ({ default: m.AboutPage })));
@@ -51,7 +49,6 @@ const VALID_ROUTES = [
   '/speaking-material',
   '/chat',
   '/challenges-leaderboard',
-  '/challenge-finishers',
   '/reviews',
   '/contact',
   '/complaint',
@@ -65,7 +62,6 @@ const VALID_ROUTES = [
 const ROUTE_ALIASES = {
   '/practice-lab': '/practice',
   '/challenges': '/challenges-leaderboard',
-  '/congratulations': '/challenge-finishers',
   '/anonymous-complaint': '/complaint'
 };
 
@@ -104,7 +100,6 @@ export default function App() {
   const [vocabulary, setVocabulary] = useState([]);
   const [blogs, setBlogs] = useState(() => (Array.isArray(initialPublicCache.blogs) ? initialPublicCache.blogs : []));
   const [challengeLeaderboard, setChallengeLeaderboard] = useState(() => initialPublicCache.challengeLeaderboard || null);
-  const [poster30Day, setPoster30Day] = useState(() => initialPublicCache.poster30Day || null);
   const [reviews, setReviews] = useState([]);
   const [reviewsStats, setReviewsStats] = useState({ count: 0, averageRating: 0 });
   const [fillerWords, setFillerWords] = useState([]);
@@ -184,7 +179,7 @@ export default function App() {
 
   const loadPublicData = useCallback(async () => {
     try {
-      const [cRes, sRes, mRes, vRes, gRes, vocRes, bRes, catRes, topRes, quizRes, chalRes, posterRes, fwRes, revRes] = await Promise.all([
+      const [cRes, sRes, mRes, vRes, gRes, vocRes, bRes, catRes, topRes, quizRes, chalRes, fwRes, revRes] = await Promise.all([
         api.getCourses(),
         api.getSettings(),
         api.getMentors(),
@@ -196,7 +191,6 @@ export default function App() {
         api.getTopics().catch(() => ({ topics: [] })),
         api.getQuizQuestions().catch(() => ({ questions: [] })),
         api.getChallengeLeaderboard().catch(() => null),
-        api.get30DayPoster().catch(() => null),
         api.getFillerWords(false).catch(() => ({ fillerWords: [] })),
         api.getReviews().catch(() => ({ reviews: [], stats: { count: 0, averageRating: 0 } }))
       ]);
@@ -228,7 +222,6 @@ export default function App() {
       setSpeakingTopics(topRes.topics || []);
       setQuizQuestions(quizRes.questions || []);
       setChallengeLeaderboard(chalRes);
-      setPoster30Day(posterRes);
       setReviews(revRes?.reviews || []);
       setReviewsStats(revRes?.stats || { count: 0, averageRating: 0 });
       setFillerWords(fwRes?.fillerWords || []);
@@ -243,8 +236,7 @@ export default function App() {
               ...b,
               cover_image: b.cover_image && b.cover_image.length < 4000 ? b.cover_image : ''
             })),
-            challengeLeaderboard: chalRes,
-            poster30Day: posterRes
+            challengeLeaderboard: chalRes
           })
         );
       } catch {
@@ -433,13 +425,9 @@ export default function App() {
         return (
           <ChallengesLeaderboardPage
             leaderboard={challengeLeaderboard}
-            poster={poster30Day}
-            copy={copy}
             onNavigate={handleNavigate}
           />
         );
-      case '/challenge-finishers':
-        return <ChallengeFinishersPage poster={poster30Day} copy={copy} onNavigate={handleNavigate} />;
       case '/reviews':
         return (
           <ReviewsPage
@@ -524,12 +512,6 @@ export default function App() {
             <AnonymousComplaintSection copy={copy} onOpenComplaint={() => handleNavigate('/complaint')} />
             <GhostChatBanner copy={copy} onOpenChat={() => handleNavigate('/chat')} />
             <ChallengesSection leaderboard={challengeLeaderboard} copy={copy} onShowMore={() => handleNavigate('/challenges-leaderboard')} />
-            <Challenge30DayPoster
-              poster={poster30Day}
-              copy={copy}
-              previewMode={true}
-              onViewMore={() => handleNavigate('/challenge-finishers')}
-            />
             <CourseCatalog
               copy={copy}
               lang={lang}

@@ -874,9 +874,6 @@ export default function AdminPanel({
           <button type="button" className={`tab-btn ${tab === 'challenges' ? 'active' : ''}`} onClick={() => setTab('challenges')}>
             <Trophy size={15} /> Joined Challenges
           </button>
-          <button type="button" className={`tab-btn ${tab === 'finishers_30day' ? 'active' : ''}`} onClick={() => setTab('finishers_30day')}>
-            <Award size={15} /> 30-Day Finishers
-          </button>
           <button type="button" className={`tab-btn ${tab === 'filler_words' ? 'active' : ''}`} onClick={() => setTab('filler_words')}>
             <Mic size={15} /> Filler Words
           </button>

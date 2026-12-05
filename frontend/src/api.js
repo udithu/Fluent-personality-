@@ -215,18 +215,5 @@ export const api = {
     request(`/admin/complaints/${id}/close`, { method: 'PUT', body: JSON.stringify({ status }) }),
   replyComplaint: (id, reply) =>
     request(`/admin/complaints/${id}/reply`, { method: 'PUT', body: JSON.stringify({ reply }) }),
-  deleteComplaint: (id) => request(`/admin/complaints/${id}`, { method: 'DELETE' }),
-
-  get30DayPoster: (challengeId = null) =>
-    request(`/challenges/finishers-poster${challengeId ? `?challengeId=${challengeId}` : ''}`),
-  update30DayPosterSettings: (payload) =>
-    request('/admin/challenges/finishers-poster/settings', { method: 'PUT', body: JSON.stringify(payload) }),
-  sync30DayFinishers: () =>
-    request('/admin/challenges/finishers-poster/sync', { method: 'POST' }),
-  add30DayFinisher: (payload) =>
-    request('/admin/challenges/finishers-poster/finishers', { method: 'POST', body: JSON.stringify(payload) }),
-  update30DayFinisher: (id, payload) =>
-    request(`/admin/challenges/finishers-poster/finishers/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
-  delete30DayFinisher: (id) =>
-    request(`/admin/challenges/finishers-poster/finishers/${id}`, { method: 'DELETE' })
+  deleteComplaint: (id) => request(`/admin/complaints/${id}`, { method: 'DELETE' })
 };

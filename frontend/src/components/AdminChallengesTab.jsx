@@ -571,36 +571,6 @@ export default function AdminChallengesTab({ onRefreshAll, notify }) {
             />
           </div>
 
-          <div style={{ gridColumn: '1 / -1', padding: '12px 14px', borderRadius: 10, background: 'var(--cream)', border: '1px solid var(--border)', display: 'grid', gap: 10 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-              <strong style={{ fontSize: '0.88rem', color: 'var(--navy)' }}>
-                Integrated Congratulations Banner ({isCompleted ? 'Challenge Completed — Eligible to Show' : 'Auto-Shows on Completion'})
-              </strong>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={congratsEnabled}
-                  onChange={(e) => setCongratsEnabled(e.target.checked)}
-                />
-                Enable Congratulations Banner
-              </label>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
-              <input
-                className="input"
-                value={congratsTitle}
-                onChange={(e) => setCongratsTitle(e.target.value)}
-                placeholder="Congratulations Banner Headline (optional)"
-              />
-              <input
-                className="input"
-                value={congratsMessage}
-                onChange={(e) => setCongratsMessage(e.target.value)}
-                placeholder="Congratulations Message (optional)"
-              />
-            </div>
-          </div>
-
           <div>
             <button
               type="submit"

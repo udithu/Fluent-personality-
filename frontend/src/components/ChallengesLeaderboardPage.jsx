@@ -1,21 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Award, Calendar, Check, Flame, Trophy } from 'lucide-react';
 import { api } from '../api';
-import { ParticipantAvatar } from './ChallengesSection';
-import Challenge30DayPoster, { CompletedFinisherAvatar, isParticipantCompleted } from './Challenge30DayPoster';
+import { CompletedFinisherAvatar, isParticipantCompleted, ParticipantAvatar } from './ChallengesSection';
 
-export default function ChallengesLeaderboardPage({ leaderboard, poster = null, copy = {}, onNavigate }) {
+export default function ChallengesLeaderboardPage({ leaderboard, onNavigate }) {
   const [activeData, setActiveData] = useState(leaderboard || null);
-  const [activePoster, setActivePoster] = useState(poster || null);
   const [switching, setSwitching] = useState(false);
 
   useEffect(() => {
     setActiveData(leaderboard || null);
   }, [leaderboard]);
-
-  useEffect(() => {
-    setActivePoster(poster || null);
-  }, [poster]);
 
   const challenge = activeData?.challenge;
   const allChallenges = Array.isArray(activeData?.allChallenges) ? activeData.allChallenges : [];
@@ -31,12 +25,8 @@ export default function ChallengesLeaderboardPage({ leaderboard, poster = null, 
   const handleSelectChallenge = async (cid) => {
     setSwitching(true);
     try {
-      const [lb, poster] = await Promise.all([
-        api.getChallengeLeaderboard(cid),
-        api.get30DayPoster(cid).catch(() => null)
-      ]);
+      const lb = await api.getChallengeLeaderboard(cid);
       setActiveData(lb);
-      setActivePoster(poster);
     } catch (err) {
       console.error('Failed to switch challenge:', err);
     } finally {
@@ -210,15 +200,6 @@ export default function ChallengesLeaderboardPage({ leaderboard, poster = null, 
           )}
         </div>
       </section>
-
-      {activePoster && (
-        <Challenge30DayPoster
-          poster={activePoster}
-          copy={copy}
-          previewMode={true}
-          onViewMore={() => onNavigate('/challenge-finishers')}
-        />
-      )}
     </>
   );
 }
