@@ -370,7 +370,7 @@ button, input, select, textarea {
   font-size: 0.85rem;
   padding: 10px 0;
   min-height: 44px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: none;
   position: relative;
   z-index: 2;
   overflow: visible;
@@ -739,8 +739,7 @@ a,
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
-  padding-top: 22px;
+  padding-top: 20px;
 }
 
 .hero-metric-val {
@@ -1200,6 +1199,10 @@ a,
   }
   .animate-float {
     animation: none;
+  }
+  .skeleton-box {
+    animation: none;
+    opacity: 0.45;
   }
   input.input,
   textarea.input,

@@ -69,23 +69,33 @@ function normalizeRoute(pathname) {
   return VALID_ROUTES.includes(resolved) ? resolved : '/';
 }
 
+function readSessionCache(key, fallback) {
+  try {
+    const raw = sessionStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export default function App() {
+  const initialPublicCache = readSessionCache('fp_public_cache', {});
   const [lang, setLang] = useState(() => localStorage.getItem('fp_lang') || 'en');
   const [theme, setTheme] = useState(() => localStorage.getItem('fp_theme') || 'light');
   const [currentRoute, setCurrentRoute] = useState(() => normalizeRoute(window.location.pathname));
 
-  const [courses, setCourses] = useState([]);
-  const [publicLoading, setPublicLoading] = useState(true);
-  const [categories, setCategories] = useState([]);
+  const [courses, setCourses] = useState(() => (Array.isArray(initialPublicCache.courses) ? initialPublicCache.courses : []));
+  const [publicLoading, setPublicLoading] = useState(() => !(Array.isArray(initialPublicCache.courses) && initialPublicCache.courses.length > 0));
+  const [categories, setCategories] = useState(() => (Array.isArray(initialPublicCache.categories) ? initialPublicCache.categories : []));
   const [speakingTopics, setSpeakingTopics] = useState([]);
   const [quizQuestions, setQuizQuestions] = useState([]);
   const [mentors, setMentors] = useState([]);
-  const [videos, setVideos] = useState([]);
+  const [videos, setVideos] = useState(() => (Array.isArray(initialPublicCache.videos) ? initialPublicCache.videos : []));
   const [gallery, setGallery] = useState([]);
   const [vocabulary, setVocabulary] = useState([]);
-  const [blogs, setBlogs] = useState([]);
-  const [challengeLeaderboard, setChallengeLeaderboard] = useState(null);
-  const [poster30Day, setPoster30Day] = useState(null);
+  const [blogs, setBlogs] = useState(() => (Array.isArray(initialPublicCache.blogs) ? initialPublicCache.blogs : []));
+  const [challengeLeaderboard, setChallengeLeaderboard] = useState(() => initialPublicCache.challengeLeaderboard || null);
+  const [poster30Day, setPoster30Day] = useState(() => initialPublicCache.poster30Day || null);
   const [fillerWords, setFillerWords] = useState([]);
   const [settings, setSettings] = useState(() => {
     let cachedAnn = {};
@@ -208,6 +218,24 @@ export default function App() {
       setChallengeLeaderboard(chalRes);
       setPoster30Day(posterRes);
       setFillerWords(fwRes?.fillerWords || []);
+      try {
+        sessionStorage.setItem(
+          'fp_public_cache',
+          JSON.stringify({
+            courses: cRes.courses || [],
+            categories: catRes.categories || [],
+            videos: vRes.videos || [],
+            blogs: (bRes.blogs || []).map((b) => ({
+              ...b,
+              cover_image: b.cover_image && b.cover_image.length < 4000 ? b.cover_image : ''
+            })),
+            challengeLeaderboard: chalRes,
+            poster30Day: posterRes
+          })
+        );
+      } catch {
+        // ignore quota errors
+      }
     } catch (err) {
       console.error('Failed to load site data:', err);
     } finally {

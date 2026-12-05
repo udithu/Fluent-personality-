@@ -7,9 +7,10 @@
     <script>
       (function () {
         try {
-          var t = localStorage.getItem('fp_theme');
+          var t = localStorage.getItem('fp_theme') || 'light';
           if (t === 'dark' || t === 'light') {
             document.documentElement.setAttribute('data-theme', t);
+            document.documentElement.style.backgroundColor = t === 'dark' ? '#0A1628' : '#FAF8F5';
           }
         } catch (e) {}
       })();
@@ -70,8 +71,8 @@
         rel="stylesheet"
       />
     </noscript>
-    <script type="module" crossorigin src="/assets/index-C4COKbzK.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-Dg6cTLNn.css">
+    <script type="module" crossorigin src="/assets/index-BPWqIDul.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-CTflGfoB.css">
   </head>
   <body>
     <div id="root"></div>

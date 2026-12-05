@@ -7,9 +7,10 @@
     <script>
       (function () {
         try {
-          var t = localStorage.getItem('fp_theme');
+          var t = localStorage.getItem('fp_theme') || 'light';
           if (t === 'dark' || t === 'light') {
             document.documentElement.setAttribute('data-theme', t);
+            document.documentElement.style.backgroundColor = t === 'dark' ? '#0A1628' : '#FAF8F5';
           }
         } catch (e) {}
       })();
