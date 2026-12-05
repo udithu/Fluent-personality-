@@ -14,6 +14,7 @@ import {
 import { api } from '../api';
 
 export default function CartDrawer({
+  copy = {},
   isOpen,
   onClose,
   cart,
@@ -187,7 +188,7 @@ export default function CartDrawer({
     <div className="drawer-backdrop" onClick={onClose}>
       <div className="drawer-panel" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, paddingBottom: 12, borderBottom: '1px solid var(--border)' }}>
-          <h3 style={{ margin: 0 }}>Your Learning Cart ({cart.reduce((a, b) => a + b.qty, 0)})</h3>
+          <h3 style={{ margin: 0 }}>{copy.cartTitle || 'Your Learning Cart'} ({cart.reduce((a, b) => a + b.qty, 0)})</h3>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close cart">
             <X size={20} />
           </button>
@@ -289,9 +290,9 @@ export default function CartDrawer({
           </div>
         ) : cart.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '40px 12px', color: 'var(--slate)' }}>
-            <p>Your cart is empty. Explore Paid or Free courses to begin.</p>
+            <p>{copy.cartEmpty || 'Your cart is empty. Explore Paid or Free courses to begin.'}</p>
             <button type="button" className="btn btn-primary" onClick={onClose}>
-              Browse Courses
+              {copy.cartBrowseBtn || 'Browse Courses'}
             </button>
           </div>
         ) : (

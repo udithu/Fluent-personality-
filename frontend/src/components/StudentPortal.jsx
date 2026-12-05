@@ -4,6 +4,7 @@ import { api } from '../api';
 import CertificateModal from './CertificateModal';
 
 export default function StudentPortal({
+  copy = {},
   user,
   progress,
   practiceLogs = [],
@@ -26,12 +27,13 @@ export default function StudentPortal({
       <section className="section">
         <div className="container">
           <div className="card" style={{ maxWidth: 560, margin: '0 auto', textAlign: 'center', padding: 40 }}>
-            <h2 style={{ marginTop: 0 }}>My Learning Portal</h2>
+            <h2 style={{ marginTop: 0 }}>{copy.portalLoginPromptTitle || 'My Learning Portal'}</h2>
             <p style={{ color: 'var(--slate)', marginBottom: 20 }}>
-              Log in or create a free student account to access your enrolled courses, track daily streaks, save speaking & writing logs, and download certificates.
+              {copy.portalLoginPromptDesc ||
+                'Log in or create a free student account to access your enrolled courses, track daily streaks, save speaking & writing logs, and download certificates.'}
             </p>
             <button type="button" className="btn btn-primary" onClick={onOpenAuth}>
-              Login / Register Now
+              {copy.portalLoginBtn || 'Login / Register Now'}
             </button>
           </div>
         </div>
@@ -141,16 +143,16 @@ export default function StudentPortal({
         {/* Header Bar */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginBottom: 28 }}>
           <div>
-            <div className="section-eyebrow">Student Learning Portal</div>
-            <h2 className="section-title">Welcome back, {user.name}</h2>
+            <div className="section-eyebrow">{copy.portalEyebrow || 'Student Learning Portal'}</div>
+            <h2 className="section-title">{copy.portalWelcome || 'Welcome back'}, {user.name}</h2>
             <p className="section-desc" style={{ marginTop: 4 }}>{user.email}</p>
           </div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button type="button" className="btn btn-outline btn-sm" onClick={onNavigateCourses}>
-              Browse More Courses
+              {copy.portalBrowseCourses || 'Browse More Courses'}
             </button>
             <button type="button" className="btn btn-outline btn-sm" onClick={onLogout}>
-              <LogOut size={15} /> Logout
+              <LogOut size={15} /> {copy.portalLogout || 'Logout'}
             </button>
           </div>
         </div>

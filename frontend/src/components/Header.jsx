@@ -23,8 +23,8 @@ export default function Header({
     { path: '/', label: copy.navHome },
     { path: '/courses', label: copy.navCourses },
     { path: '/practice', label: copy.navLab },
-    { path: '/speaking-material', label: 'Speaking Material' },
-    { path: '/chat', label: 'Live Chat' },
+    { path: '/speaking-material', label: copy.navSpeakingMaterial || 'Speaking Material' },
+    { path: '/chat', label: copy.navChat || 'Live Chat' },
     { path: '/quiz', label: copy.navQuiz },
     { path: '/mentors', label: copy.navMentors },
     { path: '/showcase', label: copy.navShowcase },
@@ -109,7 +109,7 @@ export default function Header({
             ) : (
               <button type="button" className="btn btn-primary btn-sm" onClick={onOpenAuth}>
                 <User size={16} />
-                <span>Login</span>
+                <span>{copy.loginBtn || 'Login'}</span>
               </button>
             )}
 
@@ -134,7 +134,7 @@ export default function Header({
                   <span className="live-dot-ping" />
                   <span className="live-dot-core" />
                 </span>
-                <Megaphone size={12} /> Update
+                <Megaphone size={12} /> {copy.updateBadge || 'Update'}
               </span>
               <span className="announcement-text">{settings.announcement_text}</span>
               {settings.announcement_cta_text && (

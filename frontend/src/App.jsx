@@ -24,6 +24,7 @@ import SpeakingMaterialPage from './components/SpeakingMaterialPage';
 import ChallengesSection from './components/ChallengesSection';
 import ChallengesLeaderboardPage from './components/ChallengesLeaderboardPage';
 import AnonymousComplaintSection from './components/AnonymousComplaintSection';
+import AnonymousComplaintPage from './components/AnonymousComplaintPage';
 import Challenge30DayPoster from './components/Challenge30DayPoster';
 import SeoHead, {
   buildBlogPostingSchema,
@@ -43,6 +44,7 @@ const VALID_ROUTES = [
   '/chat',
   '/challenges-leaderboard',
   '/contact',
+  '/complaint',
   '/about',
   '/privacy-policy',
   '/cookie-policy',
@@ -52,7 +54,8 @@ const VALID_ROUTES = [
 
 const ROUTE_ALIASES = {
   '/practice-lab': '/practice',
-  '/challenges': '/challenges-leaderboard'
+  '/challenges': '/challenges-leaderboard',
+  '/anonymous-complaint': '/complaint'
 };
 
 function normalizeRoute(pathname) {
@@ -62,7 +65,7 @@ function normalizeRoute(pathname) {
 }
 
 export default function App() {
-  const [lang, setLang] = useState('en');
+  const [lang, setLang] = useState(() => localStorage.getItem('fp_lang') || 'en');
   const [theme, setTheme] = useState(() => localStorage.getItem('fp_theme') || 'light');
   const [currentRoute, setCurrentRoute] = useState(() => normalizeRoute(window.location.pathname));
 
@@ -129,6 +132,11 @@ export default function App() {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('fp_theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    localStorage.setItem('fp_lang', lang);
+    document.documentElement.lang = lang === 'hi' ? 'hi-Latn' : 'en';
+  }, [lang]);
 
   useEffect(() => {
     const onPop = () => setCurrentRoute(normalizeRoute(window.location.pathname));
@@ -334,7 +342,7 @@ export default function App() {
         return (
           <>
             <ChallengesLeaderboardPage leaderboard={challengeLeaderboard} onNavigate={handleNavigate} />
-            <Challenge30DayPoster poster={poster30Day} />
+            <Challenge30DayPoster poster={poster30Day} copy={copy} />
           </>
         );
       case '/mentors':
@@ -354,6 +362,8 @@ export default function App() {
         );
       case '/contact':
         return <ContactSection copy={copy} courses={courses} standalone={true} />;
+      case '/complaint':
+        return <AnonymousComplaintPage copy={copy} lang={lang} onNavigate={handleNavigate} />;
       case '/about':
         return <AboutPage settings={settings} onNavigate={handleNavigate} />;
       case '/privacy-policy':
@@ -363,6 +373,7 @@ export default function App() {
       case '/my-learning':
         return (
           <StudentPortal
+            copy={copy}
             user={user}
             progress={progress}
             practiceLogs={practiceLogs}
@@ -404,10 +415,10 @@ export default function App() {
         return (
           <>
             <Hero copy={copy} settings={settings} onNavigate={handleNavigate} />
-            <AnonymousComplaintSection />
-            <GhostChatBanner onOpenChat={() => handleNavigate('/chat')} />
-            <ChallengesSection leaderboard={challengeLeaderboard} onShowMore={() => handleNavigate('/challenges-leaderboard')} />
-            <Challenge30DayPoster poster={poster30Day} />
+            <AnonymousComplaintSection copy={copy} onOpenComplaint={() => handleNavigate('/complaint')} />
+            <GhostChatBanner copy={copy} onOpenChat={() => handleNavigate('/chat')} />
+            <ChallengesSection leaderboard={challengeLeaderboard} copy={copy} onShowMore={() => handleNavigate('/challenges-leaderboard')} />
+            <Challenge30DayPoster poster={poster30Day} copy={copy} />
             <CourseCatalog
               copy={copy}
               lang={lang}
@@ -501,10 +512,11 @@ export default function App() {
       )}
 
       {currentRoute !== '/chat' && (
-        <Footer settings={settings} onNavigate={handleNavigate} />
+        <Footer copy={copy} settings={settings} onNavigate={handleNavigate} />
       )}
 
       <SyllabusModal
+        copy={copy}
         course={syllabusCourse}
         isEnrolled={syllabusCourse ? enrolledIds.includes(syllabusCourse.id) : false}
         onOpenPortal={() => {
@@ -516,6 +528,7 @@ export default function App() {
       />
 
       <CartDrawer
+        copy={copy}
         isOpen={cartOpen}
         onClose={() => {
           setCartOpen(false);
@@ -536,6 +549,7 @@ export default function App() {
       />
 
       <AuthModal
+        copy={copy}
         isOpen={authOpen}
         onClose={() => setAuthOpen(false)}
         onSuccess={(loggedInUser) => {

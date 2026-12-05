@@ -1,7 +1,7 @@
 import React from 'react';
 import { Award, CheckCircle2, Clock, ShoppingCart, X } from 'lucide-react';
 
-export default function SyllabusModal({ course, isEnrolled = false, onOpenPortal, onClose, onAddToCart }) {
+export default function SyllabusModal({ copy = {}, course, isEnrolled = false, onOpenPortal, onClose, onAddToCart }) {
   if (!course) return null;
 
   return (
@@ -106,12 +106,12 @@ export default function SyllabusModal({ course, isEnrolled = false, onOpenPortal
             )}
             <span>
               {course.is_coming_soon
-                ? 'Coming Soon'
+                ? (copy.comingSoonLabel || 'Coming Soon')
                 : isEnrolled
-                ? 'Enrolled — Open My Learning'
+                ? (copy.enrolledOpenPortal || 'Enrolled — Open My Learning')
                 : course.is_free || course.price_inr === 0
-                ? 'Enroll Free Now'
-                : 'Buy Now / Enroll'}
+                ? (copy.enrollFreeNowBtn || 'Enroll Free Now')
+                : (copy.buyNowEnrollBtn || 'Buy Now / Enroll')}
             </span>
           </button>
         </div>

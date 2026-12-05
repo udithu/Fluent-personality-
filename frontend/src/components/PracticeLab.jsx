@@ -546,13 +546,13 @@ export default function PracticeLab({
           <div className="card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 28 }}>
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
-                <span className="badge badge-amber">60-Second Fluency Drill</span>
+                <span className="badge badge-amber">{copy.labDrillBadge || '60-Second Fluency Drill'}</span>
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"
                   onClick={() => setPromptIdx((i) => (i + 1) % activeTopics.length)}
                 >
-                  <RefreshCw size={14} /> New Topic
+                  <RefreshCw size={14} /> {copy.labNewTopic || 'New Topic'}
                 </button>
               </div>
               <h3 style={{ margin: '0 0 14px', fontSize: '1.35rem' }}>{currentPromptText}</h3>
@@ -564,11 +564,11 @@ export default function PracticeLab({
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', flex: '1 1 180px' }}>
                   {!recording ? (
                     <button type="button" className="btn btn-primary" onClick={startRecording}>
-                      <Mic size={16} /> Start Speaking
+                      <Mic size={16} /> {copy.labStartSpeaking || 'Start Speaking'}
                     </button>
                   ) : (
                     <button type="button" className="btn" style={{ background: 'var(--rose)', color: '#fff' }} onClick={stopRecording}>
-                      <Square size={16} /> Stop
+                      <Square size={16} /> {copy.labStop || 'Stop'}
                     </button>
                   )}
                 </div>

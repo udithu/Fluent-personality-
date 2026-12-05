@@ -223,6 +223,14 @@ export const ROUTE_SEO = {
     ogType: 'website',
     robots: 'index,follow'
   },
+  '/complaint': {
+    title: 'Anonymous Complaint & Safe Concern Box | Fluent Personality',
+    description:
+      'Raise any course, class, or platform concern 100% anonymously without login. Our team reviews and resolves every submission.',
+    canonicalPath: '/complaint',
+    ogType: 'website',
+    robots: 'index,follow'
+  },
   '/my-learning': {
     title: 'My Learning Portal | Fluent Personality',
     description: 'Access your enrolled Fluent Personality courses, practice logs, and certificates.',

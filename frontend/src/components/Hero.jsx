@@ -56,9 +56,9 @@ export default function Hero({ copy, settings, onNavigate }) {
 
         <div className="hero-showcase-card animate-fade-up">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <span className="badge badge-amber">2D Interactive Fluency Studio</span>
+            <span className="badge badge-amber">{copy.heroStudioBadge || '2D Interactive Fluency Studio'}</span>
             <span style={{ fontSize: '0.8rem', color: 'var(--emerald)', fontWeight: 700 }}>
-              ● Free Starter Open
+              ● {copy.heroFreeStarter || 'Free Starter Open'}
             </span>
           </div>
 
@@ -67,10 +67,10 @@ export default function Hero({ copy, settings, onNavigate }) {
           </div>
 
           <h3 style={{ margin: '0 0 6px', fontSize: '1.25rem' }}>
-            “{settings.tagline || 'Think Better, Speak Better, Become Better.'}”
+            “{copy.tagline || settings.tagline || 'Think Better, Speak Better, Become Better.'}”
           </h3>
           <p style={{ margin: '0 0 14px', fontSize: '0.88rem', color: 'var(--slate)' }}>
-            Daily 60-second speaking drills, corporate writing templates, and live mentor guidance.
+            {copy.heroCardDesc || 'Daily 60-second speaking drills, corporate writing templates, and live mentor guidance.'}
           </p>
 
           <div

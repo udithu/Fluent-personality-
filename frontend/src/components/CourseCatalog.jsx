@@ -117,8 +117,8 @@ export default function CourseCatalog({
           </div>
         ) : filtered.length === 0 ? (
           <div className="card" style={{ textAlign: 'center', padding: 48 }}>
-            <h3 style={{ marginTop: 0 }}>No courses match your filter</h3>
-            <p style={{ color: 'var(--slate)' }}>Try clearing your search or switching to All categories.</p>
+            <h3 style={{ marginTop: 0 }}>{copy.noCoursesTitle || 'No courses match your filter'}</h3>
+            <p style={{ color: 'var(--slate)' }}>{copy.noCoursesDesc || 'Try clearing your search or switching to All categories.'}</p>
             <button
               type="button"
               className="btn btn-primary"
@@ -128,7 +128,7 @@ export default function CourseCatalog({
                 setSearchQuery('');
               }}
             >
-              Show All Courses
+              {copy.showAllCoursesBtn || 'Show All Courses'}
             </button>
           </div>
         ) : (
@@ -215,7 +215,7 @@ export default function CourseCatalog({
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 10 }}>
                       <button type="button" className="btn btn-outline btn-sm" onClick={() => onViewSyllabus(course)}>
                         <BookOpen size={15} />
-                        <span>Syllabus</span>
+                        <span>{copy.syllabusBtn || 'Syllabus'}</span>
                       </button>
 
                       {course.is_coming_soon ? (
@@ -226,17 +226,17 @@ export default function CourseCatalog({
                           style={{ opacity: 0.65, cursor: 'not-allowed' }}
                         >
                           <Clock size={15} />
-                          <span>Coming Soon</span>
+                          <span>{copy.comingSoonLabel || 'Coming Soon'}</span>
                         </button>
                       ) : isEnrolled ? (
                         <button type="button" className="btn btn-navy btn-sm" onClick={() => onViewSyllabus(course)}>
                           <Check size={15} />
-                          <span>Enrolled</span>
+                          <span>{copy.enrolledLabel || 'Enrolled'}</span>
                         </button>
                       ) : isFree ? (
                         <button type="button" className="btn btn-primary btn-sm" onClick={() => onEnrollFree(course)}>
                           <Zap size={15} />
-                          <span>Enroll Free</span>
+                          <span>{copy.enrollFreeBtn || 'Enroll Free'}</span>
                         </button>
                       ) : (
                         <button

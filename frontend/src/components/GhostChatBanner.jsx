@@ -42,7 +42,7 @@ function FlatChatIllustration() {
   );
 }
 
-export default function GhostChatBanner({ onOpenChat }) {
+export default function GhostChatBanner({ copy = {}, onOpenChat }) {
   return (
     <section className="section" style={{ paddingTop: 28, paddingBottom: 12 }}>
       <div className="container">
@@ -62,23 +62,24 @@ export default function GhostChatBanner({ onOpenChat }) {
           <div>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
               <span className="badge badge-amber">
-                <Sparkles size={12} /> English Room • Live Practice
+                <Sparkles size={12} /> {copy.chatBannerBadge || 'English Room • Live Practice'}
               </span>
               <span style={{ fontSize: '0.8rem', color: '#6EE7B7', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                <ShieldCheck size={14} /> Moderated & Ephemeral
+                <ShieldCheck size={14} /> Moderated &amp; Safe
               </span>
             </div>
 
             <h2 style={{ margin: '0 0 10px', fontSize: 'clamp(1.45rem, 2.5vw, 2rem)', color: '#FFFFFF' }}>
-              Join English Live Chat Room
+              {copy.chatBannerTitle || 'Join English Live Chat Room'}
             </h2>
             <p style={{ margin: '0 0 18px', color: '#CBD5E1', fontSize: '0.96rem', maxWidth: 560 }}>
-              Practice real-time English with fellow learners using text, photos, and voice notes. Instant Guest ID login, @mentions, and private 1-on-1 practice—with zero chat history stored.
+              {copy.chatBannerDesc ||
+                'Practice real-time English with fellow learners using text, photos, and voice notes. Instant Guest ID login, @mentions, and private 1-on-1 practice—with zero chat history stored.'}
             </p>
 
             <button type="button" className="btn btn-primary btn-lg" onClick={onOpenChat}>
               <MessageCircle size={18} />
-              <span>Join English Live Chat Room</span>
+              <span>{copy.chatBannerBtn || 'Join English Live Chat Room'}</span>
               <ArrowRight size={18} />
             </button>
           </div>

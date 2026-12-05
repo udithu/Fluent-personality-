@@ -10,7 +10,7 @@ function getInitials(name = '') {
     .join('') || 'FP';
 }
 
-export default function Challenge30DayPoster({ poster }) {
+export default function Challenge30DayPoster({ poster, copy = {} }) {
   if (!poster || poster.enabled === false) return null;
 
   const finishers = Array.isArray(poster.finishers) ? poster.finishers : [];
@@ -46,7 +46,7 @@ export default function Challenge30DayPoster({ poster }) {
             }}
           >
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(245, 158, 11, 0.2)', border: '1px solid rgba(245, 158, 11, 0.55)', color: '#FDE68A', padding: '6px 14px', borderRadius: 999, fontSize: '0.78rem', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 14 }}>
-              <Trophy size={14} color="#F59E0B" /> 30-Day Fluency Milestone Hall of Fame
+              <Trophy size={14} color="#F59E0B" /> {copy.posterHallBadge || '30-Day Fluency Milestone Hall of Fame'}
             </div>
 
             <h2
@@ -59,7 +59,7 @@ export default function Challenge30DayPoster({ poster }) {
                 lineHeight: 1.25
               }}
             >
-              {poster.title || 'Congratulations to Our 30-Day Challenge Finishers!'}
+              {poster.title || copy.posterDefaultTitle || 'Congratulations to Our 30-Day Challenge Finishers!'}
             </h2>
 
             <p
@@ -72,6 +72,7 @@ export default function Challenge30DayPoster({ poster }) {
               }}
             >
               {poster.message ||
+                copy.posterDefaultMessage ||
                 'Every single day of practice builds unshakable confidence. Celebrating our dedicated learners who completed all 30 days!'}
             </p>
           </div>

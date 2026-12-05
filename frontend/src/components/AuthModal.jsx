@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ArrowLeft, CheckCircle2, KeyRound, LogIn, UserPlus, X } from 'lucide-react';
 import { api } from '../api';
 
-export default function AuthModal({ isOpen, onClose, onSuccess }) {
+export default function AuthModal({ copy = {}, isOpen, onClose, onSuccess }) {
   const [mode, setMode] = useState('login'); // 'login' | 'register' | 'forgot' | 'reset'
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -90,10 +90,10 @@ export default function AuthModal({ isOpen, onClose, onSuccess }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h2 style={{ margin: 0, fontSize: '1.45rem' }}>
             {mode === 'login'
-              ? 'Welcome Back, Learner'
+              ? (copy.authWelcomeBack || 'Welcome Back, Learner')
               : mode === 'register'
-              ? 'Create Your Student Account'
-              : 'Reset Your Password'}
+              ? (copy.authCreateAccount || 'Create Your Student Account')
+              : (copy.authResetPassword || 'Reset Your Password')}
           </h2>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close modal">
             <X size={20} />

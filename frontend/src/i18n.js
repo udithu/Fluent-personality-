@@ -4,12 +4,17 @@ export const COPY = {
     navHome: 'Home',
     navCourses: 'Courses',
     navLab: 'Practice Lab',
+    navSpeakingMaterial: 'Speaking Material',
+    navChat: 'Live Chat',
     navQuiz: 'Fluency Quiz',
     navMentors: 'Mentors',
     navShowcase: 'Videos & Gallery',
     navBlog: 'Blog',
     navContact: 'Contact Us',
     navPortal: 'My Learning',
+    navComplaint: 'Anonymous Complaint',
+    loginBtn: 'Login',
+    updateBadge: 'Update',
     searchPlaceholder: 'Search courses, topics...',
     heroPill: 'Spoken English • Writing • Personality Development',
     heroTitlePre: 'Speak with ',
@@ -18,39 +23,207 @@ export const COPY = {
       'Master fluent spoken English, crisp professional writing, and confident body language with structured daily labs, live mentor feedback, and free + paid programs.',
     heroCtaPrimary: 'Explore Courses',
     heroCtaSecondary: 'Take 2-Min Fluency Quiz',
+    heroStudioBadge: '2D Interactive Fluency Studio',
+    heroFreeStarter: 'Free Starter Open',
+    heroCardDesc: 'Daily 60-second speaking drills, corporate writing templates, and live mentor guidance.',
+
+    // Anonymous Complaint
+    complaintBadge: '100% Anonymous & Safe',
+    complaintNoLogin: 'No login or name required',
+    complaintBannerTitle: 'Facing any issue or concern? Raise it anonymously — our team will solve it.',
+    complaintBannerDesc:
+      'Your voice matters to us. Share any class, mentor, course, or website concern anonymously and our leadership team will resolve it.',
+    complaintBannerBtn: 'Open Anonymous Complaint Page',
+    complaintPageEyebrow: 'Safe & Confidential Support',
+    complaintPageTitle: 'Raise an Anonymous Complaint or Concern',
+    complaintPageSubtitle:
+      'If any issue comes up in a class, course, or on the platform, share it here completely anonymously. No login or name is required — our team will review and solve it.',
+    complaintCategoryLabel: 'Category (Optional)',
+    complaintSubjectLabel: 'Subject / Short Topic (Optional)',
+    complaintSubjectPlaceholder: 'e.g. Batch timing, audio quality, mentor feedback...',
+    complaintMessageLabel: 'Your Concern / Complaint Details',
+    complaintMessagePlaceholder:
+      'Describe your issue clearly so our team can solve it quickly. Do not include personal details if you want complete anonymity...',
+    complaintSubmitBtn: 'Submit Anonymously',
+    complaintSubmitting: 'Submitting...',
+    complaintSuccess:
+      'Thank you for speaking up. Your anonymous complaint has been safely submitted — our team will review and solve it.',
+    complaintBackHome: 'Back to Home',
+    complaintPromise1Title: '100% Anonymous',
+    complaintPromise1Desc: 'No account, email, phone number, or name is required to submit.',
+    complaintPromise2Title: 'Direct Team Review',
+    complaintPromise2Desc: 'Every submission goes directly to our Admin resolution queue.',
+    complaintPromise3Title: 'Real Resolution',
+    complaintPromise3Desc: 'We track every concern until our team solves and closes it.',
+
+    // Live Room Banner & Chat
+    chatBannerBadge: 'Live Practice Community',
+    chatBannerTitle: 'Practice English Live in the English Room',
+    chatBannerDesc: 'Join fellow learners for real-time English conversation, 1-to-1 practice DMs, and moderated daily speaking topics.',
+    chatBannerBtn: 'Enter English Room',
+    chatJoinTitle: 'Join English Room',
+    chatJoinBtn: 'Join Live Chat Room',
+
+    // Challenges & 30-Day Poster
+    challengesEyebrow: 'Daily Consistency',
+    challengesTitle: 'Joined Challenges Leaderboard',
+    challengesShowMore: 'View Full Leaderboard',
+    posterHallBadge: '30-Day Fluency Milestone Hall of Fame',
+    posterDefaultTitle: 'Congratulations to Our 30-Day Challenge Finishers!',
+    posterDefaultMessage:
+      'Every single day of practice builds unshakable confidence. Celebrating our dedicated learners who completed all 30 days!',
+    posterDaysCompleted: '30 Days Completed',
+    posterEmptyTitle: 'The 30-Day Finishers Wall Awaits Its Next Champions!',
+    posterEmptyDesc:
+      'Complete all 30 days of the speaking challenge to earn your permanent spot on this Congratulations Poster.',
+
+    // Courses
+    coursesEyebrow: 'Curriculum Catalog',
     coursesTitle: 'Structured Paid & Free Courses',
     coursesDesc:
       'Start with a 100% Free Starter Course or enroll in flagship Spoken English, Writing, and Personality cohorts.',
+    filterAll: 'All Courses',
+    filterFree: 'Free Only',
+    filterPaid: 'Paid Cohorts',
+    syllabusBtn: 'Syllabus',
+    comingSoonLabel: 'Coming Soon',
+    enrolledLabel: 'Enrolled',
+    enrollFreeBtn: 'Enroll Free',
+    enrollFreeNowBtn: 'Enroll Free Now',
+    buyNowEnrollBtn: 'Buy Now / Enroll',
+    enrolledOpenPortal: 'Enrolled — Open My Learning',
+    noCoursesTitle: 'No courses match your filter',
+    noCoursesDesc: 'Try clearing your search or switching to All categories.',
+    showAllCoursesBtn: 'Show All Courses',
+    learningOutcomes: 'Learning Outcomes',
+    fullSyllabus: 'Full Module-by-Module Syllabus',
+    inclusiveNote: 'Inclusive of Practice Lab & Certificate',
+
+    // Practice Lab
+    labEyebrow: 'Hands-On Fluency Tools',
     labTitle: 'Interactive Practice Lab',
     labDesc:
       'Practice speaking with a 60-second timer & mic recorder, polish emails in the Writing Studio, and master executive vocabulary.',
+    labTabSpeaking: 'Speaking Practice',
+    labTabWriting: 'Writing Studio',
+    labTabVocab: 'Vocabulary Flip Cards',
+    labDrillBadge: '60-Second Fluency Drill',
+    labNewTopic: 'New Topic',
+    labStartSpeaking: 'Start Speaking',
+    labStop: 'Stop',
+    labTranscriptLabel: 'Self-Transcript / Reflection Notes (for live WPM & filler check)',
+    labMetricsTitle: 'Live Fluency Metrics',
+    labDuration: 'Duration',
+    labEstWpm: 'Est. WPM',
+    labFillerWords: 'Filler Words',
+    labSaveSpeaking: 'Save Speaking Session',
+    labSaveWriting: 'Save Writing Draft',
+
+    // Quiz
+    quizEyebrow: 'Instant Assessment',
     quizTitle: '2-Minute Fluency Diagnostic Quiz',
     quizDesc:
       'Answer 4 quick questions to discover your current communication level and get a personalized course recommendation.',
+    quizRetake: 'Retake Quiz',
+
+    // Mentors, Showcase, Blog, Speaking Material
+    mentorsEyebrow: 'Leadership & Faculty',
     mentorsTitle: 'Learn from Experienced Mentors',
     mentorsDesc:
       'Dedicated coaches guiding you step-by-step from hesitation to stage-ready fluency.',
+    showcaseEyebrow: 'Community Proof',
     showcaseTitle: 'Student Transformations & Photo Gallery',
     showcaseDesc:
       'Real student speaking journeys and moments from our live workshops and cohorts.',
+    showcaseVideosTitle: 'Student Video Stories',
+    showcaseGalleryTitle: 'Live Cohort & Workshop Photo Gallery',
+    blogEyebrow: 'Fluency Journal',
     blogTitle: 'Fluency Insights & Communication Blog',
     blogDesc:
       'Practical guides on speaking English without hesitation, business writing, and stage confidence.',
+    blogExploreMore: 'Explore All Articles',
+    blogReadArticle: 'Read Article',
+    materialsTitle: 'English Speaking Material',
+    materialsSubtitle: 'Curated PDFs, conversation scripts, and fluency guides to practice daily.',
+
+    // Contact
+    contactEyebrow: 'Admissions & Support',
     contactTitle: 'Contact Us & Direct Batch Joining',
     contactDesc:
-      'Have questions or want our team to call and enroll you directly into an upcoming batch? Reach out below.'
+      'Have questions or want our team to call and enroll you directly into an upcoming batch? Reach out below.',
+    contactQuickJoinTitle: 'Join a Batch via Phone Call',
+    contactInquiryTitle: 'Send Us an Inquiry',
+
+    // Student Portal
+    portalEyebrow: 'Student Learning Portal',
+    portalWelcome: 'Welcome back',
+    portalBrowseCourses: 'Browse More Courses',
+    portalLogout: 'Logout',
+    portalLoginPromptTitle: 'My Learning Portal',
+    portalLoginPromptDesc:
+      'Log in or create a free student account to access your enrolled courses, track daily streaks, save speaking & writing logs, and download certificates.',
+    portalLoginBtn: 'Login / Register Now',
+    portalHomeworkTitle: 'Homework & Daily Checklist',
+    portalAddGoalPlaceholder: 'Add custom fluency goal...',
+    portalAddBtn: 'Add',
+    portalLogsTitle: 'Saved Speaking & Writing Logs',
+    portalSavedTab: 'Saved',
+    portalRecycleBinTab: 'Recycle Bin',
+    portalRestoreBtn: 'Restore',
+    portalDeleteForeverBtn: 'Delete Forever',
+    portalOrdersTitle: 'Order & Receipt History',
+
+    // Cart & Auth
+    cartTitle: 'Your Learning Cart',
+    cartEmpty: 'Your cart is empty. Explore Paid or Free courses to begin.',
+    cartBrowseBtn: 'Browse Courses',
+    cartSubtotal: 'Subtotal',
+    cartTotalPayable: 'Total Payable',
+    cartLoginCheckout: 'Login / Register to Checkout',
+    cartFreeCheckout: 'Complete Free Enrollment',
+    authWelcomeBack: 'Welcome Back, Learner',
+    authCreateAccount: 'Create Your Student Account',
+    authResetPassword: 'Reset Your Password',
+
+    // Footer
+    footerDesc:
+      'Practical Spoken English, Professional Writing, and Personality Development cohorts built for ambitious learners.',
+    footerExplore: 'Explore Pages',
+    footerTools: 'Interactive Tools',
+    footerSupport: 'Company & Support',
+    footerAllCourses: 'All Courses (Paid & Free)',
+    footerOurMentors: 'Our Mentors',
+    footerShowcase: 'Student Videos & Gallery',
+    footerBlog: 'Fluency Blog',
+    footerContact: 'Contact & Direct Join',
+    footerPracticeLab: 'Speaking Practice Lab',
+    footerSpeakingMaterial: 'English Speaking Material',
+    footerChat: 'English Live Chat Room',
+    footerQuiz: '2-Min Fluency Quiz',
+    footerPortal: 'My Learning Portal',
+    footerAbout: 'About Fluent Personality',
+    footerPrivacy: 'Privacy Policy',
+    footerCookie: 'Cookie Policy',
+    footerComplaint: 'Raise Anonymous Complaint',
+    footerAdmin: 'Admin Panel',
+    footerRights: 'All rights reserved.'
   },
   hi: {
-    tagline: 'Think Better, Speak Better, Become Better.',
+    tagline: 'Behtar Sochein, Behtar Bolein, Behtar Banein.',
     navHome: 'Home',
     navCourses: 'Courses',
     navLab: 'Practice Lab',
+    navSpeakingMaterial: 'Speaking Material',
+    navChat: 'Live Chat',
     navQuiz: 'Fluency Quiz',
     navMentors: 'Mentors',
     navShowcase: 'Videos & Gallery',
     navBlog: 'Blog',
-    navContact: 'Contact Us',
+    navContact: 'Sampark Karein',
     navPortal: 'Mera Portal',
+    navComplaint: 'Anonymous Complaint',
+    loginBtn: 'Login Karein',
+    updateBadge: 'Naya Update',
     searchPlaceholder: 'Course ya topic search karein...',
     heroPill: 'Spoken English • Writing • Personality Development',
     heroTitlePre: 'Bina Jhijhak ',
@@ -59,26 +232,189 @@ export const COPY = {
       'Rozana ke practical speaking labs, professional writing templates aur experienced mentors ke saath apni communication ko next level par le jaayein.',
     heroCtaPrimary: 'Courses Dekhein',
     heroCtaSecondary: '2-Min Fluency Quiz Lein',
+    heroStudioBadge: '2D Interactive Fluency Studio',
+    heroFreeStarter: 'Free Starter Open Hai',
+    heroCardDesc: 'Rozana 60-second speaking drills, office writing templates aur live mentor guidance.',
+
+    // Anonymous Complaint
+    complaintBadge: '100% Anonymous & Surakshit',
+    complaintNoLogin: 'Login ya naam ki zaroorat nahi',
+    complaintBannerTitle: 'Koi problem ya complaint hai? Bina naam bataye raise karein — hamari team use solve karegi.',
+    complaintBannerDesc:
+      'Aapki baat hamare liye zaroori hai. Class, mentor, course ya website se judi koi bhi dikkat bina identity bataye share karein — hamari team zaroor action legi.',
+    complaintBannerBtn: 'Anonymous Complaint Page Kholein',
+    complaintPageEyebrow: 'Surakshit aur Confidential Support',
+    complaintPageTitle: 'Anonymous Complaint ya Concern Darj Karein',
+    complaintPageSubtitle:
+      'Agar aapko class, course ya website par koi bhi pareshani aati hai, toh bina naam ya login ke yahan share karein — hamari team ise dhyan se padhegi aur solve karegi.',
+    complaintCategoryLabel: 'Category (Optional)',
+    complaintSubjectLabel: 'Vishay / Short Topic (Optional)',
+    complaintSubjectPlaceholder: 'Jaise: Batch timing, audio issue, mentor feedback...',
+    complaintMessageLabel: 'Apni Samasya / Complaint Likhein',
+    complaintMessagePlaceholder:
+      'Apni baat detail mein likhein taki hamari team jaldi solve kar sake. Poori privacy ke liye personal details na likhein...',
+    complaintSubmitBtn: 'Anonymously Submit Karein',
+    complaintSubmitting: 'Submit ho raha hai...',
+    complaintSuccess:
+      'Aapki complaint surakshit roop se submit ho gayi hai — hamari team ise review karke zaroor solve karegi.',
+    complaintBackHome: 'Home Par Wapas Jaayein',
+    complaintPromise1Title: '100% Anonymous',
+    complaintPromise1Desc: 'Koi account, email, phone number ya naam dene ki zaroorat nahi hai.',
+    complaintPromise2Title: 'Seedha Team Review',
+    complaintPromise2Desc: 'Har complaint seedhe hamare Admin resolution team tak pahunchti hai.',
+    complaintPromise3Title: 'Pakka Samadhan',
+    complaintPromise3Desc: 'Hum har issue ko track karte hain jab tak woh solve aur close na ho jaye.',
+
+    // Live Room Banner & Chat
+    chatBannerBadge: 'Live Practice Community',
+    chatBannerTitle: 'English Room mein Live English Practice Karein',
+    chatBannerDesc: 'Doosre learners ke saath real-time English chat, 1-to-1 practice DM aur daily speaking topics par abhyas karein.',
+    chatBannerBtn: 'English Room Join Karein',
+    chatJoinTitle: 'English Room Join Karein',
+    chatJoinBtn: 'Live Chat Room mein Jaayein',
+
+    // Challenges & 30-Day Poster
+    challengesEyebrow: 'Rozana Consistency',
+    challengesTitle: 'Joined Challenges Leaderboard',
+    challengesShowMore: 'Poora Leaderboard Dekhein',
+    posterHallBadge: '30-Day Fluency Milestone Hall of Fame',
+    posterDefaultTitle: 'Hamare 30-Day Challenge Finishers ko Badhai!',
+    posterDefaultMessage:
+      'Har din ka abhyas pakka confidence banata hai. Un sabhi learners ko dil se badhai jinhone poore 30 din complete kiye!',
+    posterDaysCompleted: '30 Din Poore Hue',
+    posterEmptyTitle: '30-Day Finishers Wall Apne Agle Champions ka Intezaar Kar Rahi Hai!',
+    posterEmptyDesc:
+      'Speaking challenge ke poore 30 din complete karein aur is Congratulations Poster par apna naam darj karwayein.',
+
+    // Courses
+    coursesEyebrow: 'Course Catalog',
     coursesTitle: 'Paid aur Free Courses',
     coursesDesc:
       'Bilkul Free Starter Course se shuru karein ya Spoken English, Writing aur Personality cohorts join karein.',
+    filterAll: 'Sabhi Courses',
+    filterFree: 'Sirf Free',
+    filterPaid: 'Paid Cohorts',
+    syllabusBtn: 'Syllabus Dekhein',
+    comingSoonLabel: 'Jald Aa Raha Hai',
+    enrolledLabel: 'Enrolled Hai',
+    enrollFreeBtn: 'Free Enroll Karein',
+    enrollFreeNowBtn: 'Abhi Free Enroll Karein',
+    buyNowEnrollBtn: 'Abhi Join / Enroll Karein',
+    enrolledOpenPortal: 'Enrolled — Mera Portal Kholein',
+    noCoursesTitle: 'Is filter mein koi course nahi mila',
+    noCoursesDesc: 'Search clear karein ya All categories select karein.',
+    showAllCoursesBtn: 'Sabhi Courses Dikhaayein',
+    learningOutcomes: 'Aap Kya Seekhenge',
+    fullSyllabus: 'Poora Module-by-Module Syllabus',
+    inclusiveNote: 'Practice Lab aur Certificate shamil hai',
+
+    // Practice Lab
+    labEyebrow: 'Bolne aur Likhne ke Tools',
     labTitle: 'Interactive Practice Lab (Bolne aur Likhne ka Abhyas)',
     labDesc:
       '60-second timer aur mic ke saath speaking practice karein, Writing Studio mein emails sudharein, aur vocabulary cards master karein.',
+    labTabSpeaking: 'Speaking Practice',
+    labTabWriting: 'Writing Studio',
+    labTabVocab: 'Vocabulary Flip Cards',
+    labDrillBadge: '60-Second Fluency Drill',
+    labNewTopic: 'Naya Topic',
+    labStartSpeaking: 'Bolna Shuru Karein',
+    labStop: 'Rokein',
+    labTranscriptLabel: 'Self-Transcript / Notes (live WPM aur filler words check ke liye)',
+    labMetricsTitle: 'Live Fluency Metrics',
+    labDuration: 'Samay',
+    labEstWpm: 'Est. WPM',
+    labFillerWords: 'Filler Words',
+    labSaveSpeaking: 'Speaking Session Save Karein',
+    labSaveWriting: 'Writing Draft Save Karein',
+
+    // Quiz
+    quizEyebrow: 'Turant Assessment',
     quizTitle: '2-Minute Fluency Diagnostic Quiz',
     quizDesc:
       '4 aasan sawaalon ke jawaab dein aur jaanein aapka current level aur aapke liye best course.',
-    mentorsTitle: 'Hamare Experienced Mentors',
+    quizRetake: 'Quiz Dobara Lein',
+
+    // Mentors, Showcase, Blog, Speaking Material
+    mentorsEyebrow: 'Hamare Mentors',
+    mentorsTitle: 'Hamare Experienced Mentors se Seekhein',
     mentorsDesc:
       'Har kadam par aapka saath dene wale dedicated coaches aur public speaking mentors.',
+    showcaseEyebrow: 'Community Proof',
     showcaseTitle: 'Student Videos & Photo Gallery',
     showcaseDesc:
       'Hamare students ki real speaking journeys aur live workshops ki jhalak.',
+    showcaseVideosTitle: 'Student Video Stories',
+    showcaseGalleryTitle: 'Live Cohort & Workshop Photo Gallery',
+    blogEyebrow: 'Fluency Journal',
     blogTitle: 'Fluency Blog & Communication Tips',
     blogDesc:
       'Bina jhijhak English bolne, emails likhne aur stage confidence badhane ke practical articles.',
-    contactTitle: 'Contact Us & Direct Batch Joining',
+    blogExploreMore: 'Sabhi Articles Dekhein',
+    blogReadArticle: 'Article Padhein',
+    materialsTitle: 'English Speaking Material',
+    materialsSubtitle: 'Rozana abhyas ke liye chune hue PDFs, conversation scripts aur fluency guides.',
+
+    // Contact
+    contactEyebrow: 'Admissions & Support',
+    contactTitle: 'Sampark Karein & Direct Batch Joining',
     contactDesc:
-      'Koi sawaal hai ya direct batch join karna chahte hain? Apna phone number dein, hamari team aapko call karegi.'
+      'Koi sawaal hai ya direct batch join karna chahte hain? Apna phone number dein, hamari team aapko call karegi.',
+    contactQuickJoinTitle: 'Phone Call se Batch Join Karein',
+    contactInquiryTitle: 'Humein Inquiry Bhejein',
+
+    // Student Portal
+    portalEyebrow: 'Student Learning Portal',
+    portalWelcome: 'Wapas swagat hai',
+    portalBrowseCourses: 'Aur Courses Dekhein',
+    portalLogout: 'Logout Karein',
+    portalLoginPromptTitle: 'Mera Learning Portal',
+    portalLoginPromptDesc:
+      'Apne enrolled courses, daily streaks, saved speaking & writing logs aur certificates dekhne ke liye login ya free account banayein.',
+    portalLoginBtn: 'Login / Register Karein',
+    portalHomeworkTitle: 'Homework & Daily Checklist',
+    portalAddGoalPlaceholder: 'Apna naya daily fluency goal likhein...',
+    portalAddBtn: 'Jodein',
+    portalLogsTitle: 'Saved Speaking & Writing Logs',
+    portalSavedTab: 'Saved',
+    portalRecycleBinTab: 'Recycle Bin',
+    portalRestoreBtn: 'Restore Karein',
+    portalDeleteForeverBtn: 'Hamesha Delete Karein',
+    portalOrdersTitle: 'Order aur Receipt History',
+
+    // Cart & Auth
+    cartTitle: 'Aapka Learning Cart',
+    cartEmpty: 'Aapka cart khali hai. Shuru karne ke liye Paid ya Free courses dekhein.',
+    cartBrowseBtn: 'Courses Dekhein',
+    cartSubtotal: 'Subtotal',
+    cartTotalPayable: 'Kul Rashi',
+    cartLoginCheckout: 'Checkout ke liye Login / Register Karein',
+    cartFreeCheckout: 'Free Enrollment Poora Karein',
+    authWelcomeBack: 'Wapas Swagat Hai, Learner',
+    authCreateAccount: 'Apna Student Account Banayein',
+    authResetPassword: 'Password Reset Karein',
+
+    // Footer
+    footerDesc:
+      'Students aur professionals ke liye practical Spoken English, Professional Writing aur Personality Development cohorts.',
+    footerExplore: 'Pages Dekhein',
+    footerTools: 'Interactive Tools',
+    footerSupport: 'Company & Support',
+    footerAllCourses: 'Sabhi Courses (Paid & Free)',
+    footerOurMentors: 'Hamare Mentors',
+    footerShowcase: 'Student Videos & Gallery',
+    footerBlog: 'Fluency Blog',
+    footerContact: 'Contact & Direct Join',
+    footerPracticeLab: 'Speaking Practice Lab',
+    footerSpeakingMaterial: 'English Speaking Material',
+    footerChat: 'English Live Chat Room',
+    footerQuiz: '2-Min Fluency Quiz',
+    footerPortal: 'Mera Learning Portal',
+    footerAbout: 'Fluent Personality ke Baare Mein',
+    footerPrivacy: 'Privacy Policy',
+    footerCookie: 'Cookie Policy',
+    footerComplaint: 'Anonymous Complaint Darj Karein',
+    footerAdmin: 'Admin Panel',
+    footerRights: 'Sabhi adhikar surakshit.'
   }
 };
