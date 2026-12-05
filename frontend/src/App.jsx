@@ -571,7 +571,7 @@ export default function App() {
         settings={settings}
       />
 
-      <main style={{ flex: 1 }}>
+      <main style={{ flex: 1, minHeight: '100dvh' }}>
         <Suspense
           fallback={
             <div className="container" style={{ padding: '48px 16px' }} aria-busy="true">
