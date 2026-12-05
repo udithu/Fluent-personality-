@@ -1,8 +1,26 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Calendar, Clock, User } from 'lucide-react';
 
+function getLocalizedBlog(post, lang) {
+  if (!post) return { title: '', excerpt: '', content: '', hasHinglish: false };
+  const hasHinglish = Boolean(
+    (post.title_hi && post.title_hi.trim()) ||
+    (post.excerpt_hi && post.excerpt_hi.trim()) ||
+    (post.content_hi && post.content_hi.trim())
+  );
+  const useHi = lang === 'hi';
+  return {
+    title: useHi && post.title_hi?.trim() ? post.title_hi : post.title,
+    excerpt: useHi && post.excerpt_hi?.trim() ? post.excerpt_hi : post.excerpt,
+    content: useHi && post.content_hi?.trim() ? post.content_hi : post.content,
+    hasHinglish
+  };
+}
+
 export default function BlogSection({
   copy = {},
+  lang = 'en',
+  onToggleLang,
   blogs = [],
   loading = false,
   previewMode = false,
@@ -63,25 +81,44 @@ export default function BlogSection({
     }
 
     const related = blogs.filter((b) => b.id !== activeArticle.id).slice(0, 3);
+    const localized = getLocalizedBlog(activeArticle, lang);
 
     return (
       <section className="section" id="blog-article">
         <div className="container" style={{ maxWidth: 860 }}>
-          <button
-            type="button"
-            className="btn btn-outline btn-sm"
-            onClick={onBackToBlog}
-            style={{ marginBottom: 20 }}
-          >
-            <ArrowLeft size={15} /> {copy.blogBackToAll || 'Back to All Articles'}
-          </button>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 20 }}>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={onBackToBlog}
+            >
+              <ArrowLeft size={15} /> {copy.blogBackToAll || 'Back to All Articles'}
+            </button>
+            {onToggleLang && (
+              <div className="lang-toggle" role="group" aria-label="Article language toggle">
+                <button type="button" className={lang === 'en' ? 'active' : ''} onClick={() => onToggleLang('en')}>
+                  EN
+                </button>
+                <button type="button" className={lang === 'hi' ? 'active' : ''} onClick={() => onToggleLang('hi')}>
+                  Hinglish
+                </button>
+              </div>
+            )}
+          </div>
 
           <article className="card" style={{ padding: 'clamp(20px, 4vw, 38px)' }}>
-            <span className="badge badge-amber" style={{ marginBottom: 12 }}>
-              {activeArticle.category}
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+              <span className="badge badge-amber">
+                {activeArticle.category}
+              </span>
+              {localized.hasHinglish && (
+                <span className="badge badge-navy" style={{ fontSize: '0.72rem' }}>
+                  EN / Hinglish
+                </span>
+              )}
+            </div>
             <h1 style={{ margin: '0 0 12px', fontSize: 'clamp(1.6rem, 3.6vw, 2.3rem)', lineHeight: 1.25 }}>
-              {activeArticle.title}
+              {localized.title}
             </h1>
             <div
               style={{
@@ -110,7 +147,7 @@ export default function BlogSection({
             {activeArticle.cover_image && (
               <img
                 src={activeArticle.cover_image}
-                alt={activeArticle.title}
+                alt={localized.title}
                 style={{
                   width: '100%',
                   maxHeight: 380,
@@ -130,7 +167,7 @@ export default function BlogSection({
                 color: 'var(--navy)'
               }}
             >
-              {activeArticle.content}
+              {localized.content}
             </div>
           </article>
 
@@ -140,22 +177,25 @@ export default function BlogSection({
                 {copy.blogMoreArticles || 'More Fluency Articles'}
               </h2>
               <div className="courses-grid">
-                {related.map((post) => (
-                  <article key={post.id} className="card course-card" style={{ padding: 18 }}>
-                    <div>
-                      <span className="badge badge-amber" style={{ marginBottom: 8 }}>{post.category}</span>
-                      <h3 style={{ margin: '0 0 8px', fontSize: '1.06rem' }}>{post.title}</h3>
-                      <p style={{ margin: '0 0 14px', fontSize: '0.86rem', color: 'var(--slate)' }}>{post.excerpt}</p>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      onClick={() => handleOpenPost(post)}
-                    >
-                      <BookOpen size={14} /> {copy.blogReadArticle || 'Read Article'}
-                    </button>
-                  </article>
-                ))}
+                {related.map((post) => {
+                  const relLoc = getLocalizedBlog(post, lang);
+                  return (
+                    <article key={post.id} className="card course-card" style={{ padding: 18 }}>
+                      <div>
+                        <span className="badge badge-amber" style={{ marginBottom: 8 }}>{post.category}</span>
+                        <h3 style={{ margin: '0 0 8px', fontSize: '1.06rem' }}>{relLoc.title}</h3>
+                        <p style={{ margin: '0 0 14px', fontSize: '0.86rem', color: 'var(--slate)' }}>{relLoc.excerpt}</p>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => handleOpenPost(post)}
+                      >
+                        <BookOpen size={14} /> {copy.blogReadArticle || 'Read Article'}
+                      </button>
+                    </article>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -221,46 +261,54 @@ export default function BlogSection({
           </div>
         ) : (
           <div className="courses-grid">
-            {visibleBlogs.map((post) => (
-              <article key={post.id} className="card course-card animate-fade-up" style={{ padding: 0, overflow: 'hidden' }}>
-                <div>
-                  {post.cover_image && (
-                    <div style={{ height: 190, background: 'var(--navy)' }}>
-                      <img
-                        src={post.cover_image}
-                        alt={post.title}
-                        loading="lazy"
-                        decoding="async"
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                      />
+            {visibleBlogs.map((post) => {
+              const loc = getLocalizedBlog(post, lang);
+              return (
+                <article key={post.id} className="card course-card animate-fade-up" style={{ padding: 0, overflow: 'hidden' }}>
+                  <div>
+                    {post.cover_image && (
+                      <div style={{ height: 190, background: 'var(--navy)' }}>
+                        <img
+                          src={post.cover_image}
+                          alt={loc.title}
+                          loading="lazy"
+                          decoding="async"
+                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        />
+                      </div>
+                    )}
+                    <div style={{ padding: '20px 22px 12px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <span className="badge badge-amber">{post.category}</span>
+                          {loc.hasHinglish && (
+                            <span className="badge badge-navy" style={{ fontSize: '0.68rem' }}>EN / Hinglish</span>
+                          )}
+                        </div>
+                        <span style={{ fontSize: '0.78rem', color: 'var(--slate)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <Clock size={13} /> {post.read_time}
+                        </span>
+                      </div>
+                      <h3 style={{ margin: '0 0 10px', fontSize: '1.2rem' }}>{loc.title}</h3>
+                      <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--slate)' }}>{loc.excerpt}</p>
                     </div>
-                  )}
-                  <div style={{ padding: '20px 22px 12px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-                      <span className="badge badge-amber">{post.category}</span>
-                      <span style={{ fontSize: '0.78rem', color: 'var(--slate)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                        <Clock size={13} /> {post.read_time}
-                      </span>
-                    </div>
-                    <h3 style={{ margin: '0 0 10px', fontSize: '1.2rem' }}>{post.title}</h3>
-                    <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--slate)' }}>{post.excerpt}</p>
                   </div>
-                </div>
 
-                <div style={{ padding: '14px 22px 20px', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                  <span style={{ fontSize: '0.82rem', color: 'var(--slate)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                    <User size={14} /> {post.author}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-sm"
-                    onClick={() => handleOpenPost(post)}
-                  >
-                    <BookOpen size={14} /> {copy.blogReadArticle || 'Read Article'}
-                  </button>
-                </div>
-              </article>
-            ))}
+                  <div style={{ padding: '14px 22px 20px', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                    <span style={{ fontSize: '0.82rem', color: 'var(--slate)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                      <User size={14} /> {post.author}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => handleOpenPost(post)}
+                    >
+                      <BookOpen size={14} /> {copy.blogReadArticle || 'Read Article'}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
 

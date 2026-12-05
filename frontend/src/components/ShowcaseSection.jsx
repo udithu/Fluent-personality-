@@ -249,7 +249,7 @@ export default function ShowcaseSection({ copy, videos = [], photos = [], loadin
                     pointerEvents: 'none'
                   }}
                 >
-                  <Maximize2 size={13} color="#F59E0B" /> View Photo
+                  <Maximize2 size={13} color="#F59E0B" /> {copy.viewPhotoLabel || 'View Photo'}
                 </span>
                 <div
                   style={{
@@ -511,7 +511,7 @@ export default function ShowcaseSection({ copy, videos = [], photos = [], loadin
               </div>
 
               <button type="button" className="btn btn-outline btn-sm" onClick={closePhoto}>
-                Close
+                {copy.closeLabel || 'Close'}
               </button>
             </div>
           </div>

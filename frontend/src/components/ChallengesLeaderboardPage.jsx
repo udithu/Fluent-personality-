@@ -3,7 +3,7 @@ import { ArrowLeft, Award, Calendar, Check, Flame, Trophy } from 'lucide-react';
 import { api } from '../api';
 import { CompletedFinisherAvatar, isParticipantCompleted, ParticipantAvatar } from './ChallengesSection';
 
-export default function ChallengesLeaderboardPage({ leaderboard, onNavigate }) {
+export default function ChallengesLeaderboardPage({ leaderboard, copy = {}, onNavigate }) {
   const [activeData, setActiveData] = useState(leaderboard || null);
   const [switching, setSwitching] = useState(false);
 
@@ -47,7 +47,7 @@ export default function ChallengesLeaderboardPage({ leaderboard, onNavigate }) {
                     <span className="live-dot-core" />
                   </span>
                 )}
-                <Trophy size={14} /> Joined Challenges Leaderboard
+                <Trophy size={14} /> {copy.challengesTitle || 'Joined Challenges Leaderboard'}
               </div>
               <h1 className="section-title" style={{ marginBottom: 6 }}>
                 {challenge?.title || '30-Day Fluency Challenge List'}
@@ -55,16 +55,16 @@ export default function ChallengesLeaderboardPage({ leaderboard, onNavigate }) {
               {challenge && (
                 <p style={{ margin: 0, color: 'var(--slate)', fontSize: '0.94rem', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <Calendar size={15} />
-                  <span>Start Date: <strong>{challenge.start_date}</strong></span>
+                  <span>{copy.startDateLabel || 'Start Date'}: <strong>{challenge.start_date}</strong></span>
                   <span>•</span>
-                  <span>Duration: <strong>{totalDays} Days</strong></span>
+                  <span>{copy.durationLabel || 'Duration'}: <strong>{totalDays} {copy.daysLabel || 'Days'}</strong></span>
                   <span>•</span>
-                  <span>Participants: <strong>{participants.length}</strong></span>
+                  <span>{copy.participantsLabel || 'Participants'}: <strong>{participants.length}</strong></span>
                 </p>
               )}
             </div>
             <button type="button" className="btn btn-outline btn-sm" onClick={() => onNavigate('/')}>
-              <ArrowLeft size={15} /> Back to Home
+              <ArrowLeft size={15} /> {copy.backToHomeLabel || 'Back to Home'}
             </button>
           </div>
 
@@ -152,7 +152,7 @@ export default function ChallengesLeaderboardPage({ leaderboard, onNavigate }) {
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                         <span className="badge badge-emerald">
-                          <Flame size={13} /> {completed} / {totalDays} Days Completed
+                          <Flame size={13} /> {completed} / {totalDays} {copy.daysCompletedLabel || 'Days Completed'}
                         </span>
                         <span className="badge badge-navy">{pct}%</span>
                       </div>

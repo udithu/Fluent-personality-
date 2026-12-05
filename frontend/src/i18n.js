@@ -263,7 +263,16 @@ export const COPY = {
     reviewsSubmitting: 'Submitting...',
     reviewsPendingNote: 'All new reviews are reviewed by our team before publishing to keep feedback genuine.',
     reviewsSuccessMsg: 'Thank you! Your review has been submitted and will appear once approved by our team.',
-    reviewsEmptyPage: 'No approved reviews match this filter yet. Be the first to submit your review below!'
+    reviewsEmptyPage: 'No approved reviews match this filter yet. Be the first to submit your review below!',
+    showcaseGalleryTitle: 'Live Cohort & Workshop Photo Gallery',
+    viewPhotoLabel: 'View Photo',
+    closeLabel: 'Close',
+    verifiedMentorLabel: 'Verified Mentor',
+    startDateLabel: 'Start Date',
+    durationLabel: 'Duration',
+    participantsLabel: 'Participants',
+    daysCompletedLabel: 'Days Completed',
+    backToHomeLabel: 'Back to Home'
   },
   hi: {
     tagline: 'Behtar Sochein, Behtar Bolein, Behtar Banein.',
@@ -529,6 +538,15 @@ export const COPY = {
     reviewsSubmitting: 'Submit Ho Raha Hai...',
     reviewsPendingNote: 'Genuine feedback rakhne ke liye sabhi naye reviews team approval ke baad publish hote hain.',
     reviewsSuccessMsg: 'Shukriya! Aapka review submit ho gaya hai aur team approval ke baad dikhayi dega.',
-    reviewsEmptyPage: 'Is filter ke liye abhi koi approved review nahi hai. Neeche apna review submit karein!'
+    reviewsEmptyPage: 'Is filter ke liye abhi koi approved review nahi hai. Neeche apna review submit karein!',
+    showcaseGalleryTitle: 'Live Cohort aur Workshop Photo Gallery',
+    viewPhotoLabel: 'Photo Dekhein',
+    closeLabel: 'Band Karein',
+    verifiedMentorLabel: 'Verified Mentor',
+    startDateLabel: 'Shuru Hone Ki Date',
+    durationLabel: 'Duration',
+    participantsLabel: 'Participants',
+    daysCompletedLabel: 'Din Poore Hue',
+    backToHomeLabel: 'Home Par Wapas Jayein'
   }
 };

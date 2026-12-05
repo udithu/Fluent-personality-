@@ -185,13 +185,16 @@ export default function AdminPanel({
   // Blog (Add + Edit)
   const [editingBlogId, setEditingBlogId] = useState(null);
   const [blogTitle, setBlogTitle] = useState('');
+  const [blogTitleHi, setBlogTitleHi] = useState('');
   const [blogCategory, setBlogCategory] = useState('Spoken English');
   const [blogTags, setBlogTags] = useState('');
   const [blogAuthor, setBlogAuthor] = useState('Girish Pandey');
   const [blogReadTime, setBlogReadTime] = useState('4 min read');
   const [blogCover, setBlogCover] = useState('');
   const [blogExcerpt, setBlogExcerpt] = useState('');
+  const [blogExcerptHi, setBlogExcerptHi] = useState('');
   const [blogContent, setBlogContent] = useState('');
+  const [blogContentHi, setBlogContentHi] = useState('');
   const [blogPublished, setBlogPublished] = useState(true);
 
   useEffect(() => {
@@ -752,8 +755,11 @@ export default function AdminPanel({
     setBlogAuthor('Girish Pandey');
     setBlogReadTime('4 min read');
     setBlogCover('');
+    setBlogTitleHi('');
     setBlogExcerpt('');
+    setBlogExcerptHi('');
     setBlogContent('');
+    setBlogContentHi('');
     setBlogPublished(true);
   };
 
@@ -762,13 +768,16 @@ export default function AdminPanel({
     try {
       const payload = {
         title: blogTitle,
+        title_hi: blogTitleHi,
         category: blogCategory,
         tags: blogTags,
         author: blogAuthor,
         read_time: blogReadTime,
         cover_image: blogCover,
         excerpt: blogExcerpt,
+        excerpt_hi: blogExcerptHi,
         content: blogContent,
+        content_hi: blogContentHi,
         is_published: blogPublished
       };
       if (editingBlogId) {
@@ -1972,8 +1981,18 @@ export default function AdminPanel({
                     <input type="file" accept="image/*" hidden onChange={(e) => readFileAsDataUrl(e.target.files?.[0], setBlogCover)} />
                   </label>
                 </div>
-                <textarea className="input" required rows={2} value={blogExcerpt} onChange={(e) => setBlogExcerpt(e.target.value)} placeholder="Short excerpt..." />
-                <textarea className="input" required rows={5} value={blogContent} onChange={(e) => setBlogContent(e.target.value)} placeholder="Full article body..." />
+                <textarea className="input" required rows={2} value={blogExcerpt} onChange={(e) => setBlogExcerpt(e.target.value)} placeholder="Short excerpt (English)..." />
+                <textarea className="input" required rows={5} value={blogContent} onChange={(e) => setBlogContent(e.target.value)} placeholder="Full article body (English)..." />
+
+                <div style={{ padding: 12, borderRadius: 12, background: 'var(--cream)', border: '1px solid rgba(245, 158, 11, 0.45)', display: 'grid', gap: 8 }}>
+                  <div style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--navy)' }}>
+                    Hinglish Version (Works automatically when visitor switches EN / Hinglish)
+                  </div>
+                  <input className="input" value={blogTitleHi} onChange={(e) => setBlogTitleHi(e.target.value)} placeholder="Hinglish Title (Optional — falls back to English if blank)" />
+                  <textarea className="input" rows={2} value={blogExcerptHi} onChange={(e) => setBlogExcerptHi(e.target.value)} placeholder="Hinglish short excerpt (Optional)..." />
+                  <textarea className="input" rows={4} value={blogContentHi} onChange={(e) => setBlogContentHi(e.target.value)} placeholder="Hinglish full article body (Optional)..." />
+                </div>
+
                 <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, cursor: 'pointer' }}>
                   <input type="checkbox" checked={blogPublished} onChange={(e) => setBlogPublished(e.target.checked)} />
                   Published (visible on website)
@@ -1993,6 +2012,7 @@ export default function AdminPanel({
                       <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>{b.title}</div>
                       <div style={{ fontSize: '0.78rem', color: 'var(--slate)' }}>
                         {b.category} • {b.is_published ? 'Published' : 'Draft'}
+                        {(b.title_hi || b.content_hi) ? ' • EN + Hinglish' : ' • EN'}
                       </div>
                     </div>
                     <div style={{ display: 'flex', gap: 4 }}>
@@ -2002,13 +2022,16 @@ export default function AdminPanel({
                         onClick={() => {
                           setEditingBlogId(b.id);
                           setBlogTitle(b.title);
+                          setBlogTitleHi(b.title_hi || '');
                           setBlogCategory(b.category);
                           setBlogTags(b.tags || '');
                           setBlogAuthor(b.author);
                           setBlogReadTime(b.read_time);
                           setBlogCover(b.cover_image || '');
                           setBlogExcerpt(b.excerpt);
+                          setBlogExcerptHi(b.excerpt_hi || '');
                           setBlogContent(b.content);
+                          setBlogContentHi(b.content_hi || '');
                           setBlogPublished(Boolean(b.is_published));
                         }}
                       >

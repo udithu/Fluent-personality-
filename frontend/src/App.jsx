@@ -367,6 +367,8 @@ export default function App() {
       return (
         <BlogSection
           copy={copy}
+          lang={lang}
+          onToggleLang={setLang}
           blogs={blogs}
           loading={publicLoading}
           previewMode={false}
@@ -425,6 +427,7 @@ export default function App() {
         return (
           <ChallengesLeaderboardPage
             leaderboard={challengeLeaderboard}
+            copy={copy}
             onNavigate={handleNavigate}
           />
         );
@@ -556,6 +559,8 @@ export default function App() {
             />
             <BlogSection
               copy={copy}
+              lang={lang}
+              onToggleLang={setLang}
               blogs={blogs}
               loading={publicLoading}
               previewMode={true}

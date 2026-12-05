@@ -418,7 +418,10 @@ export async function initDb() {
     ['challenges', 'congrats_enabled', 'TINYINT(1) NOT NULL DEFAULT 1'],
     ['challenges', 'congrats_title', "VARCHAR(255) DEFAULT ''"],
     ['challenges', 'congrats_message', 'TEXT'],
-    ['challenge_30day_finishers', 'challenge_id', 'INT NULL']
+    ['challenge_30day_finishers', 'challenge_id', 'INT NULL'],
+    ['blogs', 'title_hi', "VARCHAR(255) DEFAULT ''"],
+    ['blogs', 'excerpt_hi', 'TEXT'],
+    ['blogs', 'content_hi', 'LONGTEXT']
   ];
 
   for (const [tableName, colName, colDef] of columnMigrations) {

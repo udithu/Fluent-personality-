@@ -4,6 +4,17 @@ import { optionalAuth, requireAuth, requireAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
 
+function normalizeBlog(p) {
+  if (!p) return null;
+  return {
+    ...p,
+    title_hi: p.title_hi || '',
+    excerpt_hi: p.excerpt_hi || '',
+    content_hi: p.content_hi || '',
+    is_published: Boolean(p.is_published)
+  };
+}
+
 router.get('/', optionalAuth, async (req, res) => {
   try {
     const includeDrafts = req.query.all === 'true' && req.user?.role === 'admin';
@@ -11,7 +22,7 @@ router.get('/', optionalAuth, async (req, res) => {
       ? await queryAll('SELECT * FROM blogs ORDER BY id DESC')
       : await queryAll('SELECT * FROM blogs WHERE is_published = 1 ORDER BY id DESC');
     res.json({
-      blogs: posts.map((p) => ({ ...p, is_published: Boolean(p.is_published) }))
+      blogs: posts.map(normalizeBlog)
     });
   } catch (err) {
     console.error('Get blogs error:', err);
@@ -30,7 +41,7 @@ router.get('/:slugOrId', optionalAuth, async (req, res) => {
     if (!post || (!post.is_published && req.user?.role !== 'admin')) {
       return res.status(404).json({ error: 'Blog post not found.' });
     }
-    res.json({ blog: { ...post, is_published: Boolean(post.is_published) } });
+    res.json({ blog: normalizeBlog(post) });
   } catch (err) {
     console.error('Get blog detail error:', err);
     res.status(500).json({ error: 'Failed to load blog article.' });
@@ -41,6 +52,7 @@ router.post('/', requireAuth, requireAdmin, async (req, res) => {
   try {
     const {
       title,
+      title_hi = '',
       slug,
       category = 'Spoken English',
       tags = '',
@@ -48,7 +60,9 @@ router.post('/', requireAuth, requireAdmin, async (req, res) => {
       author = 'Girish Pandey',
       read_time = '4 min read',
       excerpt,
+      excerpt_hi = '',
       content,
+      content_hi = '',
       is_published = true
     } = req.body || {};
 
@@ -66,10 +80,11 @@ router.post('/', requireAuth, requireAdmin, async (req, res) => {
         Date.now().toString().slice(-4);
 
     const { lastInsertRowid } = await runSql(
-      `INSERT INTO blogs (title, slug, category, tags, cover_image, author, read_time, excerpt, content, is_published)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO blogs (title, title_hi, slug, category, tags, cover_image, author, read_time, excerpt, excerpt_hi, content, content_hi, is_published)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         String(title).trim(),
+        String(title_hi || '').trim(),
         finalSlug,
         String(category).trim(),
         String(tags).trim(),
@@ -77,13 +92,15 @@ router.post('/', requireAuth, requireAdmin, async (req, res) => {
         String(author).trim(),
         String(read_time).trim(),
         String(excerpt).trim(),
+        String(excerpt_hi || '').trim(),
         String(content).trim(),
+        String(content_hi || '').trim(),
         is_published ? 1 : 0
       ]
     );
 
     const created = await queryOne('SELECT * FROM blogs WHERE id = ?', [lastInsertRowid]);
-    res.status(201).json({ blog: { ...created, is_published: Boolean(created.is_published) } });
+    res.status(201).json({ blog: normalizeBlog(created) });
   } catch (err) {
     console.error('Create blog error:', err);
     res.status(500).json({ error: 'Failed to create blog post.' });
@@ -100,11 +117,12 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res) => {
     const body = req.body || {};
     await runSql(
       `UPDATE blogs SET
-        title = ?, slug = ?, category = ?, tags = ?, cover_image = ?, author = ?, read_time = ?,
-        excerpt = ?, content = ?, is_published = ?
+        title = ?, title_hi = ?, slug = ?, category = ?, tags = ?, cover_image = ?, author = ?, read_time = ?,
+        excerpt = ?, excerpt_hi = ?, content = ?, content_hi = ?, is_published = ?
        WHERE id = ?`,
       [
         body.title ?? existing.title,
+        body.title_hi !== undefined ? String(body.title_hi || '').trim() : (existing.title_hi || ''),
         body.slug ?? existing.slug,
         body.category ?? existing.category,
         body.tags ?? existing.tags,
@@ -112,13 +130,15 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res) => {
         body.author ?? existing.author,
         body.read_time ?? existing.read_time,
         body.excerpt ?? existing.excerpt,
+        body.excerpt_hi !== undefined ? String(body.excerpt_hi || '').trim() : (existing.excerpt_hi || ''),
         body.content ?? existing.content,
+        body.content_hi !== undefined ? String(body.content_hi || '').trim() : (existing.content_hi || ''),
         body.is_published !== undefined ? (body.is_published ? 1 : 0) : existing.is_published,
         id
       ]
     );
     const updated = await queryOne('SELECT * FROM blogs WHERE id = ?', [id]);
-    res.json({ blog: { ...updated, is_published: Boolean(updated.is_published) } });
+    res.json({ blog: normalizeBlog(updated) });
   } catch (err) {
     console.error('Update blog error:', err);
     res.status(500).json({ error: 'Failed to update blog post.' });

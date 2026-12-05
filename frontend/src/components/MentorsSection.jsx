@@ -103,7 +103,7 @@ function MentorCard({ mentor, copy = {} }) {
             letterSpacing: '0.03em'
           }}
         >
-          <CheckCircle2 size={12} color="#10B981" /> Verified Mentor
+          <CheckCircle2 size={12} color="#10B981" /> {copy.verifiedMentorLabel || 'Verified Mentor'}
         </span>
 
         {/* Bottom-left Experience Badge */}
