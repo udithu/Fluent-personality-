@@ -243,6 +243,14 @@ export const ROUTE_SEO = {
     ogType: 'website',
     robots: 'index,follow'
   },
+  '/challenge-finishers': {
+    title: 'Challenge Finishers & Congratulations Wall | Fluent Personality',
+    description:
+      'Celebrate Fluent Personality learners who completed the full English speaking challenge with unstoppable consistency.',
+    canonicalPath: '/challenge-finishers',
+    ogType: 'website',
+    robots: 'index,follow'
+  },
   '/about': {
     title: 'About Fluent Personality — Our Mission & Teaching Philosophy',
     description:

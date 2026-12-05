@@ -526,6 +526,9 @@ async function build30DayPosterPayload(challengeId = null) {
     (p) => Number(p.completed_days || 0) >= durationDays
   );
 
+  const challengeTitle = activeChallenge?.title || `${durationDays}-Day Fluency Challenge`;
+  const challengeStartDate = activeChallenge?.start_date || '';
+
   const merged = [
     ...manualFinishers
       .filter((f) => Number(f.days_completed || 0) >= durationDays)
@@ -533,8 +536,13 @@ async function build30DayPosterPayload(challengeId = null) {
         id: f.id,
         name: f.name,
         photo_url: f.photo_url || '',
-        note: f.note || `Completed all ${durationDays} days with unstoppable consistency!`,
+        note: f.note || `Completed all ${durationDays} days of ${challengeTitle}!`,
         days_completed: Number(f.days_completed || durationDays),
+        duration_days: durationDays,
+        challenge_id: activeChallenge?.id || f.challenge_id || null,
+        challenge_title: challengeTitle,
+        challenge_start_date: challengeStartDate,
+        challenge_end_date: lastChallengeDate,
         participant_id: f.participant_id || null,
         is_manual: true
       }))
@@ -549,8 +557,13 @@ async function build30DayPosterPayload(challengeId = null) {
         id: `auto-${p.id}`,
         name: p.name,
         photo_url: p.photo_url || '',
-        note: `Completed all ${durationDays} days of the speaking challenge!`,
+        note: `Completed all ${durationDays} days of ${challengeTitle}!`,
         days_completed: Number(p.completed_days || durationDays),
+        duration_days: durationDays,
+        challenge_id: activeChallenge?.id || null,
+        challenge_title: challengeTitle,
+        challenge_start_date: challengeStartDate,
+        challenge_end_date: lastChallengeDate,
         participant_id: p.id,
         is_manual: false
       });
@@ -559,6 +572,7 @@ async function build30DayPosterPayload(challengeId = null) {
 
   // Always auto-rank finishers by completed days descending (1st, 2nd, 3rd...)
   merged.sort((a, b) => Number(b.days_completed || 0) - Number(a.days_completed || 0));
+  const rankedFinishers = merged.map((f, index) => ({ ...f, rank: index + 1 }));
 
   const closestParticipants = (leaderboard.participants || [])
     .filter((p) => Number(p.completed_days || 0) > 0 && Number(p.completed_days || 0) < durationDays)
@@ -574,13 +588,17 @@ async function build30DayPosterPayload(challengeId = null) {
   return {
     enabled,
     isChallengeCompleted,
+    challengeId: activeChallenge?.id || null,
+    challengeTitle,
+    challengeStartDate,
     durationDays,
     challengeEndDate: lastChallengeDate,
+    allChallenges: leaderboard.allChallenges || [],
     title,
     message,
-    // Public finishers are only shown after the challenge completes its full duration
-    finishers: isChallengeCompleted ? merged : [],
-    allFinishersPreview: merged,
+    // Public finishers are only shown after the challenge completes its full duration (and only completed participants)
+    finishers: isChallengeCompleted ? rankedFinishers : [],
+    allFinishersPreview: rankedFinishers,
     manualFinishers,
     closestParticipants
   };

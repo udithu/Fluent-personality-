@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowRight, Award, Calendar, Flame, Trophy } from 'lucide-react';
+import { CompletedFinisherAvatar } from './Challenge30DayPoster';
 
 export function ParticipantAvatar({ name = '', photoUrl = '', size = 54 }) {
   const initials =
@@ -166,7 +167,11 @@ export default function ChallengesSection({ leaderboard, copy = {}, onShowMore }
                         >
                           <Award size={12} /> #{idx + 1}
                         </span>
-                        <ParticipantAvatar name={p.name} photoUrl={p.photo_url} size={44} />
+                        {completed >= totalDays ? (
+                          <CompletedFinisherAvatar name={p.name} photoUrl={p.photo_url} size={42} rank={idx + 1} />
+                        ) : (
+                          <ParticipantAvatar name={p.name} photoUrl={p.photo_url} size={44} />
+                        )}
                         <div style={{ minWidth: 0 }}>
                           <div style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--navy)', wordBreak: 'break-word' }}>
                             {p.name}

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Award, Calendar, Check, Flame, Trophy } from 'lucide-react';
 import { api } from '../api';
 import { ParticipantAvatar } from './ChallengesSection';
-import Challenge30DayPoster from './Challenge30DayPoster';
+import Challenge30DayPoster, { CompletedFinisherAvatar } from './Challenge30DayPoster';
 
 export default function ChallengesLeaderboardPage({ leaderboard, onNavigate }) {
   const [activeData, setActiveData] = useState(leaderboard || null);
@@ -144,7 +144,11 @@ export default function ChallengesLeaderboardPage({ leaderboard, onNavigate }) {
                         >
                           <Award size={12} /> #{idx + 1}
                         </span>
-                        <ParticipantAvatar name={p.name} photoUrl={p.photo_url} size={46} />
+                        {completed >= totalDays ? (
+                          <CompletedFinisherAvatar name={p.name} photoUrl={p.photo_url} size={44} rank={idx + 1} />
+                        ) : (
+                          <ParticipantAvatar name={p.name} photoUrl={p.photo_url} size={46} />
+                        )}
                         <div style={{ minWidth: 0 }}>
                           <h3 style={{ margin: '0 0 2px', fontSize: '1.08rem', color: 'var(--navy)' }}>{p.name}</h3>
                           <div style={{ fontSize: '0.8rem', color: 'var(--slate)' }}>{challenge.title}</div>
@@ -202,7 +206,13 @@ export default function ChallengesLeaderboardPage({ leaderboard, onNavigate }) {
         </div>
       </section>
 
-      {activePoster && <Challenge30DayPoster poster={activePoster} previewMode={false} />}
+      {activePoster && (
+        <Challenge30DayPoster
+          poster={activePoster}
+          previewMode={true}
+          onViewMore={() => onNavigate('/challenge-finishers')}
+        />
+      )}
     </>
   );
 }

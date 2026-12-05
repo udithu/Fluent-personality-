@@ -25,6 +25,7 @@ const AdminPanel = lazy(() => import('./components/AdminPanel'));
 const GhostChatRoom = lazy(() => import('./components/GhostChatRoom'));
 const SpeakingMaterialPage = lazy(() => import('./components/SpeakingMaterialPage'));
 const ChallengesLeaderboardPage = lazy(() => import('./components/ChallengesLeaderboardPage'));
+const ChallengeFinishersPage = lazy(() => import('./components/ChallengeFinishersPage'));
 const AnonymousComplaintPage = lazy(() => import('./components/AnonymousComplaintPage'));
 const AboutPage = lazy(() => import('./components/StaticPages').then((m) => ({ default: m.AboutPage })));
 const PrivacyPolicyPage = lazy(() => import('./components/StaticPages').then((m) => ({ default: m.PrivacyPolicyPage })));
@@ -48,6 +49,7 @@ const VALID_ROUTES = [
   '/speaking-material',
   '/chat',
   '/challenges-leaderboard',
+  '/challenge-finishers',
   '/contact',
   '/complaint',
   '/about',
@@ -60,6 +62,7 @@ const VALID_ROUTES = [
 const ROUTE_ALIASES = {
   '/practice-lab': '/practice',
   '/challenges': '/challenges-leaderboard',
+  '/congratulations': '/challenge-finishers',
   '/anonymous-complaint': '/complaint'
 };
 
@@ -422,9 +425,16 @@ export default function App() {
         return (
           <>
             <ChallengesLeaderboardPage leaderboard={challengeLeaderboard} onNavigate={handleNavigate} />
-            <Challenge30DayPoster poster={poster30Day} copy={copy} />
+            <Challenge30DayPoster
+              poster={poster30Day}
+              copy={copy}
+              previewMode={true}
+              onViewMore={() => handleNavigate('/challenge-finishers')}
+            />
           </>
         );
+      case '/challenge-finishers':
+        return <ChallengeFinishersPage poster={poster30Day} copy={copy} onNavigate={handleNavigate} />;
       case '/mentors':
         return <MentorsSection copy={copy} mentors={mentors} standalone={true} />;
       case '/showcase':
@@ -498,7 +508,12 @@ export default function App() {
             <AnonymousComplaintSection copy={copy} onOpenComplaint={() => handleNavigate('/complaint')} />
             <GhostChatBanner copy={copy} onOpenChat={() => handleNavigate('/chat')} />
             <ChallengesSection leaderboard={challengeLeaderboard} copy={copy} onShowMore={() => handleNavigate('/challenges-leaderboard')} />
-            <Challenge30DayPoster poster={poster30Day} copy={copy} previewMode={true} />
+            <Challenge30DayPoster
+              poster={poster30Day}
+              copy={copy}
+              previewMode={true}
+              onViewMore={() => handleNavigate('/challenge-finishers')}
+            />
             <CourseCatalog
               copy={copy}
               lang={lang}

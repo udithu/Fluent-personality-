@@ -169,6 +169,7 @@ app.get('/sitemap.xml', async (req, res) => {
       { path: '/speaking-material', changefreq: 'weekly', priority: '0.8' },
       { path: '/chat', changefreq: 'daily', priority: '0.7' },
       { path: '/challenges-leaderboard', changefreq: 'daily', priority: '0.7' },
+      { path: '/challenge-finishers', changefreq: 'daily', priority: '0.7' },
       { path: '/complaint', changefreq: 'monthly', priority: '0.6' },
       { path: '/about', changefreq: 'monthly', priority: '0.6' },
       { path: '/contact', changefreq: 'monthly', priority: '0.7' },
