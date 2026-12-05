@@ -242,9 +242,6 @@ export default function ChallengesSection({ leaderboard, copy = {}, onShowMore }
                     </span>
                     <Trophy size={12} /> {copy.challengesTitle || 'Joined Challenges Leaderboard'}
                   </span>
-                  <span style={{ fontSize: '0.78rem', color: '#FCA5A5', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-                    {copy.liveLabel || 'Live'}
-                  </span>
                   <span style={{ fontSize: '0.8rem', color: '#E2E8F0', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                     <Calendar size={13} /> {totalDays}-{copy.dayTrackLabel || 'Day Track'}
                   </span>
