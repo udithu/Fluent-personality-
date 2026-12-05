@@ -65,6 +65,9 @@ const ROUTE_ALIASES = {
 
 function normalizeRoute(pathname) {
   const clean = pathname === '/' ? '/' : pathname.replace(/\/+$/, '');
+  if (clean.startsWith('/blog/') && clean.length > '/blog/'.length) {
+    return clean;
+  }
   const resolved = ROUTE_ALIASES[clean] || clean;
   return VALID_ROUTES.includes(resolved) ? resolved : '/';
 }
@@ -354,6 +357,25 @@ export default function App() {
   const masteredWords = progress?.masteredWords || [];
 
   const renderPage = () => {
+    if (currentRoute === '/blog' || currentRoute.startsWith('/blog/')) {
+      const activeSlug = currentRoute.startsWith('/blog/')
+        ? decodeURIComponent(currentRoute.slice('/blog/'.length))
+        : '';
+      return (
+        <BlogSection
+          copy={copy}
+          blogs={blogs}
+          loading={publicLoading}
+          previewMode={false}
+          activeSlug={activeSlug}
+          onOpenArticle={(post) => handleNavigate(`/blog/${encodeURIComponent(post.slug || post.id)}`)}
+          onBackToBlog={() => handleNavigate('/blog')}
+          onActiveArticleChange={setActiveBlogArticle}
+          standalone={true}
+        />
+      );
+    }
+
     switch (currentRoute) {
       case '/courses':
         return (
@@ -393,7 +415,7 @@ export default function App() {
       case '/quiz':
         return <FluencyQuiz copy={copy} questions={quizQuestions} onAddToCart={handleAddToCart} standalone={true} />;
       case '/speaking-material':
-        return <SpeakingMaterialPage />;
+        return <SpeakingMaterialPage copy={copy} />;
       case '/chat':
         return <GhostChatRoom onNavigate={handleNavigate} />;
       case '/challenges-leaderboard':
@@ -512,6 +534,7 @@ export default function App() {
               loading={publicLoading}
               previewMode={true}
               onExploreMore={() => handleNavigate('/blog')}
+              onOpenArticle={(post) => handleNavigate(`/blog/${encodeURIComponent(post.slug || post.id)}`)}
               onActiveArticleChange={setActiveBlogArticle}
             />
             <FluencyQuiz copy={copy} questions={quizQuestions} onAddToCart={handleAddToCart} />

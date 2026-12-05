@@ -532,13 +532,13 @@ export default function PracticeLab({
 
         <div className="tabs-bar" role="tablist">
           <button type="button" className={`tab-btn ${tab === 'speaking' ? 'active' : ''}`} onClick={() => setTab('speaking')}>
-            <Mic size={17} /> Speaking Practice
+            <Mic size={17} /> {copy.labTabSpeaking || 'Speaking Practice'}
           </button>
           <button type="button" className={`tab-btn ${tab === 'writing' ? 'active' : ''}`} onClick={() => setTab('writing')}>
-            <PenTool size={17} /> Writing Studio
+            <PenTool size={17} /> {copy.labTabWriting || 'Writing Studio'}
           </button>
           <button type="button" className={`tab-btn ${tab === 'vocab' ? 'active' : ''}`} onClick={() => setTab('vocab')}>
-            <BookMarked size={17} /> Vocabulary Flip Cards
+            <BookMarked size={17} /> {copy.labTabVocab || 'Vocabulary Flip Cards'}
           </button>
         </div>
 
@@ -605,21 +605,21 @@ export default function PracticeLab({
 
             <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', background: 'var(--cream)', borderRadius: 14, padding: 20, border: '1px solid var(--border)' }}>
               <div>
-                <h4 style={{ margin: '0 0 14px' }}>Live Fluency Metrics</h4>
+                <h4 style={{ margin: '0 0 14px' }}>{copy.labMetricsTitle || 'Live Fluency Metrics'}</h4>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 18 }}>
                   <div className="card" style={{ padding: 14, textAlign: 'center' }}>
                     <div style={{ fontSize: '1.35rem', fontWeight: 800 }}>{elapsedSec}s</div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--slate)' }}>Duration</div>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--slate)' }}>{copy.labDuration || 'Duration'}</div>
                   </div>
                   <div className="card" style={{ padding: 14, textAlign: 'center' }}>
                     <div style={{ fontSize: '1.35rem', fontWeight: 800 }}>{estimatedWpm}</div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--slate)' }}>Est. WPM</div>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--slate)' }}>{copy.labEstWpm || 'Est. WPM'}</div>
                   </div>
                   <div className="card" style={{ padding: 14, textAlign: 'center' }}>
                     <div style={{ fontSize: '1.35rem', fontWeight: 800, color: fillerCount > 2 ? 'var(--rose)' : fillerCount > 0 ? 'var(--amber-hover)' : 'var(--emerald)' }}>
                       {fillerCount}
                     </div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--slate)' }}>Filler Words</div>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--slate)' }}>{copy.labFillerWords || 'Filler Words'}</div>
                   </div>
                 </div>
                 {fillerAnalysis.breakdown.length > 0 && (

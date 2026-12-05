@@ -91,7 +91,7 @@ export default function FluencyQuiz({ copy, questions = [], onAddToCart, standal
       <div className="container">
         <div className="section-header">
           <div>
-            <div className="section-eyebrow">Personalized Assessment</div>
+            <div className="section-eyebrow">{copy.quizEyebrow || 'Personalized Assessment'}</div>
             <HeadingTag className="section-title">{copy.quizTitle}</HeadingTag>
             <p className="section-desc">{copy.quizDesc}</p>
           </div>
@@ -102,10 +102,10 @@ export default function FluencyQuiz({ copy, questions = [], onAddToCart, standal
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
                 <span className="badge badge-navy">
-                  Question {safeStep + 1} of {activeQuestions.length}
+                  {copy.questionLabel || 'Question'} {safeStep + 1} {copy.ofLabel || 'of'} {activeQuestions.length}
                 </span>
                 <span style={{ fontSize: '0.84rem', color: 'var(--slate)', fontWeight: 700 }}>
-                  {Math.round(((safeStep + 1) / activeQuestions.length) * 100)}% Complete
+                  {Math.round(((safeStep + 1) / activeQuestions.length) * 100)}% {copy.completeLabel || 'Complete'}
                 </span>
               </div>
               <div style={{ height: 6, background: 'var(--border)', borderRadius: 999, marginBottom: 22, overflow: 'hidden' }}>

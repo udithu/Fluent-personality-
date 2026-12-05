@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { BookOpen, Download, ExternalLink, FileText } from 'lucide-react';
 import { api } from '../api';
 
-export default function SpeakingMaterialPage() {
+export default function SpeakingMaterialPage({ copy = {} }) {
   const [items, setItems] = useState([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -34,10 +34,10 @@ export default function SpeakingMaterialPage() {
       <div className="container" style={{ maxWidth: 920 }}>
         <div className="section-header">
           <div>
-            <div className="section-eyebrow">Study Library</div>
-            <h1 className="section-title">English Speaking Material</h1>
+            <div className="section-eyebrow">{copy.studyLibraryEyebrow || 'Study Library'}</div>
+            <h1 className="section-title">{copy.materialsTitle || 'English Speaking Material'}</h1>
             <p className="section-desc">
-              Browse all curated English speaking guides, conversation scripts, and fluency PDFs in a clean list ({total} total PDF{total === 1 ? '' : 's'}).
+              {copy.materialsSubtitle || 'Browse all curated English speaking guides, conversation scripts, and fluency PDFs in a clean list'} ({total} PDF{total === 1 ? '' : 's'}).
             </p>
           </div>
         </div>
@@ -49,9 +49,9 @@ export default function SpeakingMaterialPage() {
         ) : items.length === 0 ? (
           <div className="card" style={{ textAlign: 'center', padding: 44 }}>
             <BookOpen size={36} color="var(--amber)" style={{ marginBottom: 10 }} />
-            <h3 style={{ margin: '0 0 6px' }}>No Speaking Material PDFs Published Yet</h3>
+            <h3 style={{ margin: '0 0 6px' }}>{copy.noMaterialsTitle || 'No Speaking Material PDFs Published Yet'}</h3>
             <p style={{ margin: 0, color: 'var(--slate)' }}>
-              Admins can upload or link PDF study materials from the Admin Panel.
+              {copy.noMaterialsDesc || 'Admins can upload or link PDF study materials from the Admin Panel.'}
             </p>
           </div>
         ) : (
@@ -125,7 +125,7 @@ export default function SpeakingMaterialPage() {
                     rel="noopener noreferrer"
                     className="btn btn-primary btn-sm"
                   >
-                    <ExternalLink size={14} /> Open PDF
+                    <ExternalLink size={14} /> {copy.openPdfBtn || 'Open PDF'}
                   </a>
                   <a
                     href={mat.pdf_url}
@@ -134,7 +134,7 @@ export default function SpeakingMaterialPage() {
                     rel="noopener noreferrer"
                     className="btn btn-outline btn-sm"
                   >
-                    <Download size={14} /> Download
+                    <Download size={14} /> {copy.downloadBtn || 'Download'}
                   </a>
                 </div>
               </div>

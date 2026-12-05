@@ -35,7 +35,7 @@ export default function SyllabusModal({ copy = {}, course, isEnrolled = false, o
         {course.outcomes?.length > 0 && (
           <div style={{ background: 'var(--cream)', borderRadius: 12, padding: 16, marginBottom: 20, border: '1px solid var(--border)' }}>
             <h4 style={{ margin: '0 0 10px', display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Award size={18} color="var(--amber-hover)" /> Learning Outcomes
+              <Award size={18} color="var(--amber-hover)" /> {copy.learningOutcomes || 'Learning Outcomes'}
             </h4>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {course.outcomes.map((out, i) => (
@@ -48,7 +48,7 @@ export default function SyllabusModal({ copy = {}, course, isEnrolled = false, o
           </div>
         )}
 
-        <h4 style={{ margin: '0 0 12px' }}>Full Module-by-Module Syllabus</h4>
+        <h4 style={{ margin: '0 0 12px' }}>{copy.fullSyllabus || 'Full Module-by-Module Syllabus'}</h4>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 24 }}>
           {course.syllabus.map((mod, idx) => (
             <div key={mod.moduleId || idx} style={{ border: '1px solid var(--border)', borderRadius: 12, padding: 14 }}>
@@ -80,7 +80,7 @@ export default function SyllabusModal({ copy = {}, course, isEnrolled = false, o
             <span style={{ fontSize: '1.4rem', fontWeight: 800, color: course.is_free || course.price_inr === 0 ? 'var(--emerald)' : 'var(--navy)' }}>
               {course.is_free || course.price_inr === 0 ? 'FREE' : `₹${course.price_inr.toLocaleString('en-IN')}`}
             </span>
-            <span style={{ marginLeft: 8, fontSize: '0.85rem', color: 'var(--slate)' }}>Inclusive of Practice Lab & Certificate</span>
+            <span style={{ marginLeft: 8, fontSize: '0.85rem', color: 'var(--slate)' }}>{copy.inclusiveNote || 'Inclusive of Practice Lab & Certificate'}</span>
           </div>
           <button
             type="button"

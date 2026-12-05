@@ -78,7 +78,7 @@ export default function ContactSection({ copy, courses = [], standalone = false 
       <div className="container">
         <div className="section-header">
           <div>
-            <div className="section-eyebrow">Admissions & Support</div>
+            <div className="section-eyebrow">{copy.contactEyebrow || 'Admissions & Support'}</div>
             <HeadingTag className="section-title">{copy.contactTitle}</HeadingTag>
             <p className="section-desc">{copy.contactDesc}</p>
           </div>
@@ -90,18 +90,18 @@ export default function ContactSection({ copy, courses = [], standalone = false 
           <div className="card" style={{ background: 'linear-gradient(135deg, #0B2545 0%, #13315C 100%)', color: '#fff', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div>
               <span className="badge badge-amber" style={{ marginBottom: 12 }}>
-                <PhoneCall size={13} /> Direct Batch Joining
+                <PhoneCall size={13} /> {copy.directBatchBadge || 'Direct Batch Joining'}
               </span>
               <h3 style={{ margin: '0 0 10px', fontSize: '1.5rem', color: '#fff' }}>
-                Join a Batch via Phone Call
+                {copy.contactQuickJoinTitle || 'Join a Batch via Phone Call'}
               </h3>
               <p style={{ color: '#CBD5E1', fontSize: '0.92rem', marginBottom: 20 }}>
-                Drop your phone number below. Our admission counselor will call you to help pick the right Free or Paid batch and enroll you directly.
+                {copy.quickJoinDesc || 'Drop your phone number below. Our admission counselor will call you to help pick the right Free or Paid batch and enroll you directly.'}
               </p>
 
               <form onSubmit={handleQuickJoin} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div>
-                  <label className="label" style={{ color: '#E2E8F0' }}>Phone Number *</label>
+                  <label className="label" style={{ color: '#E2E8F0' }}>{copy.phoneNumberLabel || 'Phone Number *'}</label>
                   <input
                     className="input"
                     required

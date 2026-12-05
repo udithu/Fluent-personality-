@@ -37,7 +37,7 @@ export default function ShowcaseSection({ copy, videos = [], photos = [], loadin
       <div className="container">
         <div className="section-header">
           <div>
-            <div className="section-eyebrow">Community Proof</div>
+            <div className="section-eyebrow">{copy.showcaseEyebrow || 'Community Proof'}</div>
             <HeadingTag className="section-title">{copy.showcaseTitle}</HeadingTag>
             <p className="section-desc">{copy.showcaseDesc}</p>
           </div>
@@ -45,7 +45,7 @@ export default function ShowcaseSection({ copy, videos = [], photos = [], loadin
 
         {/* Student Videos */}
         <h3 style={{ margin: '0 0 16px', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <PlayCircle size={22} color="var(--amber-hover)" /> Student Video Stories
+          <PlayCircle size={22} color="var(--amber-hover)" /> {copy.showcaseVideosTitle || 'Student Video Stories'}
         </h3>
         {loading && videos.length === 0 ? (
           <div className="videos-grid" style={{ marginBottom: 44 }} aria-busy="true" aria-label="Loading student videos">

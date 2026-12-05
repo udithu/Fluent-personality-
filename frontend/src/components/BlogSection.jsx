@@ -1,23 +1,168 @@
-import React, { useState } from 'react';
-import { ArrowRight, BookOpen, Calendar, Clock, User, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowLeft, ArrowRight, BookOpen, Calendar, Clock, User } from 'lucide-react';
 
 export default function BlogSection({
-  copy,
+  copy = {},
   blogs = [],
   loading = false,
   previewMode = false,
+  activeSlug = '',
   onExploreMore,
+  onOpenArticle,
+  onBackToBlog,
   onActiveArticleChange,
   standalone = false
 }) {
   const HeadingTag = standalone ? 'h1' : 'h2';
   const [selectedCategory, setSelectedCategory] = useState('All');
-  const [activeArticle, setActiveArticle] = useState(null);
 
-  const selectArticle = (article) => {
-    setActiveArticle(article);
-    if (onActiveArticleChange) onActiveArticleChange(article);
+  const activeArticle = activeSlug
+    ? blogs.find((b) => String(b.slug || '') === activeSlug || String(b.id) === activeSlug) || null
+    : null;
+
+  useEffect(() => {
+    if (onActiveArticleChange) {
+      onActiveArticleChange(activeArticle);
+    }
+  }, [activeArticle, onActiveArticleChange]);
+
+  const handleOpenPost = (post) => {
+    if (onOpenArticle) {
+      onOpenArticle(post);
+    }
   };
+
+  // Dedicated Full Article Page View (/blog/:slug)
+  if (!previewMode && activeSlug) {
+    if (loading && !activeArticle) {
+      return (
+        <section className="section" id="blog-article">
+          <div className="container" style={{ maxWidth: 840 }}>
+            <div className="skeleton-box" style={{ height: 320, width: '100%' }} />
+          </div>
+        </section>
+      );
+    }
+
+    if (!activeArticle) {
+      return (
+        <section className="section" id="blog-article">
+          <div className="container" style={{ maxWidth: 780 }}>
+            <div className="card" style={{ textAlign: 'center', padding: 40 }}>
+              <h1 style={{ marginTop: 0, fontSize: '1.5rem' }}>{copy.blogNotFound || 'Article not found'}</h1>
+              <p style={{ color: 'var(--slate)' }}>
+                {copy.blogNotFoundDesc || 'This blog article may have been moved or unpublished.'}
+              </p>
+              <button type="button" className="btn btn-primary btn-sm" onClick={onBackToBlog}>
+                <ArrowLeft size={15} /> {copy.blogBackToAll || 'Back to All Articles'}
+              </button>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    const related = blogs.filter((b) => b.id !== activeArticle.id).slice(0, 3);
+
+    return (
+      <section className="section" id="blog-article">
+        <div className="container" style={{ maxWidth: 860 }}>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={onBackToBlog}
+            style={{ marginBottom: 20 }}
+          >
+            <ArrowLeft size={15} /> {copy.blogBackToAll || 'Back to All Articles'}
+          </button>
+
+          <article className="card" style={{ padding: 'clamp(20px, 4vw, 38px)' }}>
+            <span className="badge badge-amber" style={{ marginBottom: 12 }}>
+              {activeArticle.category}
+            </span>
+            <h1 style={{ margin: '0 0 12px', fontSize: 'clamp(1.6rem, 3.6vw, 2.3rem)', lineHeight: 1.25 }}>
+              {activeArticle.title}
+            </h1>
+            <div
+              style={{
+                display: 'flex',
+                gap: 16,
+                flexWrap: 'wrap',
+                fontSize: '0.84rem',
+                color: 'var(--slate)',
+                marginBottom: 22,
+                paddingBottom: 16,
+                borderBottom: '1px solid var(--border)'
+              }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <User size={14} /> {activeArticle.author}
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <Clock size={14} /> {activeArticle.read_time}
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <Calendar size={14} />{' '}
+                {new Date(activeArticle.published_at || activeArticle.created_at).toLocaleDateString('en-IN')}
+              </span>
+            </div>
+
+            {activeArticle.cover_image && (
+              <img
+                src={activeArticle.cover_image}
+                alt={activeArticle.title}
+                style={{
+                  width: '100%',
+                  maxHeight: 380,
+                  objectFit: 'cover',
+                  borderRadius: 14,
+                  marginBottom: 24,
+                  display: 'block'
+                }}
+              />
+            )}
+
+            <div
+              style={{
+                whiteSpace: 'pre-line',
+                fontSize: '1.02rem',
+                lineHeight: 1.8,
+                color: 'var(--navy)'
+              }}
+            >
+              {activeArticle.content}
+            </div>
+          </article>
+
+          {related.length > 0 && (
+            <div style={{ marginTop: 32 }}>
+              <h2 style={{ margin: '0 0 16px', fontSize: '1.35rem' }}>
+                {copy.blogMoreArticles || 'More Fluency Articles'}
+              </h2>
+              <div className="courses-grid">
+                {related.map((post) => (
+                  <article key={post.id} className="card course-card" style={{ padding: 18 }}>
+                    <div>
+                      <span className="badge badge-amber" style={{ marginBottom: 8 }}>{post.category}</span>
+                      <h3 style={{ margin: '0 0 8px', fontSize: '1.06rem' }}>{post.title}</h3>
+                      <p style={{ margin: '0 0 14px', fontSize: '0.86rem', color: 'var(--slate)' }}>{post.excerpt}</p>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => handleOpenPost(post)}
+                    >
+                      <BookOpen size={14} /> {copy.blogReadArticle || 'Read Article'}
+                    </button>
+                  </article>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+    );
+  }
 
   const categories = ['All', ...Array.from(new Set(blogs.map((b) => b.category).filter(Boolean)))];
   const filtered = blogs.filter(
@@ -30,13 +175,13 @@ export default function BlogSection({
       <div className="container">
         <div className="section-header">
           <div>
-            <div className="section-eyebrow">Fluency Journal</div>
+            <div className="section-eyebrow">{copy.blogEyebrow || 'Fluency Journal'}</div>
             <HeadingTag className="section-title">{copy.blogTitle}</HeadingTag>
             <p className="section-desc">{copy.blogDesc}</p>
           </div>
           {previewMode && onExploreMore && (
             <button type="button" className="btn btn-primary" onClick={onExploreMore}>
-              <span>Explore More</span>
+              <span>{copy.blogExploreMore || 'Explore All Articles'}</span>
               <ArrowRight size={17} />
             </button>
           )}
@@ -51,7 +196,7 @@ export default function BlogSection({
                 className={`filter-pill ${selectedCategory === cat ? 'active' : ''}`}
                 onClick={() => setSelectedCategory(cat)}
               >
-                {cat}
+                {cat === 'All' ? (copy.filterAllShort || 'All') : cat}
               </button>
             ))}
           </div>
@@ -72,7 +217,7 @@ export default function BlogSection({
           </div>
         ) : visibleBlogs.length === 0 ? (
           <div className="card" style={{ textAlign: 'center', color: 'var(--slate)' }}>
-            No blog articles published yet. Admins can publish articles from the Admin Panel.
+            {copy.blogEmpty || 'No blog articles published yet. Admins can publish articles from the Admin Panel.'}
           </div>
         ) : (
           <div className="courses-grid">
@@ -109,9 +254,9 @@ export default function BlogSection({
                   <button
                     type="button"
                     className="btn btn-outline btn-sm"
-                    onClick={() => selectArticle(post)}
+                    onClick={() => handleOpenPost(post)}
                   >
-                    <BookOpen size={14} /> Read Article
+                    <BookOpen size={14} /> {copy.blogReadArticle || 'Read Article'}
                   </button>
                 </div>
               </article>
@@ -122,51 +267,12 @@ export default function BlogSection({
         {previewMode && onExploreMore && blogs.length > 0 && (
           <div style={{ textAlign: 'center', marginTop: 28 }}>
             <button type="button" className="btn btn-navy" onClick={onExploreMore}>
-              <span>Explore More Blog Articles</span>
+              <span>{copy.blogExploreMore || 'Explore All Articles'}</span>
               <ArrowRight size={17} />
             </button>
           </div>
         )}
       </div>
-
-      {activeArticle && (
-        <div className="modal-backdrop" onClick={() => selectArticle(null)}>
-          <div className="modal-card" style={{ maxWidth: 780 }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 14 }}>
-              <div>
-                <span className="badge badge-amber" style={{ marginBottom: 8 }}>{activeArticle.category}</span>
-                <h2 style={{ margin: 0, fontSize: '1.65rem' }}>{activeArticle.title}</h2>
-                <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: '0.82rem', color: 'var(--slate)', marginTop: 8 }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                    <User size={13} /> {activeArticle.author}
-                  </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                    <Clock size={13} /> {activeArticle.read_time}
-                  </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                    <Calendar size={13} /> {new Date(activeArticle.published_at || activeArticle.created_at).toLocaleDateString('en-IN')}
-                  </span>
-                </div>
-              </div>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => selectArticle(null)}>
-                <X size={20} />
-              </button>
-            </div>
-
-            {activeArticle.cover_image && (
-              <img
-                src={activeArticle.cover_image}
-                alt={activeArticle.title}
-                style={{ width: '100%', maxHeight: 280, objectFit: 'cover', borderRadius: 12, marginBottom: 18 }}
-              />
-            )}
-
-            <div style={{ whiteSpace: 'pre-line', color: 'var(--navy)', lineHeight: 1.75, fontSize: '0.98rem' }}>
-              {activeArticle.content}
-            </div>
-          </div>
-        </div>
-      )}
     </section>
   );
 }

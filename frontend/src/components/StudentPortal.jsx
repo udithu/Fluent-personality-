@@ -331,7 +331,7 @@ export default function StudentPortal({
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 24, marginBottom: 30 }}>
           <div className="card">
             <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <CheckSquare size={20} color="var(--amber-hover)" /> Homework & Daily Checklist
+              <CheckSquare size={20} color="var(--amber-hover)" /> {copy.portalHomeworkTitle || 'Homework & Daily Checklist'}
             </h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 14 }}>
               {homeworkTasks.length === 0 ? (
@@ -470,21 +470,21 @@ export default function StudentPortal({
 
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
-              <h3 style={{ margin: 0 }}>Saved Speaking &amp; Writing Logs</h3>
+              <h3 style={{ margin: 0 }}>{copy.portalLogsTitle || 'Saved Speaking & Writing Logs'}</h3>
               <div style={{ display: 'inline-flex', gap: 6 }}>
                 <button
                   type="button"
                   className={`btn btn-sm ${logsView === 'saved' ? 'btn-navy' : 'btn-outline'}`}
                   onClick={() => setLogsView('saved')}
                 >
-                  Saved ({practiceLogs.length})
+                  {copy.portalSavedTab || 'Saved'} ({practiceLogs.length})
                 </button>
                 <button
                   type="button"
                   className={`btn btn-sm ${logsView === 'trash' ? 'btn-primary' : 'btn-outline'}`}
                   onClick={() => setLogsView('trash')}
                 >
-                  <Trash2 size={13} /> Recycle Bin ({practiceTrash.length})
+                  <Trash2 size={13} /> {copy.portalRecycleBinTab || 'Recycle Bin'} ({practiceTrash.length})
                 </button>
               </div>
             </div>

@@ -8,7 +8,7 @@ export default function MentorsSection({ copy, mentors = [], standalone = false 
       <div className="container">
         <div className="section-header">
           <div>
-            <div className="section-eyebrow">Expert Guidance</div>
+            <div className="section-eyebrow">{copy.mentorsEyebrow || 'Expert Guidance'}</div>
             <HeadingTag className="section-title">{copy.mentorsTitle}</HeadingTag>
             <p className="section-desc">{copy.mentorsDesc}</p>
           </div>
@@ -29,7 +29,7 @@ export default function MentorsSection({ copy, mentors = [], standalone = false 
                   className="badge badge-amber"
                   style={{ position: 'absolute', bottom: 12, left: 12, boxShadow: 'var(--shadow-sm)' }}
                 >
-                  <Award size={13} /> {m.experience_years} Years Experience
+                  <Award size={13} /> {m.experience_years} {copy.yearsExpLabel || 'Years Experience'}
                 </span>
               </div>
 
@@ -44,7 +44,7 @@ export default function MentorsSection({ copy, mentors = [], standalone = false 
 
                 <div style={{ borderTop: '1px dashed var(--border)', paddingTop: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ fontSize: '0.75rem', color: 'var(--slate)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                    Signature
+                    {copy.signatureLabel || 'Signature'}
                   </span>
                   <div className="mentor-signature">{m.signature_text || m.name}</div>
                 </div>

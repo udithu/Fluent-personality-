@@ -2,18 +2,21 @@ import React from 'react';
 import { ArrowRight, Award, Calendar, Flame, Trophy } from 'lucide-react';
 
 export function ParticipantAvatar({ name = '', photoUrl = '', size = 54 }) {
-  const initials = String(name || 'L')
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((s) => s[0]?.toUpperCase() || '')
-    .join('') || 'L';
+  const initials =
+    String(name || 'L')
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((s) => s[0]?.toUpperCase() || '')
+      .join('') || 'L';
 
   if (photoUrl) {
     return (
       <img
         src={photoUrl}
         alt={name}
+        loading="lazy"
+        decoding="async"
         style={{
           width: size,
           height: size,
@@ -57,6 +60,7 @@ export default function ChallengesSection({ leaderboard, copy = {}, onShowMore }
       Number(a.sort_order || 0) - Number(b.sort_order || 0) ||
       Number(a.id || 0) - Number(b.id || 0)
   );
+  // Strictly show only top 3 people on Home page in clean list layout
   const top3 = ranked.slice(0, 3);
   const totalDays = Math.max(1, Number(challenge.duration_days || 30));
 
@@ -68,29 +72,14 @@ export default function ChallengesSection({ leaderboard, copy = {}, onShowMore }
             position: 'relative',
             borderRadius: 'var(--radius-lg)',
             overflow: 'hidden',
-            background: 'linear-gradient(135deg, #0B2545 0%, #13315C 62%, #F59E0B 145%)',
+            background: 'linear-gradient(135deg, #0B2545 0%, #13315C 68%, #1E3A5F 100%)',
             border: '1px solid rgba(245, 158, 11, 0.45)',
             boxShadow: 'var(--shadow-lg)',
-            padding: '28px 24px'
+            padding: '26px 22px'
           }}
         >
-          {/* Subtle curved geometric accent */}
-          <div
-            aria-hidden="true"
-            style={{
-              position: 'absolute',
-              right: -70,
-              top: -70,
-              width: 240,
-              height: 240,
-              borderRadius: '50%',
-              background: 'rgba(245, 158, 11, 0.16)',
-              pointerEvents: 'none'
-            }}
-          />
-
           <div style={{ position: 'relative', zIndex: 1 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 14, marginBottom: 22 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 14, marginBottom: 20 }}>
               <div>
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
                   <span className="badge badge-amber" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -98,23 +87,23 @@ export default function ChallengesSection({ leaderboard, copy = {}, onShowMore }
                       <span className="live-dot-ping" />
                       <span className="live-dot-core" />
                     </span>
-                    <Trophy size={12} /> Joined Challenges Leaderboard
+                    <Trophy size={12} /> {copy.challengesTitle || 'Joined Challenges Leaderboard'}
                   </span>
                   <span style={{ fontSize: '0.78rem', color: '#FCA5A5', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-                    Live
+                    {copy.liveLabel || 'Live'}
                   </span>
                   <span style={{ fontSize: '0.8rem', color: '#E2E8F0', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                    <Calendar size={13} /> {totalDays}-Day Track
+                    <Calendar size={13} /> {totalDays}-{copy.dayTrackLabel || 'Day Track'}
                   </span>
                 </div>
-                <h2 style={{ margin: 0, color: '#FFFFFF', fontSize: 'clamp(1.45rem, 2.5vw, 2rem)' }}>
+                <h2 style={{ margin: 0, color: '#FFFFFF', fontSize: 'clamp(1.38rem, 2.5vw, 1.9rem)' }}>
                   {challenge.title}
                 </h2>
               </div>
 
-              <button type="button" className="btn btn-primary" onClick={onShowMore}>
+              <button type="button" className="btn btn-primary btn-sm" onClick={onShowMore}>
                 <span>{copy.challengesShowMore || 'View More'}</span>
-                <ArrowRight size={17} />
+                <ArrowRight size={16} />
               </button>
             </div>
 
@@ -124,76 +113,91 @@ export default function ChallengesSection({ leaderboard, copy = {}, onShowMore }
                   background: 'rgba(255, 255, 255, 0.08)',
                   border: '1px solid rgba(255, 255, 255, 0.16)',
                   borderRadius: 14,
-                  padding: 24,
+                  padding: 22,
                   color: '#E2E8F0',
                   textAlign: 'center'
                 }}
               >
-                Challenge is active! Participants added in the Admin Panel will appear here.
+                {copy.challengesEmpty || 'Challenge is active! Participants added in the Admin Panel will appear here.'}
               </div>
             ) : (
               <div
+                role="list"
+                aria-label="Top 3 Challenge Leaderboard"
                 style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
-                  gap: 16
+                  display: 'flex',
+                  flexDirection: 'column',
+                  borderRadius: 14,
+                  overflow: 'hidden',
+                  background: 'var(--white)',
+                  border: '1px solid var(--border)',
+                  boxShadow: 'var(--shadow-md)'
                 }}
               >
                 {top3.map((p, idx) => {
-                  const pct = Math.min(100, Math.round((Number(p.completed_days || 0) / totalDays) * 100));
+                  const completed = Number(p.completed_days || 0);
+                  const pct = Math.min(100, Math.round((completed / totalDays) * 100));
                   return (
                     <div
                       key={p.id}
+                      role="listitem"
                       style={{
-                        background: 'var(--white)',
-                        color: 'var(--navy)',
-                        borderRadius: 16,
-                        padding: 18,
-                        border: idx === 0 ? '2px solid var(--amber)' : '1px solid var(--border)',
-                        boxShadow: 'var(--shadow-md)',
                         display: 'flex',
-                        flexDirection: 'column',
-                        gap: 12
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 14,
+                        flexWrap: 'wrap',
+                        padding: '14px 18px',
+                        borderBottom: idx < top3.length - 1 ? '1px solid var(--border)' : 'none',
+                        background: idx === 0 ? 'rgba(245, 158, 11, 0.07)' : 'var(--white)',
+                        color: 'var(--navy)'
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                        <ParticipantAvatar name={p.name} photoUrl={p.photo_url} size={52} />
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                            <span className="badge badge-amber" style={{ fontSize: '0.72rem' }}>
-                              <Award size={11} /> #{idx + 1}
-                            </span>
-                          </div>
-                          <h3 style={{ margin: '4px 0 2px', fontSize: '1.1rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: '1 1 210px', minWidth: 0 }}>
+                        <span
+                          className="badge badge-amber"
+                          style={{
+                            minWidth: 38,
+                            justifyContent: 'center',
+                            fontWeight: 800,
+                            fontSize: '0.78rem',
+                            flexShrink: 0
+                          }}
+                        >
+                          <Award size={12} /> #{idx + 1}
+                        </span>
+                        <ParticipantAvatar name={p.name} photoUrl={p.photo_url} size={44} />
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--navy)', wordBreak: 'break-word' }}>
                             {p.name}
-                          </h3>
+                          </div>
                           <div style={{ fontSize: '0.78rem', color: 'var(--slate)' }}>{challenge.title}</div>
                         </div>
                       </div>
 
-                      <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.84rem', fontWeight: 700, marginBottom: 6 }}>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--emerald)' }}>
-                            <Flame size={14} /> {p.completed_days} / {totalDays} Days Completed
-                          </span>
-                          <span style={{ color: 'var(--amber-hover)' }}>{pct}%</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: '0 1 240px', width: '100%', maxWidth: 240 }}>
+                        <div style={{ flex: 1, height: 8, background: 'var(--cream)', borderRadius: 999, overflow: 'hidden', border: '1px solid var(--border)' }}>
+                          <div
+                            style={{
+                              width: `${pct}%`,
+                              height: '100%',
+                              background: 'linear-gradient(90deg, var(--amber) 0%, var(--emerald) 100%)',
+                              borderRadius: 999
+                            }}
+                          />
                         </div>
-                        <div style={{ height: 8, background: 'var(--border)', borderRadius: 999, overflow: 'hidden' }}>
-                          <div style={{ width: `${pct}%`, height: '100%', background: 'var(--amber)', borderRadius: 999 }} />
-                        </div>
+                        <span
+                          className="badge badge-emerald"
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0, fontSize: '0.75rem' }}
+                        >
+                          <Flame size={12} /> {completed}/{totalDays} {copy.daysLabel || 'Days'}
+                        </span>
                       </div>
                     </div>
                   );
                 })}
               </div>
             )}
-
-            <div style={{ textAlign: 'center', marginTop: 20 }}>
-              <button type="button" className="btn btn-primary" onClick={onShowMore}>
-                <span>Show More • View Full Leaderboard & Daily Progress</span>
-                <ArrowRight size={17} />
-              </button>
-            </div>
           </div>
         </div>
       </div>
