@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, Award, Calendar, Flame, Sparkles, Trophy } from 'lucide-react';
+import { ArrowRight, Award, Calendar, Check, Crown, Flame, Trophy } from 'lucide-react';
 
 export function isParticipantCompleted(participant, durationDays = 30) {
   if (!participant) return false;
@@ -28,9 +28,7 @@ export function CompletedFinisherAvatar({ name = '', photoUrl = '', size = 44, r
       .join('') || 'FP';
 
   const showImage = Boolean(photoUrl && !imgError);
-  const badgeSize = Math.max(16, Math.round(size * 0.34));
-  const framePad = Math.max(3, Math.round(size * 0.065));
-  const innerMat = Math.max(2, Math.round(size * 0.04));
+  const outerSize = size + 10;
 
   return (
     <div
@@ -38,29 +36,54 @@ export function CompletedFinisherAvatar({ name = '', photoUrl = '', size = 44, r
       aria-label={`${name} — Challenge Completed`}
       style={{
         position: 'relative',
-        width: size + (framePad + innerMat) * 2,
-        height: size + (framePad + innerMat) * 2,
-        borderRadius: '50%',
-        padding: framePad,
+        width: outerSize,
+        height: outerSize,
+        margin: '6px 2px',
+        borderRadius: 16,
+        padding: 3,
         background:
           rank === 1
-            ? 'conic-gradient(from 45deg, #F59E0B, #FDE68A, #D97706, #FBBF24, #F59E0B)'
-            : 'linear-gradient(135deg, #F59E0B 0%, #FDE68A 48%, #B45309 100%)',
+            ? 'linear-gradient(135deg, #FDE68A 0%, #F59E0B 45%, #10B981 100%)'
+            : 'linear-gradient(135deg, #F59E0B 0%, #FBBF24 55%, #0B2545 100%)',
         boxShadow:
           rank === 1
-            ? '0 0 0 2px rgba(245, 158, 11, 0.32), 0 6px 16px rgba(11, 37, 69, 0.28)'
-            : '0 0 0 2px rgba(245, 158, 11, 0.22), 0 4px 12px rgba(11, 37, 69, 0.2)',
+            ? '0 0 0 2px rgba(245, 158, 11, 0.35), 0 6px 14px rgba(11, 37, 69, 0.25)'
+            : '0 0 0 1.5px rgba(245, 158, 11, 0.28), 0 4px 10px rgba(11, 37, 69, 0.18)',
         display: 'grid',
         placeItems: 'center',
         flexShrink: 0
       }}
     >
+      {/* Royal Crown perched on top-center */}
+      <span
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          top: -10,
+          left: '50%',
+          transform: 'translateX(-50%)',
+          width: 22,
+          height: 18,
+          borderRadius: 999,
+          background: '#0B2545',
+          border: '1.5px solid #F59E0B',
+          color: '#FBBF24',
+          display: 'grid',
+          placeItems: 'center',
+          boxShadow: '0 2px 6px rgba(11, 37, 69, 0.32)',
+          zIndex: 2
+        }}
+      >
+        <Crown size={11} fill="#F59E0B" strokeWidth={2} />
+      </span>
+
+      {/* Inner Deep Navy bevel + rounded-square portrait */}
       <div
         style={{
           width: '100%',
           height: '100%',
-          borderRadius: '50%',
-          padding: innerMat,
+          borderRadius: 13,
+          padding: 2,
           background: '#0B2545',
           display: 'grid',
           placeItems: 'center',
@@ -74,14 +97,14 @@ export function CompletedFinisherAvatar({ name = '', photoUrl = '', size = 44, r
             loading="lazy"
             decoding="async"
             onError={() => setImgError(true)}
-            style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover', display: 'block' }}
+            style={{ width: '100%', height: '100%', borderRadius: 11, objectFit: 'cover', display: 'block' }}
           />
         ) : (
           <div
             style={{
               width: '100%',
               height: '100%',
-              borderRadius: '50%',
+              borderRadius: 11,
               background: 'linear-gradient(135deg, #0B2545 0%, #163A63 100%)',
               color: '#FDE68A',
               display: 'grid',
@@ -94,42 +117,33 @@ export function CompletedFinisherAvatar({ name = '', photoUrl = '', size = 44, r
           </div>
         )}
       </div>
-      <span
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          top: -2,
-          left: -2,
-          width: Math.max(14, Math.round(badgeSize * 0.72)),
-          height: Math.max(14, Math.round(badgeSize * 0.72)),
-          borderRadius: '50%',
-          background: '#F59E0B',
-          color: '#0B2545',
-          border: '2px solid #0B2545',
-          display: 'grid',
-          placeItems: 'center'
-        }}
-      >
-        <Sparkles size={Math.max(8, Math.round(badgeSize * 0.42))} strokeWidth={2.5} />
-      </span>
+
+      {/* Bottom-center verified emerald-gold ribbon pill */}
       <span
         aria-hidden="true"
         title="Challenge Completed"
         style={{
           position: 'absolute',
-          bottom: -2,
-          right: -2,
-          width: badgeSize,
-          height: badgeSize,
-          borderRadius: '50%',
-          background: 'linear-gradient(135deg, #0B2545 0%, #163A63 100%)',
-          color: '#F59E0B',
-          border: '2px solid #F59E0B',
-          display: 'grid',
-          placeItems: 'center'
+          bottom: -7,
+          left: '50%',
+          transform: 'translateX(-50%)',
+          padding: '1px 7px',
+          borderRadius: 999,
+          background: 'linear-gradient(90deg, #059669 0%, #10B981 100%)',
+          color: '#FFFFFF',
+          border: '1.5px solid #FDE68A',
+          fontSize: '0.56rem',
+          fontWeight: 800,
+          letterSpacing: '0.04em',
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 2,
+          boxShadow: '0 2px 6px rgba(11, 37, 69, 0.28)',
+          whiteSpace: 'nowrap',
+          zIndex: 2
         }}
       >
-        <Trophy size={Math.max(10, Math.round(badgeSize * 0.54))} strokeWidth={2.3} />
+        <Check size={9} strokeWidth={3} /> DONE
       </span>
     </div>
   );
@@ -241,11 +255,6 @@ export default function ChallengesSection({ leaderboard, copy = {}, onShowMore }
                   {challenge.title}
                 </h2>
               </div>
-
-              <button type="button" className="btn btn-primary btn-sm" onClick={onShowMore}>
-                <span>{copy.challengesShowMore || 'View More'}</span>
-                <ArrowRight size={16} />
-              </button>
             </div>
 
             {top3.length === 0 ? (
@@ -344,6 +353,13 @@ export default function ChallengesSection({ leaderboard, copy = {}, onShowMore }
                 })}
               </div>
             )}
+
+            <div style={{ display: 'flex', justifyContent: 'center', marginTop: 18 }}>
+              <button type="button" className="btn btn-primary btn-sm" onClick={onShowMore}>
+                <span>{copy.challengesShowMore || 'View More'}</span>
+                <ArrowRight size={16} />
+              </button>
+            </div>
           </div>
         </div>
       </div>
