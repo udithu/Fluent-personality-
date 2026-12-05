@@ -18,12 +18,27 @@ function getInitials(name) {
 export default function AdminChallengesTab({ onRefreshAll, notify }) {
   const [loading, setLoading] = useState(true);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [allChallenges, setAllChallenges] = useState([]);
+  const [selectedChallengeId, setSelectedChallengeId] = useState(null);
   const [isEnabled, setIsEnabled] = useState(false);
+  const [isCompleted, setIsCompleted] = useState(false);
   const [title, setTitle] = useState('30-Day Fluency Challenge');
+  const [description, setDescription] = useState('');
   const [startDate, setStartDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [durationDays, setDurationDays] = useState(30);
+  const [congratsEnabled, setCongratsEnabled] = useState(true);
+  const [congratsTitle, setCongratsTitle] = useState('');
+  const [congratsMessage, setCongratsMessage] = useState('');
   const [dates, setDates] = useState([]);
   const [participants, setParticipants] = useState([]);
+
+  // New Challenge Modal/Form State
+  const [showNewChallengeForm, setShowNewChallengeForm] = useState(false);
+  const [newChTitle, setNewChTitle] = useState('');
+  const [newChDesc, setNewChDesc] = useState('');
+  const [newChStart, setNewChStart] = useState(() => new Date().toISOString().slice(0, 10));
+  const [newChDays, setNewChDays] = useState(30);
+  const [creatingChallenge, setCreatingChallenge] = useState(false);
 
   // Add / Edit Participant Modal State
   const [showForm, setShowForm] = useState(false);
@@ -37,22 +52,33 @@ export default function AdminChallengesTab({ onRefreshAll, notify }) {
   const fileInputRef = useRef(null);
   const photoInputRef = useRef(null);
 
-  const loadData = async () => {
+  const applyChallengePayload = (data) => {
+    setAllChallenges(Array.isArray(data.allChallenges) ? data.allChallenges : []);
+    setIsEnabled(Boolean(data.isEnabled));
+    if (data.challenge) {
+      setSelectedChallengeId(data.challenge.id);
+      setTitle(data.challenge.title || '30-Day Fluency Challenge');
+      setDescription(data.challenge.description || '');
+      setIsCompleted(Boolean(data.challenge.is_completed));
+      setStartDate(
+        data.challenge.start_date
+          ? String(data.challenge.start_date).slice(0, 10)
+          : new Date().toISOString().slice(0, 10)
+      );
+      setDurationDays(Number(data.challenge.duration_days) || 30);
+      setCongratsEnabled(data.challenge.congrats_enabled !== false);
+      setCongratsTitle(data.challenge.congrats_title || '');
+      setCongratsMessage(data.challenge.congrats_message || '');
+    }
+    setDates(Array.isArray(data.dates) ? data.dates : []);
+    setParticipants(Array.isArray(data.participants) ? data.participants : []);
+  };
+
+  const loadData = async (targetChallengeId = selectedChallengeId) => {
     setLoading(true);
     try {
-      const data = await api.getAdminChallenge();
-      setIsEnabled(Boolean(data.isEnabled));
-      if (data.challenge) {
-        setTitle(data.challenge.title || '30-Day Fluency Challenge');
-        setStartDate(
-          data.challenge.start_date
-            ? String(data.challenge.start_date).slice(0, 10)
-            : new Date().toISOString().slice(0, 10)
-        );
-        setDurationDays(Number(data.challenge.duration_days) || 30);
-      }
-      setDates(Array.isArray(data.dates) ? data.dates : []);
-      setParticipants(Array.isArray(data.participants) ? data.participants : []);
+      const data = await api.getAdminChallenge(targetChallengeId);
+      applyChallengePayload(data);
     } catch (err) {
       notify(err.message || 'Failed to load Joined Challenges Leaderboard', 'error');
     } finally {
@@ -61,7 +87,7 @@ export default function AdminChallengesTab({ onRefreshAll, notify }) {
   };
 
   useEffect(() => {
-    loadData();
+    loadData(null);
   }, []);
 
   const handleSaveSettings = async (e, overrideEnabled) => {
@@ -69,20 +95,69 @@ export default function AdminChallengesTab({ onRefreshAll, notify }) {
     const nextEnabled = overrideEnabled !== undefined ? overrideEnabled : isEnabled;
     setSavingSettings(true);
     try {
-      const res = await api.updateChallengeSettings({
+      const payload = {
         title: title.trim() || '30-Day Fluency Challenge',
+        description: description.trim(),
         start_date: startDate,
         duration_days: Number(durationDays) || 30,
         is_enabled: nextEnabled,
-      });
-      setIsEnabled(Boolean(res.isEnabled));
-      await loadData();
-      notify('Joined Challenges settings saved!');
+        congrats_enabled: congratsEnabled,
+        congrats_title: congratsTitle.trim(),
+        congrats_message: congratsMessage.trim()
+      };
+      const res = selectedChallengeId
+        ? await api.updateChallengeById(selectedChallengeId, payload)
+        : await api.updateChallengeSettings(payload);
+      applyChallengePayload(res);
+      notify('Challenge & Congratulations settings saved to MySQL!');
       if (onRefreshAll) onRefreshAll();
     } catch (err) {
       notify(err.message || 'Failed to save settings', 'error');
     } finally {
       setSavingSettings(false);
+    }
+  };
+
+  const handleCreateChallenge = async (e) => {
+    e.preventDefault();
+    if (!newChTitle.trim()) return;
+    setCreatingChallenge(true);
+    try {
+      const res = await api.createChallenge({
+        title: newChTitle.trim(),
+        description: newChDesc.trim(),
+        start_date: newChStart,
+        duration_days: Number(newChDays) || 30,
+        is_enabled: true,
+        congrats_enabled: true
+      });
+      applyChallengePayload(res);
+      setNewChTitle('');
+      setNewChDesc('');
+      setNewChDays(30);
+      setShowNewChallengeForm(false);
+      notify('New challenge created in MySQL!');
+      if (onRefreshAll) onRefreshAll();
+    } catch (err) {
+      notify(err.message || 'Failed to create challenge', 'error');
+    } finally {
+      setCreatingChallenge(false);
+    }
+  };
+
+  const handleDeleteChallenge = async (cid, cname) => {
+    if (allChallenges.length <= 1) {
+      notify('At least one challenge must remain. Edit this challenge or add another first.', 'error');
+      return;
+    }
+    if (!window.confirm(`Delete challenge "${cname}" and all its participants permanently?`)) return;
+    try {
+      const res = await api.deleteChallengeById(cid);
+      applyChallengePayload(res);
+      notify(`Challenge "${cname}" deleted from MySQL.`);
+      if (onRefreshAll) onRefreshAll();
+    } catch (err) {
+      notify(err.message || 'Failed to delete challenge', 'error');
     }
   };
 
@@ -138,13 +213,14 @@ export default function AdminChallengesTab({ onRefreshAll, notify }) {
         notify('Participant updated!');
       } else {
         await api.addChallengeParticipant({
+          challenge_id: selectedChallengeId,
           name: formName.trim(),
           photo_url: formPhotoUrl.trim(),
         });
         notify('Participant added!');
       }
       setShowForm(false);
-      await loadData();
+      await loadData(selectedChallengeId);
       if (onRefreshAll) onRefreshAll();
     } catch (err) {
       notify(err.message || 'Failed to save participant', 'error');
@@ -279,8 +355,8 @@ export default function AdminChallengesTab({ onRefreshAll, notify }) {
         return;
       }
 
-      const res = await api.importChallengeParticipants(parsed);
-      await loadData();
+      const res = await api.importChallengeParticipants(parsed, selectedChallengeId);
+      await loadData(selectedChallengeId);
       notify(`Imported ${res.imported || parsed.length} participant(s) successfully!`);
       if (onRefreshAll) onRefreshAll();
     } catch (err) {
@@ -301,7 +377,117 @@ export default function AdminChallengesTab({ onRefreshAll, notify }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      {/* Settings & Home Visibility Card */}
+      {/* Multi-Challenge Switcher & Add / Delete Bar */}
+      <div className="admin-card" style={{ padding: '1.25rem', borderRadius: '14px', border: '1px solid var(--border-color)', background: 'var(--bg-card)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+              All Challenges ({allChallenges.length})
+            </h3>
+            <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+              Create, switch, edit, or delete multiple challenges and manage their Congratulations Banner together.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => setShowNewChallengeForm((v) => !v)}
+          >
+            <Plus size={15} /> {showNewChallengeForm ? 'Cancel' : 'Add New Challenge'}
+          </button>
+        </div>
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {allChallenges.map((ch) => {
+            const active = ch.id === selectedChallengeId;
+            return (
+              <div
+                key={ch.id}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 10px',
+                  borderRadius: 10,
+                  border: active ? '2px solid #F59E0B' : '1px solid var(--border)',
+                  background: active ? 'rgba(245, 158, 11, 0.14)' : 'var(--cream)'
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => loadData(ch.id)}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontWeight: 700,
+                    fontSize: '0.84rem',
+                    color: 'var(--navy)',
+                    padding: 0
+                  }}
+                >
+                  {ch.title} ({ch.duration_days}d • {ch.participant_count} joined)
+                </button>
+                {allChallenges.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteChallenge(ch.id, ch.title)}
+                    title="Delete challenge"
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2, display: 'inline-flex' }}
+                  >
+                    <Trash2 size={13} color="var(--rose)" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {showNewChallengeForm && (
+          <form
+            onSubmit={handleCreateChallenge}
+            style={{
+              marginTop: 14,
+              paddingTop: 14,
+              borderTop: '1px solid var(--border)',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+              gap: 10,
+              alignItems: 'end'
+            }}
+          >
+            <div>
+              <label className="label">New Challenge Title *</label>
+              <input
+                className="input"
+                required
+                value={newChTitle}
+                onChange={(e) => setNewChTitle(e.target.value)}
+                placeholder="e.g. 15-Day Confidence Sprint"
+              />
+            </div>
+            <div>
+              <label className="label">Start Date</label>
+              <input className="input" type="date" value={newChStart} onChange={(e) => setNewChStart(e.target.value)} />
+            </div>
+            <div>
+              <label className="label">Duration (Days)</label>
+              <input className="input" type="number" min={1} max={365} value={newChDays} onChange={(e) => setNewChDays(e.target.value)} />
+            </div>
+            <div>
+              <label className="label">Description (Optional)</label>
+              <input className="input" value={newChDesc} onChange={(e) => setNewChDesc(e.target.value)} placeholder="Short challenge goal..." />
+            </div>
+            <div>
+              <button type="submit" className="btn btn-navy btn-sm" disabled={creatingChallenge}>
+                <Save size={14} /> {creatingChallenge ? 'Creating...' : 'Create Challenge'}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+
+      {/* Settings & Home Visibility + Integrated Congratulations Banner Card */}
       <div className="admin-card" style={{ padding: '1.5rem', borderRadius: '14px', border: '1px solid var(--border-color)', background: 'var(--bg-card)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -383,6 +569,36 @@ export default function AdminChallengesTab({ onRefreshAll, notify }) {
               onChange={(e) => setDurationDays(e.target.value)}
               required
             />
+          </div>
+
+          <div style={{ gridColumn: '1 / -1', padding: '12px 14px', borderRadius: 10, background: 'var(--cream)', border: '1px solid var(--border)', display: 'grid', gap: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <strong style={{ fontSize: '0.88rem', color: 'var(--navy)' }}>
+                Integrated Congratulations Banner ({isCompleted ? 'Challenge Completed — Eligible to Show' : 'Auto-Shows on Completion'})
+              </strong>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={congratsEnabled}
+                  onChange={(e) => setCongratsEnabled(e.target.checked)}
+                />
+                Enable Congratulations Banner
+              </label>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+              <input
+                className="input"
+                value={congratsTitle}
+                onChange={(e) => setCongratsTitle(e.target.value)}
+                placeholder="Congratulations Banner Headline (optional)"
+              />
+              <input
+                className="input"
+                value={congratsMessage}
+                onChange={(e) => setCongratsMessage(e.target.value)}
+                placeholder="Congratulations Message (optional)"
+              />
+            </div>
           </div>
 
           <div>

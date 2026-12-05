@@ -49,38 +49,90 @@ function formatParticipant(row, validDateSet) {
   };
 }
 
-async function getOrCreateActiveChallenge() {
-  let challenge = await queryOne('SELECT * FROM challenges ORDER BY id ASC LIMIT 1');
+async function getOrCreateActiveChallenge(challengeId = null) {
+  if (challengeId) {
+    const byId = await queryOne('SELECT * FROM challenges WHERE id = ?', [Number(challengeId)]);
+    if (byId) return byId;
+  }
+  let challenge = await queryOne('SELECT * FROM challenges WHERE is_enabled = 1 ORDER BY id ASC LIMIT 1');
+  if (!challenge) {
+    challenge = await queryOne('SELECT * FROM challenges ORDER BY id ASC LIMIT 1');
+  }
   if (!challenge) {
     const today = new Date().toISOString().slice(0, 10);
     const { lastInsertRowid } = await runSql(
-      'INSERT INTO challenges (title, start_date, duration_days, is_enabled) VALUES (?, ?, ?, 0)',
-      ['30-Day English Speaking Challenge', today, 30]
+      'INSERT INTO challenges (title, description, start_date, duration_days, is_enabled, congrats_enabled) VALUES (?, ?, ?, ?, 0, 1)',
+      ['30-Day English Speaking Challenge', '', today, 30]
     );
     challenge = await queryOne('SELECT * FROM challenges WHERE id = ?', [lastInsertRowid]);
   }
   return challenge;
 }
 
-async function buildLeaderboardPayload(includeDisabled = false) {
-  const challenge = await getOrCreateActiveChallenge();
+async function listAllChallengesSummary(onlyEnabled = false) {
+  const rows = onlyEnabled
+    ? await queryAll('SELECT * FROM challenges WHERE is_enabled = 1 ORDER BY id ASC')
+    : await queryAll('SELECT * FROM challenges ORDER BY id ASC');
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const result = [];
+  for (const ch of rows) {
+    const dates = generateChallengeDates(ch.start_date, ch.duration_days);
+    const endDate = dates.length > 0 ? dates[dates.length - 1].date : '';
+    const countRow = await queryOne(
+      'SELECT COUNT(*) AS cnt FROM challenge_participants WHERE challenge_id = ?',
+      [ch.id]
+    );
+    result.push({
+      id: ch.id,
+      title: ch.title,
+      description: ch.description || '',
+      start_date: ch.start_date,
+      end_date: endDate,
+      duration_days: Number(ch.duration_days || 30),
+      is_enabled: Boolean(ch.is_enabled),
+      is_completed: Boolean(endDate && todayIso >= endDate),
+      congrats_enabled: ch.congrats_enabled !== 0,
+      congrats_title: ch.congrats_title || '',
+      congrats_message: ch.congrats_message || '',
+      participant_count: Number(countRow?.cnt || 0)
+    });
+  }
+  return result;
+}
+
+async function buildLeaderboardPayload(includeDisabled = false, challengeId = null) {
+  const challenge = await getOrCreateActiveChallenge(challengeId);
+  const allChallenges = await listAllChallengesSummary(!includeDisabled);
   const isEnabled = Boolean(challenge.is_enabled);
+  const dates = generateChallengeDates(challenge.start_date, challenge.duration_days);
+  const endDate = dates.length > 0 ? dates[dates.length - 1].date : '';
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const isCompleted = Boolean(endDate && todayIso >= endDate);
+
+  const challengeObj = {
+    id: challenge.id,
+    title: challenge.title,
+    description: challenge.description || '',
+    start_date: challenge.start_date,
+    end_date: endDate,
+    duration_days: Number(challenge.duration_days || 30),
+    is_enabled: isEnabled,
+    is_completed: isCompleted,
+    congrats_enabled: challenge.congrats_enabled !== 0,
+    congrats_title: challenge.congrats_title || '',
+    congrats_message: challenge.congrats_message || ''
+  };
+
   if (!isEnabled && !includeDisabled) {
     return {
       isEnabled: false,
-      challenge: {
-        id: challenge.id,
-        title: challenge.title,
-        start_date: challenge.start_date,
-        duration_days: Number(challenge.duration_days || 30),
-        is_enabled: false
-      },
+      challenge: challengeObj,
+      allChallenges,
       dates: [],
       participants: []
     };
   }
 
-  const dates = generateChallengeDates(challenge.start_date, challenge.duration_days);
   const validDateSet = new Set(dates.map((d) => d.date));
   const rows = await queryAll(
     'SELECT * FROM challenge_participants WHERE challenge_id = ? ORDER BY completed_days DESC, sort_order ASC, id ASC',
@@ -93,22 +145,18 @@ async function buildLeaderboardPayload(includeDisabled = false) {
 
   return {
     isEnabled,
-    challenge: {
-      id: challenge.id,
-      title: challenge.title,
-      start_date: challenge.start_date,
-      duration_days: Number(challenge.duration_days || 30),
-      is_enabled: isEnabled
-    },
+    challenge: challengeObj,
+    allChallenges,
     dates,
     participants
   };
 }
 
-// Public Leaderboard endpoint
+// Public Leaderboard endpoint (supports optional ?challengeId=)
 router.get('/leaderboard', async (req, res) => {
   try {
-    const data = await buildLeaderboardPayload(false);
+    const cid = req.query.challengeId ? Number(req.query.challengeId) : null;
+    const data = await buildLeaderboardPayload(false, cid);
     res.json(data);
   } catch (err) {
     console.error('Get leaderboard error:', err);
@@ -116,10 +164,122 @@ router.get('/leaderboard', async (req, res) => {
   }
 });
 
-// Admin: full view even when disabled
+// List all challenges
+router.get('/list', async (req, res) => {
+  try {
+    const all = req.query.all === 'true';
+    const challenges = await listAllChallengesSummary(!all);
+    res.json({ challenges });
+  } catch (err) {
+    console.error('List challenges error:', err);
+    res.status(500).json({ error: 'Failed to list challenges.' });
+  }
+});
+
+// Admin: Create a new challenge
+router.post('/list', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const {
+      title,
+      description = '',
+      start_date,
+      duration_days = 30,
+      is_enabled = true,
+      congrats_enabled = true,
+      congrats_title = '',
+      congrats_message = ''
+    } = req.body || {};
+
+    const cleanTitle = String(title || '').trim();
+    if (!cleanTitle) {
+      return res.status(400).json({ error: 'Challenge title is required.' });
+    }
+    const cleanDate = String(start_date || new Date().toISOString().slice(0, 10)).slice(0, 10);
+    const cleanDays = Math.max(1, Math.min(365, Number(duration_days || 30)));
+
+    const { lastInsertRowid } = await runSql(
+      `INSERT INTO challenges (title, description, start_date, duration_days, is_enabled, congrats_enabled, congrats_title, congrats_message)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        cleanTitle,
+        String(description || '').trim(),
+        cleanDate,
+        cleanDays,
+        is_enabled ? 1 : 0,
+        congrats_enabled ? 1 : 0,
+        String(congrats_title || '').trim(),
+        String(congrats_message || '').trim()
+      ]
+    );
+    const data = await buildLeaderboardPayload(true, lastInsertRowid);
+    res.status(201).json(data);
+  } catch (err) {
+    console.error('Create challenge error:', err);
+    res.status(500).json({ error: 'Failed to create challenge.' });
+  }
+});
+
+// Admin: Edit an existing challenge by ID
+router.put('/list/:challengeId', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const cid = Number(req.params.challengeId);
+    const existing = await queryOne('SELECT * FROM challenges WHERE id = ?', [cid]);
+    if (!existing) {
+      return res.status(404).json({ error: 'Challenge not found.' });
+    }
+    const body = req.body || {};
+    const nextTitle = body.title !== undefined ? String(body.title).trim() || existing.title : existing.title;
+    const nextDesc = body.description !== undefined ? String(body.description).trim() : (existing.description || '');
+    const nextDate = body.start_date !== undefined ? String(body.start_date).slice(0, 10) : existing.start_date;
+    const nextDays =
+      body.duration_days !== undefined ? Math.max(1, Math.min(365, Number(body.duration_days || 30))) : Number(existing.duration_days || 30);
+    const nextEnabled = body.is_enabled !== undefined ? (body.is_enabled ? 1 : 0) : existing.is_enabled;
+    const nextCongratsEnabled =
+      body.congrats_enabled !== undefined ? (body.congrats_enabled ? 1 : 0) : (existing.congrats_enabled ?? 1);
+    const nextCongratsTitle =
+      body.congrats_title !== undefined ? String(body.congrats_title).trim() : (existing.congrats_title || '');
+    const nextCongratsMessage =
+      body.congrats_message !== undefined ? String(body.congrats_message).trim() : (existing.congrats_message || '');
+
+    await runSql(
+      `UPDATE challenges
+       SET title = ?, description = ?, start_date = ?, duration_days = ?, is_enabled = ?,
+           congrats_enabled = ?, congrats_title = ?, congrats_message = ?
+       WHERE id = ?`,
+      [nextTitle, nextDesc, nextDate, nextDays, nextEnabled, nextCongratsEnabled, nextCongratsTitle, nextCongratsMessage, cid]
+    );
+
+    const data = await buildLeaderboardPayload(true, cid);
+    res.json(data);
+  } catch (err) {
+    console.error('Update challenge by ID error:', err);
+    res.status(500).json({ error: 'Failed to update challenge.' });
+  }
+});
+
+// Admin: Delete a challenge by ID
+router.delete('/list/:challengeId', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const cid = Number(req.params.challengeId);
+    const existing = await queryOne('SELECT id FROM challenges WHERE id = ?', [cid]);
+    if (!existing) {
+      return res.status(404).json({ error: 'Challenge not found.' });
+    }
+    await runSql('DELETE FROM challenge_30day_finishers WHERE challenge_id = ?', [cid]);
+    await runSql('DELETE FROM challenges WHERE id = ?', [cid]);
+    const data = await buildLeaderboardPayload(true);
+    res.json({ deleted: true, id: cid, ...data });
+  } catch (err) {
+    console.error('Delete challenge error:', err);
+    res.status(500).json({ error: 'Failed to delete challenge.' });
+  }
+});
+
+// Admin: full view even when disabled (supports ?challengeId=)
 router.get('/', requireAuth, requireAdmin, async (req, res) => {
   try {
-    const data = await buildLeaderboardPayload(true);
+    const cid = req.query.challengeId ? Number(req.query.challengeId) : null;
+    const data = await buildLeaderboardPayload(true, cid);
     res.json(data);
   } catch (err) {
     console.error('Admin get challenge error:', err);
@@ -158,11 +318,11 @@ router.put('/settings', requireAuth, requireAdmin, async (req, res) => {
   }
 });
 
-// Admin: add participant
+// Admin: add participant (supports optional challenge_id)
 router.post('/participants', requireAuth, requireAdmin, async (req, res) => {
   try {
-    const challenge = await getOrCreateActiveChallenge();
-    const { name, photo_url = '', daily_ticks = [], completed_days } = req.body || {};
+    const { challenge_id, name, photo_url = '', daily_ticks = [], completed_days } = req.body || {};
+    const challenge = await getOrCreateActiveChallenge(challenge_id || null);
     const cleanName = String(name || '').trim();
     if (!cleanName) {
       return res.status(400).json({ error: 'Participant name is required.' });
@@ -285,15 +445,15 @@ router.delete('/participants/:id', requireAuth, requireAdmin, async (req, res) =
   }
 });
 
-// Admin: bulk import from Excel/CSV
+// Admin: bulk import from Excel/CSV (supports optional challenge_id)
 router.post('/import', requireAuth, requireAdmin, async (req, res) => {
   try {
-    const { participants = [] } = req.body || {};
+    const { challenge_id, participants = [] } = req.body || {};
     if (!Array.isArray(participants) || participants.length === 0) {
       return res.status(400).json({ error: 'No participant rows provided for import.' });
     }
 
-    const challenge = await getOrCreateActiveChallenge();
+    const challenge = await getOrCreateActiveChallenge(challenge_id || null);
     const dates = generateChallengeDates(challenge.start_date, challenge.duration_days);
     const validDateSet = new Set(dates.map((d) => d.date));
 
@@ -327,27 +487,35 @@ router.post('/import', requireAuth, requireAdmin, async (req, res) => {
   }
 });
 
-// --- 30th Day Challenge Congratulations Poster & Finishers ---
-async function build30DayPosterPayload() {
+// --- Challenge Completion Congratulations Poster & Finishers (linked to challenge) ---
+async function build30DayPosterPayload(challengeId = null) {
   const settingsRows = await queryAll(
     "SELECT `key`, `value` FROM site_settings WHERE `key` IN ('challenge_30day_poster_enabled','challenge_30day_poster_title','challenge_30day_poster_message')"
   );
   const cfg = {};
   for (const r of settingsRows) cfg[r.key] = r.value;
 
-  const enabled = cfg.challenge_30day_poster_enabled !== 'false';
-  const title = cfg.challenge_30day_poster_title || 'Congratulations to Our 30-Day Challenge Finishers!';
+  const leaderboard = await buildLeaderboardPayload(true, challengeId);
+  const activeChallenge = leaderboard.challenge;
+  const globalEnabled = cfg.challenge_30day_poster_enabled !== 'false';
+  const enabled = globalEnabled && (activeChallenge?.congrats_enabled !== false);
+  const durationDays = Math.max(1, Number(activeChallenge?.duration_days || 30));
+  const title =
+    activeChallenge?.congrats_title ||
+    cfg.challenge_30day_poster_title ||
+    `Congratulations to Our ${durationDays}-Day Challenge Finishers!`;
   const message =
+    activeChallenge?.congrats_message ||
     cfg.challenge_30day_poster_message ||
-    'Every single day of practice builds unshakable confidence. Celebrating our dedicated learners who completed all 30 days!';
+    `Every single day of practice builds unshakable confidence. Celebrating our dedicated learners who completed all ${durationDays} days!`;
 
-  const manualFinishers = await queryAll(
-    'SELECT * FROM challenge_30day_finishers ORDER BY days_completed DESC, sort_order ASC, id ASC'
-  );
+  const manualFinishers = activeChallenge?.id
+    ? await queryAll(
+        'SELECT * FROM challenge_30day_finishers WHERE challenge_id = ? OR challenge_id IS NULL ORDER BY days_completed DESC, sort_order ASC, id ASC',
+        [activeChallenge.id]
+      )
+    : await queryAll('SELECT * FROM challenge_30day_finishers ORDER BY days_completed DESC, sort_order ASC, id ASC');
 
-  // Determine if the active challenge has completed its configured full duration (duration_days)
-  const leaderboard = await buildLeaderboardPayload(true);
-  const durationDays = Math.max(1, Number(leaderboard.challenge?.duration_days || 30));
   const dates = Array.isArray(leaderboard.dates) ? leaderboard.dates : [];
   const lastChallengeDate = dates.length > 0 ? dates[dates.length - 1].date : '';
   const todayIso = new Date().toISOString().slice(0, 10);
@@ -420,7 +588,8 @@ async function build30DayPosterPayload() {
 
 router.get('/finishers-poster', async (req, res) => {
   try {
-    const payload = await build30DayPosterPayload();
+    const cid = req.query.challengeId ? Number(req.query.challengeId) : null;
+    const payload = await build30DayPosterPayload(cid);
     res.json(payload);
   } catch (err) {
     console.error('Get 30-day finishers poster error:', err);

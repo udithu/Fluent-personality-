@@ -402,7 +402,12 @@ export async function initDb() {
     ['inquiries', 'forwarded_to', "VARCHAR(191) DEFAULT ''"],
     ['anonymous_complaints', 'admin_reply', 'TEXT'],
     ['anonymous_complaints', 'replied_at', 'DATETIME NULL'],
-    ['anonymous_complaints', 'replied_by', "VARCHAR(191) DEFAULT ''"]
+    ['anonymous_complaints', 'replied_by', "VARCHAR(191) DEFAULT ''"],
+    ['challenges', 'description', 'TEXT'],
+    ['challenges', 'congrats_enabled', 'TINYINT(1) NOT NULL DEFAULT 1'],
+    ['challenges', 'congrats_title', "VARCHAR(255) DEFAULT ''"],
+    ['challenges', 'congrats_message', 'TEXT'],
+    ['challenge_30day_finishers', 'challenge_id', 'INT NULL']
   ];
 
   for (const [tableName, colName, colDef] of columnMigrations) {

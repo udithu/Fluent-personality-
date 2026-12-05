@@ -165,8 +165,17 @@ export const api = {
   getPage: (slug) => request(`/pages/${slug}`),
   updatePage: (slug, payload) => request(`/admin/pages/${slug}`, { method: 'PUT', body: JSON.stringify(payload) }),
 
-  getChallengeLeaderboard: () => request('/challenges/leaderboard'),
-  getAdminChallenge: () => request('/admin/challenges'),
+  getChallengeLeaderboard: (challengeId = null) =>
+    request(`/challenges/leaderboard${challengeId ? `?challengeId=${challengeId}` : ''}`),
+  getChallengesList: (all = false) => request(`/challenges/list${all ? '?all=true' : ''}`),
+  createChallenge: (payload) =>
+    request('/admin/challenges/list', { method: 'POST', body: JSON.stringify(payload) }),
+  updateChallengeById: (id, payload) =>
+    request(`/admin/challenges/list/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteChallengeById: (id) =>
+    request(`/admin/challenges/list/${id}`, { method: 'DELETE' }),
+  getAdminChallenge: (challengeId = null) =>
+    request(`/admin/challenges${challengeId ? `?challengeId=${challengeId}` : ''}`),
   updateChallengeSettings: (payload) =>
     request('/admin/challenges/settings', { method: 'PUT', body: JSON.stringify(payload) }),
   addChallengeParticipant: (payload) =>
@@ -180,8 +189,11 @@ export const api = {
     }),
   deleteChallengeParticipant: (id) =>
     request(`/admin/challenges/participants/${id}`, { method: 'DELETE' }),
-  importChallengeParticipants: (participants) =>
-    request('/admin/challenges/import', { method: 'POST', body: JSON.stringify({ participants }) }),
+  importChallengeParticipants: (participants, challengeId = null) =>
+    request('/admin/challenges/import', {
+      method: 'POST',
+      body: JSON.stringify({ participants, ...(challengeId ? { challenge_id: challengeId } : {}) })
+    }),
 
   getFillerWords: (all = false) => request(`/filler-words${all ? '?all=true' : ''}`),
   addFillerWord: (payload) => request('/admin/filler-words', { method: 'POST', body: JSON.stringify(payload) }),
@@ -197,7 +209,8 @@ export const api = {
     request(`/admin/complaints/${id}/reply`, { method: 'PUT', body: JSON.stringify({ reply }) }),
   deleteComplaint: (id) => request(`/admin/complaints/${id}`, { method: 'DELETE' }),
 
-  get30DayPoster: () => request('/challenges/finishers-poster'),
+  get30DayPoster: (challengeId = null) =>
+    request(`/challenges/finishers-poster${challengeId ? `?challengeId=${challengeId}` : ''}`),
   update30DayPosterSettings: (payload) =>
     request('/admin/challenges/finishers-poster/settings', { method: 'PUT', body: JSON.stringify(payload) }),
   sync30DayFinishers: () =>
