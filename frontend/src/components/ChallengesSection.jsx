@@ -35,112 +35,110 @@ export function CompletedFinisherAvatar({ name = '', photoUrl = '', size = 44, r
       className="fp-finisher-frame"
       aria-label={`${name} — Challenge Completed`}
       style={{
-        position: 'relative',
-        width: outerSize,
-        height: outerSize,
-        margin: '6px 2px',
-        borderRadius: 16,
-        padding: 3,
-        background:
-          rank === 1
-            ? 'linear-gradient(135deg, #FDE68A 0%, #F59E0B 45%, #10B981 100%)'
-            : 'linear-gradient(135deg, #F59E0B 0%, #FBBF24 55%, #0B2545 100%)',
-        boxShadow:
-          rank === 1
-            ? '0 0 0 2px rgba(245, 158, 11, 0.35), 0 6px 14px rgba(11, 37, 69, 0.25)'
-            : '0 0 0 1.5px rgba(245, 158, 11, 0.28), 0 4px 10px rgba(11, 37, 69, 0.18)',
-        display: 'grid',
-        placeItems: 'center',
+        display: 'inline-flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: 3,
         flexShrink: 0
       }}
     >
-      {/* Royal Crown perched on top-center */}
+      {/* Royal Crown cleanly above the frame (zero overlap with photo) */}
       <span
         aria-hidden="true"
         style={{
-          position: 'absolute',
-          top: -10,
-          left: '50%',
-          transform: 'translateX(-50%)',
           width: 22,
-          height: 18,
+          height: 16,
           borderRadius: 999,
           background: '#0B2545',
           border: '1.5px solid #F59E0B',
           color: '#FBBF24',
           display: 'grid',
           placeItems: 'center',
-          boxShadow: '0 2px 6px rgba(11, 37, 69, 0.32)',
-          zIndex: 2
+          boxShadow: '0 2px 5px rgba(11, 37, 69, 0.25)'
         }}
       >
-        <Crown size={11} fill="#F59E0B" strokeWidth={2} />
+        <Crown size={10} fill="#F59E0B" strokeWidth={2} />
       </span>
 
-      {/* Inner Deep Navy bevel + rounded-square portrait */}
+      {/* Beveled Golden-Emerald Photo Frame (100% unobstructed photo) */}
       <div
         style={{
-          width: '100%',
-          height: '100%',
-          borderRadius: 13,
-          padding: 2,
-          background: '#0B2545',
+          width: outerSize,
+          height: outerSize,
+          borderRadius: 14,
+          padding: 3,
+          background:
+            rank === 1
+              ? 'linear-gradient(135deg, #FDE68A 0%, #F59E0B 45%, #10B981 100%)'
+              : 'linear-gradient(135deg, #F59E0B 0%, #FBBF24 55%, #0B2545 100%)',
+          boxShadow:
+            rank === 1
+              ? '0 0 0 2px rgba(245, 158, 11, 0.35), 0 4px 12px rgba(11, 37, 69, 0.22)'
+              : '0 0 0 1.5px rgba(245, 158, 11, 0.28), 0 3px 8px rgba(11, 37, 69, 0.16)',
           display: 'grid',
-          placeItems: 'center',
-          overflow: 'hidden'
+          placeItems: 'center'
         }}
       >
-        {showImage ? (
-          <img
-            src={photoUrl}
-            alt={name}
-            loading="lazy"
-            decoding="async"
-            onError={() => setImgError(true)}
-            style={{ width: '100%', height: '100%', borderRadius: 11, objectFit: 'cover', display: 'block' }}
-          />
-        ) : (
-          <div
-            style={{
-              width: '100%',
-              height: '100%',
-              borderRadius: 11,
-              background: 'linear-gradient(135deg, #0B2545 0%, #163A63 100%)',
-              color: '#FDE68A',
-              display: 'grid',
-              placeItems: 'center',
-              fontWeight: 800,
-              fontSize: Math.max(12, Math.round(size * 0.34))
-            }}
-          >
-            {initials}
-          </div>
-        )}
+        <div
+          style={{
+            width: '100%',
+            height: '100%',
+            borderRadius: 11,
+            padding: 2,
+            background: '#0B2545',
+            display: 'grid',
+            placeItems: 'center',
+            overflow: 'hidden'
+          }}
+        >
+          {showImage ? (
+            <img
+              src={photoUrl}
+              alt={name}
+              loading="lazy"
+              decoding="async"
+              onError={() => setImgError(true)}
+              style={{ width: '100%', height: '100%', borderRadius: 9, objectFit: 'cover', display: 'block' }}
+            />
+          ) : (
+            <div
+              style={{
+                width: '100%',
+                height: '100%',
+                borderRadius: 9,
+                background: 'linear-gradient(135deg, #0B2545 0%, #163A63 100%)',
+                color: '#FDE68A',
+                display: 'grid',
+                placeItems: 'center',
+                fontWeight: 800,
+                fontSize: Math.max(12, Math.round(size * 0.34))
+              }}
+            >
+              {initials}
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Bottom-center verified emerald-gold ribbon pill */}
+      {/* Verified emerald-gold pill cleanly below the frame (zero overlap with photo) */}
       <span
         aria-hidden="true"
         title="Challenge Completed"
         style={{
-          position: 'absolute',
-          bottom: -7,
-          left: '50%',
-          transform: 'translateX(-50%)',
           padding: '1px 7px',
           borderRadius: 999,
           background: 'linear-gradient(90deg, #059669 0%, #10B981 100%)',
           color: '#FFFFFF',
-          border: '1.5px solid #FDE68A',
+          border: '1px solid #FDE68A',
           fontSize: '0.56rem',
           fontWeight: 800,
           letterSpacing: '0.04em',
           display: 'inline-flex',
           alignItems: 'center',
           gap: 2,
-          boxShadow: '0 2px 6px rgba(11, 37, 69, 0.28)',
+          boxShadow: '0 2px 5px rgba(11, 37, 69, 0.22)',
           whiteSpace: 'nowrap',
-          zIndex: 2
+          lineHeight: 1.3
         }}
       >
         <Check size={9} strokeWidth={3} /> DONE
