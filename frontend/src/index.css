@@ -171,7 +171,6 @@ html {
   scroll-behavior: smooth;
   overflow-x: clip;
   max-width: 100%;
-  overscroll-behavior-y: contain;
 }
 
 body {
@@ -183,7 +182,6 @@ body {
   overflow-x: clip;
   max-width: 100%;
   min-height: 100dvh;
-  overscroll-behavior-y: contain;
   -webkit-font-smoothing: antialiased;
 }
 
