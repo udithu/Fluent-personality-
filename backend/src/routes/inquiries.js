@@ -1,6 +1,7 @@
 import express from 'express';
 import { queryAll, queryOne, runSql } from '../db.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
+import { sendInquiryForwardEmail } from '../services/emailService.js';
 
 const router = express.Router();
 
@@ -34,9 +35,39 @@ router.post('/', async (req, res) => {
       ]
     );
 
-    const created = await queryOne('SELECT * FROM inquiries WHERE id = ?', [lastInsertRowid]);
+    let created = await queryOne('SELECT * FROM inquiries WHERE id = ?', [lastInsertRowid]);
+
+    // Auto-forward inquiry to Admin-configured forward email if enabled
+    let forwardResult = { sent: false, mode: 'disabled' };
+    try {
+      const cfgRows = await queryAll(
+        "SELECT `key`, `value` FROM site_settings WHERE `key` IN ('inquiry_forward_enabled', 'inquiry_forward_email')"
+      );
+      const cfg = {};
+      for (const r of cfgRows) cfg[r.key] = r.value;
+      const forwardEnabled = cfg.inquiry_forward_enabled === 'true';
+      const forwardTo = String(cfg.inquiry_forward_email || '').trim();
+      if (forwardEnabled && forwardTo) {
+        forwardResult = await sendInquiryForwardEmail({ inquiry: created, forwardTo });
+        const statusLabel = forwardResult.sent
+          ? 'sent'
+          : forwardResult.mode === 'smtp_not_configured'
+          ? 'smtp_not_configured'
+          : `failed: ${forwardResult.error || forwardResult.mode}`;
+        await runSql('UPDATE inquiries SET forward_status = ?, forwarded_to = ? WHERE id = ?', [
+          statusLabel.slice(0, 64),
+          forwardTo.slice(0, 191),
+          created.id
+        ]);
+        created = await queryOne('SELECT * FROM inquiries WHERE id = ?', [created.id]);
+      }
+    } catch (fwdErr) {
+      console.error('Inquiry forward warning:', fwdErr);
+    }
+
     res.status(201).json({
       inquiry: created,
+      forwardNotification: forwardResult,
       message:
         inquiry_type === 'quick_join'
           ? 'Thank you! Our admission counselor will call you shortly to help you join your batch.'

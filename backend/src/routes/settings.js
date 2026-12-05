@@ -27,6 +27,14 @@ async function formatSettings() {
     tagline: raw.tagline || 'Think Better, Speak Better, Become Better.',
     logo_url: raw.logo_url || '/logo.jpg',
     support_email: raw.support_email || 'support@fluentpersonality.com',
+    inquiry_forward_email: raw.inquiry_forward_email || '',
+    inquiry_forward_enabled: raw.inquiry_forward_enabled === 'true',
+    challenge_30day_poster_enabled: raw.challenge_30day_poster_enabled !== 'false',
+    challenge_30day_poster_title:
+      raw.challenge_30day_poster_title || 'Congratulations to Our 30-Day Challenge Finishers!',
+    challenge_30day_poster_message:
+      raw.challenge_30day_poster_message ||
+      'Every single day of practice builds unshakable confidence. Celebrating our dedicated learners who completed all 30 days!',
     trained_students_count: Number(raw.trained_students_count || 18500),
     announcement_active: raw.announcement_active === 'true',
     announcement_text: raw.announcement_text || '',
@@ -72,6 +80,11 @@ router.put('/', requireAuth, requireAdmin, async (req, res) => {
       'tagline',
       'logo_url',
       'support_email',
+      'inquiry_forward_email',
+      'inquiry_forward_enabled',
+      'challenge_30day_poster_enabled',
+      'challenge_30day_poster_title',
+      'challenge_30day_poster_message',
       'trained_students_count',
       'announcement_active',
       'announcement_text',

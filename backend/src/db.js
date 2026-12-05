@@ -352,6 +352,34 @@ export async function initDb() {
       sort_order INT NOT NULL DEFAULT 0,
       created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       CONSTRAINT fk_cp_challenge FOREIGN KEY (challenge_id) REFERENCES challenges(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+    `CREATE TABLE IF NOT EXISTS filler_words (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      word VARCHAR(128) NOT NULL UNIQUE,
+      is_active TINYINT(1) NOT NULL DEFAULT 1,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+    `CREATE TABLE IF NOT EXISTS anonymous_complaints (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      category VARCHAR(128) NOT NULL DEFAULT 'General',
+      message TEXT NOT NULL,
+      status VARCHAR(32) NOT NULL DEFAULT 'Open',
+      closed_at DATETIME NULL,
+      closed_by VARCHAR(191) DEFAULT '',
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+    `CREATE TABLE IF NOT EXISTS challenge_30day_finishers (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      name VARCHAR(191) NOT NULL,
+      photo_url LONGTEXT,
+      note VARCHAR(255) DEFAULT 'Completed all 30 days with unstoppable consistency!',
+      days_completed INT NOT NULL DEFAULT 30,
+      participant_id INT NULL,
+      sort_order INT NOT NULL DEFAULT 0,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
   ];
 
@@ -368,7 +396,10 @@ export async function initDb() {
     ['courses', 'course_links_json', 'LONGTEXT'],
     ['courses', 'course_images_json', 'LONGTEXT'],
     ['courses', 'course_videos_json', 'LONGTEXT'],
-    ['enrollments', 'certificate_allowed', 'TINYINT(1) NOT NULL DEFAULT 0']
+    ['enrollments', 'certificate_allowed', 'TINYINT(1) NOT NULL DEFAULT 0'],
+    ['practice_logs', 'deleted_at', 'DATETIME NULL'],
+    ['inquiries', 'forward_status', "VARCHAR(64) DEFAULT ''"],
+    ['inquiries', 'forwarded_to', "VARCHAR(191) DEFAULT ''"]
   ];
 
   for (const [tableName, colName, colDef] of columnMigrations) {
@@ -378,6 +409,35 @@ export async function initDb() {
     );
     if (cols.length === 0) {
       await dbPool.query(`ALTER TABLE \`${tableName}\` ADD COLUMN \`${colName}\` ${colDef}`);
+    }
+  }
+
+  // Seed default filler words if empty
+  const [fwCount] = await dbPool.query('SELECT COUNT(*) AS cnt FROM filler_words');
+  if (Number(fwCount[0]?.cnt || 0) === 0) {
+    const defaults = [
+      'at the end of the day',
+      'you know',
+      'i mean',
+      'kind of',
+      'sort of',
+      'um',
+      'uh',
+      'er',
+      'ah',
+      'like',
+      'actually',
+      'basically',
+      'literally',
+      'so',
+      'well',
+      'right',
+      'okay',
+      'hmm',
+      'mhm'
+    ];
+    for (const w of defaults) {
+      await dbPool.query('INSERT IGNORE INTO filler_words (word, is_active) VALUES (?, 1)', [w]);
     }
   }
 

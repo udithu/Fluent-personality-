@@ -76,15 +76,12 @@ const VOCAB_CARDS = [
   }
 ];
 
-const MULTI_WORD_FILLERS = [
+const DEFAULT_FILLER_WORDS = [
   'at the end of the day',
   'you know',
   'i mean',
   'kind of',
-  'sort of'
-];
-
-const SINGLE_WORD_FILLERS = [
+  'sort of',
   'um',
   'uh',
   'er',
@@ -101,31 +98,33 @@ const SINGLE_WORD_FILLERS = [
   'mhm'
 ];
 
-function analyzeFillerWords(rawText) {
+function escapeRegExp(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function analyzeFillerWords(rawText, fillerList = DEFAULT_FILLER_WORDS) {
   const text = String(rawText || '').trim();
   if (!text) return { total: 0, breakdown: [] };
 
+  const normalizedList = Array.from(
+    new Set(
+      (Array.isArray(fillerList) && fillerList.length > 0 ? fillerList : DEFAULT_FILLER_WORDS)
+        .map((w) => String(typeof w === 'string' ? w : w?.word || '').trim().toLowerCase())
+        .filter(Boolean)
+    )
+  ).sort((a, b) => b.length - a.length); // match longer multi-word phrases first
+
   const counts = {};
-  let remaining = text.toLowerCase();
+  let remaining = ` ${text.toLowerCase()} `;
 
-  for (const phrase of MULTI_WORD_FILLERS) {
-    const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const re = new RegExp(`(?<![a-z0-9-])${escaped}(?![a-z0-9-])`, 'gi');
-    remaining = remaining.replace(re, (m) => {
-      const key = m.toLowerCase();
-      counts[key] = (counts[key] || 0) + 1;
-      return ' ';
+  for (const phrase of normalizedList) {
+    const escaped = escapeRegExp(phrase);
+    // Safe word/phrase boundary regex compatible with all mobile browsers & WebViews
+    const re = new RegExp(`(^|[^a-z0-9-])(${escaped})(?=$|[^a-z0-9-])`, 'gi');
+    remaining = remaining.replace(re, (full, prefix) => {
+      counts[phrase] = (counts[phrase] || 0) + 1;
+      return `${prefix} `;
     });
-  }
-
-  const singleRe = new RegExp(
-    `(?<![a-z0-9-])(${SINGLE_WORD_FILLERS.join('|')})(?![a-z0-9-])`,
-    'gi'
-  );
-  const singleMatches = remaining.match(singleRe) || [];
-  for (const m of singleMatches) {
-    const key = m.toLowerCase();
-    counts[key] = (counts[key] || 0) + 1;
   }
 
   const breakdown = Object.entries(counts)
@@ -140,6 +139,7 @@ export default function PracticeLab({
   user,
   vocabCards = [],
   speakingTopics = [],
+  fillerWords = [],
   masteredWords = [],
   onMasteredChange,
   onRequireAuth,
@@ -148,6 +148,27 @@ export default function PracticeLab({
 }) {
   const HeadingTag = standalone ? 'h1' : 'h2';
   const [tab, setTab] = useState('speaking');
+  const [liveFillerWords, setLiveFillerWords] = useState(DEFAULT_FILLER_WORDS);
+
+  useEffect(() => {
+    if (Array.isArray(fillerWords) && fillerWords.length > 0) {
+      setLiveFillerWords(fillerWords.map((f) => (typeof f === 'string' ? f : f.word)).filter(Boolean));
+      return;
+    }
+    let active = true;
+    api
+      .getFillerWords(false)
+      .then((res) => {
+        if (active && Array.isArray(res?.fillerWords) && res.fillerWords.length > 0) {
+          setLiveFillerWords(res.fillerWords.map((f) => f.word).filter(Boolean));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [fillerWords]);
+
   const activeTopics =
     Array.isArray(speakingTopics) && speakingTopics.length > 0
       ? speakingTopics.map((t) => t.topic)
@@ -224,58 +245,93 @@ export default function PracticeLab({
   const startSpeechRecognition = () => {
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) {
-      setSpeechNotice('Live transcript unavailable on this browser—type or paste your transcript below to check filler words.');
-      return;
+      setSpeechNotice('Live speech-to-text is not supported by this mobile browser. Try Chrome/Safari or type/paste your transcript below.');
+      return false;
     }
     setSpeechNotice('');
     try {
+      const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
       const rec = new SpeechRec();
-      rec.continuous = true;
+      // On Android Chrome, continuous=false with auto-restart avoids duplicated chunks & audio lockups
+      rec.continuous = !isMobile;
       rec.interimResults = true;
+      rec.maxAlternatives = 1;
       rec.lang = 'en-IN';
       finalTranscriptRef.current = latestNotesRef.current.trim();
+
       rec.onresult = (event) => {
-        let finalChunk = '';
-        let interimChunk = '';
-        for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        let sessionFinal = '';
+        let sessionInterim = '';
+        // Rebuild full session transcript from index 0 to prevent Android Chrome duplication
+        for (let i = 0; i < event.results.length; i += 1) {
           const res = event.results[i];
+          const chunk = res[0]?.transcript || '';
           if (res.isFinal) {
-            finalChunk += res[0].transcript + ' ';
+            sessionFinal += chunk + ' ';
           } else {
-            interimChunk += res[0].transcript + ' ';
+            sessionInterim += chunk + ' ';
           }
         }
-        if (finalChunk.trim()) {
-          finalTranscriptRef.current = [finalTranscriptRef.current.trim(), finalChunk.trim()]
-            .filter(Boolean)
-            .join(' ');
-        }
-        const combined = [finalTranscriptRef.current.trim(), interimChunk.trim()]
+        const combined = [
+          finalTranscriptRef.current.trim(),
+          sessionFinal.trim(),
+          sessionInterim.trim()
+        ]
           .filter(Boolean)
-          .join(' ');
+          .join(' ')
+          .replace(/\s+/g, ' ');
         latestNotesRef.current = combined;
         setSpokenNotes(combined);
       };
+
       rec.onerror = (event) => {
-        if (event?.error && event.error !== 'no-speech' && event.error !== 'aborted') {
-          setSpeechNotice('Live transcript unavailable on this browser—type or paste your transcript below to check filler words.');
+        const errCode = event?.error;
+        if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
+          setSpeechNotice('Microphone permission blocked. Allow mic access in browser settings or type your transcript below.');
+          recordingRef.current = false;
+        } else if (errCode === 'audio-capture') {
+          setSpeechNotice('Microphone is busy in another app. Close other mic apps or type your transcript below.');
+        } else if (errCode && errCode !== 'no-speech' && errCode !== 'aborted') {
+          setSpeechNotice('Live transcript paused on this browser—type or paste your transcript below to check filler words.');
         }
       };
+
       rec.onend = () => {
         if (recordingRef.current && recognitionRef.current === rec) {
+          // Commit latest transcript as the base before restarting next utterance
           finalTranscriptRef.current = latestNotesRef.current.trim();
-          try {
-            rec.start();
-          } catch {
-            // ignore restart error
-          }
+          setTimeout(() => {
+            if (!recordingRef.current || recognitionRef.current !== rec) return;
+            try {
+              rec.start();
+            } catch {
+              // ignore restart error
+            }
+          }, isMobile ? 120 : 50);
         }
       };
+
       recognitionRef.current = rec;
       rec.start();
+      return true;
     } catch {
       setSpeechNotice('Live transcript unavailable on this browser—type or paste your transcript below to check filler words.');
+      return false;
     }
+  };
+
+  const startTimer = () => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          stopRecording();
+          return 0;
+        }
+        return prev - 1;
+      });
+      setElapsedSec((prev) => prev + 1);
+    }, 1000);
   };
 
   const startRecording = async () => {
@@ -286,9 +342,29 @@ export default function PracticeLab({
     setElapsedSec(0);
     setSecondsLeft(60);
     recordingRef.current = true;
+    setRecording(true);
+    startTimer();
+
+    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+    // Start SpeechRecognition synchronously inside the user tap gesture (critical for mobile browsers!)
+    const speechStarted = startSpeechRecognition();
+
+    // On mobile browsers, simultaneous MediaRecorder locks the hardware mic and breaks SpeechRecognition.
+    // Run MediaRecorder on desktop, or on mobile only if SpeechRecognition isn't available.
+    if (isMobile && speechStarted) {
+      return;
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      return;
+    }
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!recordingRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       const mr = new MediaRecorder(stream);
       chunksRef.current = [];
       mr.ondataavailable = (e) => {
@@ -309,32 +385,10 @@ export default function PracticeLab({
       };
       mediaRecorderRef.current = mr;
       mr.start();
-      setRecording(true);
-      startSpeechRecognition();
-
-      timerRef.current = setInterval(() => {
-        setSecondsLeft((prev) => {
-          if (prev <= 1) {
-            stopRecording();
-            return 0;
-          }
-          return prev - 1;
-        });
-        setElapsedSec((prev) => prev + 1);
-      }, 1000);
-    } catch (err) {
-      setSpeakStatus('Microphone access denied or unavailable. You can still run the 60s timer & log your reflection below.');
-      setRecording(true);
-      timerRef.current = setInterval(() => {
-        setSecondsLeft((prev) => {
-          if (prev <= 1) {
-            stopRecording();
-            return 0;
-          }
-          return prev - 1;
-        });
-        setElapsedSec((prev) => prev + 1);
-      }, 1000);
+    } catch {
+      if (!speechStarted) {
+        setSpeakStatus('Microphone access denied or unavailable. You can still run the 60s timer & log your reflection below.');
+      }
     }
   };
 
@@ -363,7 +417,7 @@ export default function PracticeLab({
 
   // Compute speaking metrics dynamically on every transcript/notes or timer update
   const noteWords = spokenNotes.trim() ? spokenNotes.trim().split(/\s+/).length : 0;
-  const fillerAnalysis = analyzeFillerWords(spokenNotes);
+  const fillerAnalysis = analyzeFillerWords(spokenNotes, liveFillerWords);
   const fillerCount = fillerAnalysis.total;
   const durationUsed = elapsedSec > 0 ? elapsedSec : Math.max(0, 60 - secondsLeft);
   const wpmBaseSec = durationUsed > 0 ? durationUsed : Math.max(5, Math.round(noteWords / 2));

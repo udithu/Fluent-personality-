@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { Award, CheckSquare, ExternalLink, Flame, LogOut, Mic, PenTool, Snowflake } from 'lucide-react';
+import { Award, Check, CheckSquare, Edit3, ExternalLink, Flame, LogOut, Mic, PenTool, RotateCcw, Snowflake, Trash2, X } from 'lucide-react';
 import { api } from '../api';
 import CertificateModal from './CertificateModal';
 
 export default function StudentPortal({
   user,
   progress,
-  practiceLogs,
+  practiceLogs = [],
+  practiceTrash = [],
   orders,
   settings,
   onOpenAuth,
@@ -16,6 +17,9 @@ export default function StudentPortal({
 }) {
   const [certCourse, setCertCourse] = useState(null);
   const [newTaskTitle, setNewTaskTitle] = useState('');
+  const [editingTaskId, setEditingTaskId] = useState(null);
+  const [editingTaskTitle, setEditingTaskTitle] = useState('');
+  const [logsView, setLogsView] = useState('saved'); // 'saved' | 'trash'
 
   if (!user) {
     return (
@@ -62,6 +66,60 @@ export default function StudentPortal({
       onRefreshProgress();
     } catch (err) {
       console.error(err);
+    }
+  };
+
+  const handleSaveTaskEdit = async (taskId) => {
+    if (!editingTaskTitle.trim()) return;
+    try {
+      await api.updateHomeworkTask(taskId, { title: editingTaskTitle.trim() });
+      setEditingTaskId(null);
+      setEditingTaskTitle('');
+      onRefreshProgress();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleDeleteTask = async (taskId) => {
+    if (!window.confirm('Delete this checklist / homework item?')) return;
+    try {
+      await api.deleteHomeworkTask(taskId);
+      if (editingTaskId === taskId) {
+        setEditingTaskId(null);
+        setEditingTaskTitle('');
+      }
+      onRefreshProgress();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleMoveLogToBin = async (logId) => {
+    try {
+      await api.deletePracticeLog(logId);
+      onRefreshProgress();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleRestoreLog = async (logId) => {
+    try {
+      await api.restorePracticeLog(logId);
+      onRefreshProgress();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handlePermanentDeleteLog = async (logId) => {
+    if (!window.confirm('Permanently delete this item? This cannot be undone.')) return;
+    try {
+      await api.permanentDeletePracticeLog(logId);
+      onRefreshProgress();
+    } catch (err) {
+      alert(err.message);
     }
   };
 
@@ -274,17 +332,128 @@ export default function StudentPortal({
               <CheckSquare size={20} color="var(--amber-hover)" /> Homework & Daily Checklist
             </h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 14 }}>
-              {homeworkTasks.map((task) => (
-                <label
-                  key={task.task_key}
-                  style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: 10, borderRadius: 10, background: 'var(--cream)', cursor: 'pointer' }}
-                >
-                  <input type="checkbox" checked={Boolean(task.completed)} onChange={() => handleToggleHomework(task)} style={{ marginTop: 3 }} />
-                  <span style={{ fontSize: '0.9rem', textDecoration: task.completed ? 'line-through' : 'none', color: task.completed ? 'var(--slate)' : 'var(--navy)' }}>
-                    {task.title}
-                  </span>
-                </label>
-              ))}
+              {homeworkTasks.length === 0 ? (
+                <p style={{ color: 'var(--slate)', fontSize: '0.88rem', margin: 0 }}>
+                  No checklist or homework items yet. Add your first daily fluency goal below!
+                </p>
+              ) : (
+                homeworkTasks.map((task) => {
+                  const isEditing = editingTaskId === task.id;
+                  return (
+                    <div
+                      key={task.id || task.task_key}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                        padding: 10,
+                        borderRadius: 10,
+                        background: 'var(--cream)',
+                        border: '1px solid var(--border)'
+                      }}
+                    >
+                      {isEditing ? (
+                        <div style={{ display: 'flex', gap: 6, flex: 1, alignItems: 'center' }}>
+                          <input
+                            className="input"
+                            value={editingTaskTitle}
+                            onChange={(e) => setEditingTaskTitle(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleSaveTaskEdit(task.id);
+                              } else if (e.key === 'Escape') {
+                                setEditingTaskId(null);
+                                setEditingTaskTitle('');
+                              }
+                            }}
+                            autoFocus
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            onClick={() => handleSaveTaskEdit(task.id)}
+                            aria-label="Save task"
+                            title="Save"
+                          >
+                            <Check size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => {
+                              setEditingTaskId(null);
+                              setEditingTaskTitle('');
+                            }}
+                            aria-label="Cancel edit"
+                            title="Cancel"
+                          >
+                            <X size={14} />
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <label
+                            style={{
+                              display: 'flex',
+                              alignItems: 'flex-start',
+                              gap: 10,
+                              cursor: 'pointer',
+                              flex: 1,
+                              minWidth: 0
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={Boolean(task.completed)}
+                              onChange={() => handleToggleHomework(task)}
+                              style={{ marginTop: 3, flexShrink: 0 }}
+                            />
+                            <span
+                              style={{
+                                fontSize: '0.9rem',
+                                textDecoration: task.completed ? 'line-through' : 'none',
+                                color: task.completed ? 'var(--slate)' : 'var(--navy)',
+                                wordBreak: 'break-word'
+                              }}
+                            >
+                              {task.title}
+                            </span>
+                          </label>
+                          {task.id && (
+                            <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                style={{ padding: '4px 6px' }}
+                                title="Edit task"
+                                aria-label="Edit task"
+                                onClick={() => {
+                                  setEditingTaskId(task.id);
+                                  setEditingTaskTitle(task.title);
+                                }}
+                              >
+                                <Edit3 size={14} color="var(--navy)" />
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                style={{ padding: '4px 6px' }}
+                                title="Delete task"
+                                aria-label="Delete task"
+                                onClick={() => handleDeleteTask(task.id)}
+                              >
+                                <Trash2 size={14} color="var(--rose)" />
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  );
+                })
+              )}
             </div>
             <form onSubmit={handleAddTask} style={{ display: 'flex', gap: 8 }}>
               <input
@@ -298,25 +467,97 @@ export default function StudentPortal({
           </div>
 
           <div className="card">
-            <h3 style={{ marginTop: 0 }}>Saved Speaking & Writing Logs</h3>
-            {practiceLogs.length === 0 ? (
-              <p style={{ color: 'var(--slate)', fontSize: '0.9rem' }}>No practice logs saved yet. Visit the Practice Lab to record or write!</p>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+              <h3 style={{ margin: 0 }}>Saved Speaking &amp; Writing Logs</h3>
+              <div style={{ display: 'inline-flex', gap: 6 }}>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${logsView === 'saved' ? 'btn-navy' : 'btn-outline'}`}
+                  onClick={() => setLogsView('saved')}
+                >
+                  Saved ({practiceLogs.length})
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${logsView === 'trash' ? 'btn-primary' : 'btn-outline'}`}
+                  onClick={() => setLogsView('trash')}
+                >
+                  <Trash2 size={13} /> Recycle Bin ({practiceTrash.length})
+                </button>
+              </div>
+            </div>
+
+            {logsView === 'saved' ? (
+              practiceLogs.length === 0 ? (
+                <p style={{ color: 'var(--slate)', fontSize: '0.9rem' }}>
+                  No practice logs saved yet. Visit the Practice Lab to record or write!
+                </p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: 340, overflowY: 'auto' }}>
+                  {practiceLogs.map((log) => (
+                    <div key={log.id} style={{ padding: 12, borderRadius: 10, background: 'var(--cream)', border: '1px solid var(--border)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                        <span className={`badge ${log.type === 'speaking' ? 'badge-amber' : 'badge-navy'}`}>
+                          {log.type === 'speaking' ? <Mic size={12} /> : <PenTool size={12} />}
+                          {log.type.toUpperCase()}
+                        </span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <span style={{ fontSize: '0.75rem', color: 'var(--slate)' }}>
+                            {new Date(log.created_at).toLocaleDateString('en-IN')}
+                          </span>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            style={{ padding: '4px 6px' }}
+                            title="Move to Recycle Bin"
+                            aria-label="Move to Recycle Bin"
+                            onClick={() => handleMoveLogToBin(log.id)}
+                          >
+                            <Trash2 size={14} color="var(--rose)" />
+                          </button>
+                        </div>
+                      </div>
+                      <div style={{ fontWeight: 700, fontSize: '0.86rem', marginBottom: 4 }}>{log.prompt}</div>
+                      <div style={{ fontSize: '0.84rem', color: 'var(--slate)' }}>{log.content.slice(0, 140)}{log.content.length > 140 ? '...' : ''}</div>
+                      {log.audio_data && <audio controls src={log.audio_data} style={{ width: '100%', marginTop: 8, height: 34 }} />}
+                    </div>
+                  ))}
+                </div>
+              )
+            ) : practiceTrash.length === 0 ? (
+              <p style={{ color: 'var(--slate)', fontSize: '0.9rem' }}>
+                Recycle Bin is empty. Deleted speaking &amp; writing logs appear here before permanent removal.
+              </p>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: 320, overflowY: 'auto' }}>
-                {practiceLogs.map((log) => (
-                  <div key={log.id} style={{ padding: 12, borderRadius: 10, background: 'var(--cream)', border: '1px solid var(--border)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: 340, overflowY: 'auto' }}>
+                {practiceTrash.map((log) => (
+                  <div key={log.id} style={{ padding: 12, borderRadius: 10, background: 'var(--cream)', border: '1px dashed var(--border)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
                       <span className={`badge ${log.type === 'speaking' ? 'badge-amber' : 'badge-navy'}`}>
                         {log.type === 'speaking' ? <Mic size={12} /> : <PenTool size={12} />}
                         {log.type.toUpperCase()}
                       </span>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--slate)' }}>
-                        {new Date(log.created_at).toLocaleDateString('en-IN')}
-                      </span>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          style={{ padding: '4px 8px', fontSize: '0.76rem' }}
+                          onClick={() => handleRestoreLog(log.id)}
+                        >
+                          <RotateCcw size={13} /> Restore
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          style={{ padding: '4px 8px', fontSize: '0.76rem', background: 'var(--rose)', color: '#fff' }}
+                          onClick={() => handlePermanentDeleteLog(log.id)}
+                        >
+                          <Trash2 size={13} /> Delete Forever
+                        </button>
+                      </div>
                     </div>
                     <div style={{ fontWeight: 700, fontSize: '0.86rem', marginBottom: 4 }}>{log.prompt}</div>
                     <div style={{ fontSize: '0.84rem', color: 'var(--slate)' }}>{log.content.slice(0, 140)}{log.content.length > 140 ? '...' : ''}</div>
-                    {log.audio_data && <audio controls src={log.audio_data} style={{ width: '100%', marginTop: 8, height: 34 }} />}
                   </div>
                 ))}
               </div>

@@ -327,4 +327,203 @@ router.post('/import', requireAuth, requireAdmin, async (req, res) => {
   }
 });
 
+// --- 30th Day Challenge Congratulations Poster & Finishers ---
+async function build30DayPosterPayload() {
+  const settingsRows = await queryAll(
+    "SELECT `key`, `value` FROM site_settings WHERE `key` IN ('challenge_30day_poster_enabled','challenge_30day_poster_title','challenge_30day_poster_message')"
+  );
+  const cfg = {};
+  for (const r of settingsRows) cfg[r.key] = r.value;
+
+  const enabled = cfg.challenge_30day_poster_enabled !== 'false';
+  const title = cfg.challenge_30day_poster_title || 'Congratulations to Our 30-Day Challenge Finishers!';
+  const message =
+    cfg.challenge_30day_poster_message ||
+    'Every single day of practice builds unshakable confidence. Celebrating our dedicated learners who completed all 30 days!';
+
+  const manualFinishers = await queryAll(
+    'SELECT * FROM challenge_30day_finishers ORDER BY sort_order ASC, id ASC'
+  );
+
+  // Auto-include any challenge participants who reached 30+ completed days
+  const leaderboard = await buildLeaderboardPayload(true);
+  const auto30 = (leaderboard.participants || []).filter((p) => Number(p.completed_days || 0) >= 30);
+
+  const merged = [...manualFinishers.map((f) => ({
+    id: f.id,
+    name: f.name,
+    photo_url: f.photo_url || '',
+    note: f.note || 'Completed all 30 days with unstoppable consistency!',
+    days_completed: Number(f.days_completed || 30),
+    participant_id: f.participant_id || null,
+    is_manual: true
+  }))];
+
+  const existingNames = new Set(merged.map((m) => m.name.trim().toLowerCase()));
+  const existingPartIds = new Set(merged.filter((m) => m.participant_id).map((m) => Number(m.participant_id)));
+
+  for (const p of auto30) {
+    if (!existingPartIds.has(Number(p.id)) && !existingNames.has(p.name.trim().toLowerCase())) {
+      merged.push({
+        id: `auto-${p.id}`,
+        name: p.name,
+        photo_url: p.photo_url || '',
+        note: 'Completed all 30 days of the speaking challenge!',
+        days_completed: Number(p.completed_days || 30),
+        participant_id: p.id,
+        is_manual: false
+      });
+    }
+  }
+
+  const closestParticipants = (leaderboard.participants || [])
+    .filter((p) => Number(p.completed_days || 0) > 0 && Number(p.completed_days || 0) < 30)
+    .sort((a, b) => b.completed_days - a.completed_days)
+    .slice(0, 3)
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      photo_url: p.photo_url || '',
+      completed_days: Number(p.completed_days || 0)
+    }));
+
+  return {
+    enabled,
+    title,
+    message,
+    finishers: merged,
+    manualFinishers,
+    closestParticipants
+  };
+}
+
+router.get('/finishers-poster', async (req, res) => {
+  try {
+    const payload = await build30DayPosterPayload();
+    res.json(payload);
+  } catch (err) {
+    console.error('Get 30-day finishers poster error:', err);
+    res.status(500).json({ error: 'Failed to load 30-day finishers poster.' });
+  }
+});
+
+router.put('/finishers-poster/settings', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const { enabled, title, message } = req.body || {};
+    const pairs = [];
+    if (enabled !== undefined) pairs.push(['challenge_30day_poster_enabled', String(Boolean(enabled))]);
+    if (title !== undefined) pairs.push(['challenge_30day_poster_title', String(title).trim()]);
+    if (message !== undefined) pairs.push(['challenge_30day_poster_message', String(message).trim()]);
+
+    for (const [k, v] of pairs) {
+      await runSql(
+        'INSERT INTO site_settings (`key`, `value`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)',
+        [k, v]
+      );
+    }
+    res.json(await build30DayPosterPayload());
+  } catch (err) {
+    console.error('Update 30-day poster settings error:', err);
+    res.status(500).json({ error: 'Failed to update 30-day poster settings.' });
+  }
+});
+
+router.post('/finishers-poster/sync', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const leaderboard = await buildLeaderboardPayload(true);
+    const qualified = (leaderboard.participants || []).filter((p) => Number(p.completed_days || 0) >= 30);
+    let addedCount = 0;
+    for (const p of qualified) {
+      const exists = await queryOne(
+        'SELECT id FROM challenge_30day_finishers WHERE participant_id = ? OR LOWER(name) = ?',
+        [p.id, p.name.trim().toLowerCase()]
+      );
+      if (!exists) {
+        await runSql(
+          `INSERT INTO challenge_30day_finishers (name, photo_url, note, days_completed, participant_id)
+           VALUES (?, ?, ?, ?, ?)`,
+          [
+            p.name.trim(),
+            p.photo_url || '',
+            'Completed all 30 days with unstoppable consistency!',
+            Number(p.completed_days || 30),
+            p.id
+          ]
+        );
+        addedCount += 1;
+      }
+    }
+    res.json({ synced: true, addedCount, ...(await build30DayPosterPayload()) });
+  } catch (err) {
+    console.error('Sync 30-day finishers error:', err);
+    res.status(500).json({ error: 'Failed to sync 30-day finishers.' });
+  }
+});
+
+router.post('/finishers-poster/finishers', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const { name, photo_url = '', note = '', days_completed = 30 } = req.body || {};
+    const cleanName = String(name || '').trim();
+    if (!cleanName) {
+      return res.status(400).json({ error: 'Finisher name is required.' });
+    }
+    const { lastInsertRowid } = await runSql(
+      `INSERT INTO challenge_30day_finishers (name, photo_url, note, days_completed)
+       VALUES (?, ?, ?, ?)`,
+      [
+        cleanName,
+        String(photo_url || '').trim(),
+        String(note || '').trim() || 'Completed all 30 days with unstoppable consistency!',
+        Math.max(1, Number(days_completed || 30))
+      ]
+    );
+    const created = await queryOne('SELECT * FROM challenge_30day_finishers WHERE id = ?', [lastInsertRowid]);
+    res.status(201).json({ finisher: created, ...(await build30DayPosterPayload()) });
+  } catch (err) {
+    console.error('Add 30-day finisher error:', err);
+    res.status(500).json({ error: 'Failed to add finisher.' });
+  }
+});
+
+router.put('/finishers-poster/finishers/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = await queryOne('SELECT * FROM challenge_30day_finishers WHERE id = ?', [id]);
+    if (!existing) {
+      return res.status(404).json({ error: 'Finisher entry not found.' });
+    }
+    const nextName = req.body?.name !== undefined ? String(req.body.name).trim() : existing.name;
+    if (!nextName) return res.status(400).json({ error: 'Finisher name cannot be empty.' });
+    const nextPhoto = req.body?.photo_url !== undefined ? String(req.body.photo_url).trim() : existing.photo_url;
+    const nextNote = req.body?.note !== undefined ? String(req.body.note).trim() : existing.note;
+    const nextDays =
+      req.body?.days_completed !== undefined ? Math.max(1, Number(req.body.days_completed)) : existing.days_completed;
+
+    await runSql(
+      'UPDATE challenge_30day_finishers SET name = ?, photo_url = ?, note = ?, days_completed = ? WHERE id = ?',
+      [nextName, nextPhoto, nextNote, nextDays, id]
+    );
+    const updated = await queryOne('SELECT * FROM challenge_30day_finishers WHERE id = ?', [id]);
+    res.json({ finisher: updated, ...(await build30DayPosterPayload()) });
+  } catch (err) {
+    console.error('Update 30-day finisher error:', err);
+    res.status(500).json({ error: 'Failed to update finisher.' });
+  }
+});
+
+router.delete('/finishers-poster/finishers/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = await queryOne('SELECT id FROM challenge_30day_finishers WHERE id = ?', [id]);
+    if (!existing) {
+      return res.status(404).json({ error: 'Finisher entry not found.' });
+    }
+    await runSql('DELETE FROM challenge_30day_finishers WHERE id = ?', [id]);
+    res.json({ deleted: true, id, ...(await build30DayPosterPayload()) });
+  } catch (err) {
+    console.error('Delete 30-day finisher error:', err);
+    res.status(500).json({ error: 'Failed to delete finisher.' });
+  }
+});
+
 export default router;

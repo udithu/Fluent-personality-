@@ -7,14 +7,20 @@ const router = express.Router();
 router.get('/', requireAuth, async (req, res) => {
   try {
     const logs = await queryAll(
-      'SELECT id, type, prompt, content, metrics_json, audio_data, created_at FROM practice_logs WHERE user_id = ? ORDER BY id DESC LIMIT 30',
+      'SELECT id, type, prompt, content, metrics_json, audio_data, created_at, deleted_at FROM practice_logs WHERE user_id = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT 50',
       [req.user.id]
     );
+    const trash = await queryAll(
+      'SELECT id, type, prompt, content, metrics_json, audio_data, created_at, deleted_at FROM practice_logs WHERE user_id = ? AND deleted_at IS NOT NULL ORDER BY deleted_at DESC LIMIT 50',
+      [req.user.id]
+    );
+    const mapRow = (l) => ({
+      ...l,
+      metrics: JSON.parse(l.metrics_json || '{}')
+    });
     res.json({
-      logs: logs.map((l) => ({
-        ...l,
-        metrics: JSON.parse(l.metrics_json || '{}')
-      }))
+      logs: logs.map(mapRow),
+      trash: trash.map(mapRow)
     });
   } catch (err) {
     console.error('Get practice logs error:', err);
@@ -51,6 +57,69 @@ router.post('/', requireAuth, async (req, res) => {
   } catch (err) {
     console.error('Save practice log error:', err);
     res.status(500).json({ error: 'Failed to save practice session.' });
+  }
+});
+
+// Soft-delete: move speaking/writing log to Recycle Bin
+router.delete('/:id', requireAuth, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = await queryOne(
+      'SELECT id FROM practice_logs WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
+      [id, req.user.id]
+    );
+    if (!existing) {
+      return res.status(404).json({ error: 'Practice log not found.' });
+    }
+    await runSql('UPDATE practice_logs SET deleted_at = NOW() WHERE id = ? AND user_id = ?', [
+      id,
+      req.user.id
+    ]);
+    res.json({ ok: true, movedToRecycleBin: true, id });
+  } catch (err) {
+    console.error('Move practice log to recycle bin error:', err);
+    res.status(500).json({ error: 'Failed to move item to Recycle Bin.' });
+  }
+});
+
+// Restore from Recycle Bin
+router.post('/:id/restore', requireAuth, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = await queryOne(
+      'SELECT id FROM practice_logs WHERE id = ? AND user_id = ? AND deleted_at IS NOT NULL',
+      [id, req.user.id]
+    );
+    if (!existing) {
+      return res.status(404).json({ error: 'Recycle Bin item not found.' });
+    }
+    await runSql('UPDATE practice_logs SET deleted_at = NULL WHERE id = ? AND user_id = ?', [
+      id,
+      req.user.id
+    ]);
+    res.json({ ok: true, restored: true, id });
+  } catch (err) {
+    console.error('Restore practice log error:', err);
+    res.status(500).json({ error: 'Failed to restore item from Recycle Bin.' });
+  }
+});
+
+// Permanent delete from Recycle Bin
+router.delete('/:id/permanent', requireAuth, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = await queryOne(
+      'SELECT id FROM practice_logs WHERE id = ? AND user_id = ?',
+      [id, req.user.id]
+    );
+    if (!existing) {
+      return res.status(404).json({ error: 'Practice log not found.' });
+    }
+    await runSql('DELETE FROM practice_logs WHERE id = ? AND user_id = ?', [id, req.user.id]);
+    res.json({ ok: true, permanentlyDeleted: true, id });
+  } catch (err) {
+    console.error('Permanent delete practice log error:', err);
+    res.status(500).json({ error: 'Failed to permanently delete item.' });
   }
 });
 

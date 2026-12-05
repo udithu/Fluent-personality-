@@ -28,6 +28,8 @@ import binRoutes from './routes/bin.js';
 import ghostchatRoutes from './routes/ghostchat.js';
 import pagesRoutes from './routes/pages.js';
 import challengesRoutes from './routes/challenges.js';
+import fillerWordsRoutes from './routes/fillerWords.js';
+import complaintsRoutes from './routes/complaints.js';
 
 dotenv.config();
 
@@ -98,6 +100,10 @@ app.use('/api/pages', pagesRoutes);
 app.use('/api/admin/pages', pagesRoutes);
 app.use('/api/challenges', challengesRoutes);
 app.use('/api/admin/challenges', challengesRoutes);
+app.use('/api/filler-words', fillerWordsRoutes);
+app.use('/api/admin/filler-words', fillerWordsRoutes);
+app.use('/api/complaints', complaintsRoutes);
+app.use('/api/admin/complaints', complaintsRoutes);
 
 app.use('/api/*', (req, res) => {
   res.status(404).json({ error: `API route not found: ${req.method} ${req.originalUrl}` });

@@ -109,10 +109,17 @@ export const api = {
     request('/progress/vocab', { method: 'POST', body: JSON.stringify({ word, mastered }) }),
   toggleHomework: (taskKey, title, completed) =>
     request('/progress/homework', { method: 'POST', body: JSON.stringify({ taskKey, title, completed }) }),
+  updateHomeworkTask: (id, payload) =>
+    request(`/progress/homework/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteHomeworkTask: (id) =>
+    request(`/progress/homework/${id}`, { method: 'DELETE' }),
   useStreakFreeze: () => request('/progress/streak-freeze', { method: 'POST' }),
 
   getPracticeLogs: () => request('/practice'),
   savePracticeLog: (payload) => request('/practice', { method: 'POST', body: JSON.stringify(payload) }),
+  deletePracticeLog: (id) => request(`/practice/${id}`, { method: 'DELETE' }),
+  restorePracticeLog: (id) => request(`/practice/${id}/restore`, { method: 'POST' }),
+  permanentDeletePracticeLog: (id) => request(`/practice/${id}/permanent`, { method: 'DELETE' }),
 
   getQuizQuestions: () => request('/quiz/questions'),
   addQuizQuestion: (payload) => request('/quiz/questions', { method: 'POST', body: JSON.stringify(payload) }),
@@ -174,5 +181,29 @@ export const api = {
   deleteChallengeParticipant: (id) =>
     request(`/admin/challenges/participants/${id}`, { method: 'DELETE' }),
   importChallengeParticipants: (participants) =>
-    request('/admin/challenges/import', { method: 'POST', body: JSON.stringify({ participants }) })
+    request('/admin/challenges/import', { method: 'POST', body: JSON.stringify({ participants }) }),
+
+  getFillerWords: (all = false) => request(`/filler-words${all ? '?all=true' : ''}`),
+  addFillerWord: (payload) => request('/admin/filler-words', { method: 'POST', body: JSON.stringify(payload) }),
+  updateFillerWord: (id, payload) =>
+    request(`/admin/filler-words/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteFillerWord: (id) => request(`/admin/filler-words/${id}`, { method: 'DELETE' }),
+
+  submitComplaint: (payload) => request('/complaints', { method: 'POST', body: JSON.stringify(payload) }),
+  getComplaints: () => request('/admin/complaints'),
+  closeComplaint: (id, status = 'Closed') =>
+    request(`/admin/complaints/${id}/close`, { method: 'PUT', body: JSON.stringify({ status }) }),
+  deleteComplaint: (id) => request(`/admin/complaints/${id}`, { method: 'DELETE' }),
+
+  get30DayPoster: () => request('/challenges/finishers-poster'),
+  update30DayPosterSettings: (payload) =>
+    request('/admin/challenges/finishers-poster/settings', { method: 'PUT', body: JSON.stringify(payload) }),
+  sync30DayFinishers: () =>
+    request('/admin/challenges/finishers-poster/sync', { method: 'POST' }),
+  add30DayFinisher: (payload) =>
+    request('/admin/challenges/finishers-poster/finishers', { method: 'POST', body: JSON.stringify(payload) }),
+  update30DayFinisher: (id, payload) =>
+    request(`/admin/challenges/finishers-poster/finishers/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  delete30DayFinisher: (id) =>
+    request(`/admin/challenges/finishers-poster/finishers/${id}`, { method: 'DELETE' })
 };

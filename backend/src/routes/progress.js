@@ -151,20 +151,66 @@ router.post('/homework', requireAuth, async (req, res) => {
       String(taskKey)
     ]);
     if (existing) {
-      await runSql('UPDATE homework_tasks SET completed = ?, updated_at = NOW() WHERE id = ?', [
+      await runSql('UPDATE homework_tasks SET completed = ?, title = COALESCE(?, title), updated_at = NOW() WHERE id = ?', [
         completed ? 1 : 0,
+        title ? String(title).trim() : null,
         existing.id
       ]);
+      const updated = await queryOne('SELECT id, task_key, title, completed FROM homework_tasks WHERE id = ?', [existing.id]);
+      return res.json({ ok: true, task: updated });
     } else {
-      await runSql(
+      const { lastInsertRowid } = await runSql(
         'INSERT INTO homework_tasks (user_id, course_id, task_key, title, completed) VALUES (?, 0, ?, ?, ?)',
-        [req.user.id, String(taskKey), String(title || taskKey), completed ? 1 : 0]
+        [req.user.id, String(taskKey), String(title || taskKey).trim(), completed ? 1 : 0]
       );
+      const created = await queryOne('SELECT id, task_key, title, completed FROM homework_tasks WHERE id = ?', [lastInsertRowid]);
+      return res.json({ ok: true, task: created });
     }
-    res.json({ ok: true });
   } catch (err) {
     console.error('Update homework error:', err);
     res.status(500).json({ error: 'Failed to update homework task.' });
+  }
+});
+
+router.put('/homework/:id', requireAuth, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = await queryOne('SELECT * FROM homework_tasks WHERE id = ? AND user_id = ?', [id, req.user.id]);
+    if (!existing) {
+      return res.status(404).json({ error: 'Checklist / homework item not found.' });
+    }
+    const nextTitle =
+      req.body?.title !== undefined ? String(req.body.title).trim() : existing.title;
+    if (!nextTitle) {
+      return res.status(400).json({ error: 'Task title cannot be empty.' });
+    }
+    const nextCompleted =
+      req.body?.completed !== undefined ? (req.body.completed ? 1 : 0) : existing.completed;
+
+    await runSql(
+      'UPDATE homework_tasks SET title = ?, completed = ?, updated_at = NOW() WHERE id = ? AND user_id = ?',
+      [nextTitle, nextCompleted, id, req.user.id]
+    );
+    const updated = await queryOne('SELECT id, task_key, title, completed FROM homework_tasks WHERE id = ?', [id]);
+    res.json({ ok: true, task: updated });
+  } catch (err) {
+    console.error('Edit homework error:', err);
+    res.status(500).json({ error: 'Failed to edit checklist / homework item.' });
+  }
+});
+
+router.delete('/homework/:id', requireAuth, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = await queryOne('SELECT id FROM homework_tasks WHERE id = ? AND user_id = ?', [id, req.user.id]);
+    if (!existing) {
+      return res.status(404).json({ error: 'Checklist / homework item not found.' });
+    }
+    await runSql('DELETE FROM homework_tasks WHERE id = ? AND user_id = ?', [id, req.user.id]);
+    res.json({ ok: true, deleted: true, id });
+  } catch (err) {
+    console.error('Delete homework error:', err);
+    res.status(500).json({ error: 'Failed to delete checklist / homework item.' });
   }
 });
 

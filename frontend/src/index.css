@@ -1168,8 +1168,28 @@ button, input, select, textarea {
     grid-template-columns: 1fr;
   }
   .hero-metrics {
-    grid-template-columns: 1fr !important;
-    gap: 12px;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px;
+    padding-top: 16px;
+  }
+  .hero-metrics > div {
+    min-width: 0;
+  }
+  .hero-metric-val {
+    font-size: clamp(0.98rem, 4.1vw, 1.28rem) !important;
+    line-height: 1.2;
+    gap: 4px !important;
+    white-space: nowrap;
+  }
+  .hero-metric-val svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+  }
+  .hero-metric-label {
+    font-size: 0.7rem !important;
+    line-height: 1.25;
+    word-break: break-word;
   }
   .header-inner {
     min-height: 64px;

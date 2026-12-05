@@ -134,3 +134,77 @@ export async function sendPurchaseConfirmationEmail({ user, order }) {
     return { sent: false, mode: 'error', error: err.message };
   }
 }
+
+export async function sendInquiryForwardEmail({ inquiry, forwardTo }) {
+  const to = String(forwardTo || '').trim();
+  if (!to) {
+    return { sent: false, mode: 'no_forward_email', to: '' };
+  }
+
+  const label = inquiry.inquiry_type === 'quick_join' ? 'Direct Batch Join Request' : 'Website Inquiry';
+  const subject = `[Fluent Personality] New ${label} from ${inquiry.name || inquiry.phone}`;
+  const html = `
+    <div style="font-family:Arial,sans-serif;background:#FAF8F5;padding:24px;color:#0B2545;">
+      <div style="max-width:600px;margin:0 auto;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;overflow:hidden;">
+        <div style="background:#0B2545;color:#FFFFFF;padding:20px 24px;">
+          <h2 style="margin:0;font-size:18px;color:#F59E0B;">New ${label}</h2>
+          <p style="margin:4px 0 0;font-size:12px;color:#CBD5E1;">Forwarded automatically from Fluent Personality Admin</p>
+        </div>
+        <div style="padding:22px 24px;font-size:14px;line-height:1.6;">
+          <p><strong>Name:</strong> ${inquiry.name || '—'}</p>
+          <p><strong>Phone:</strong> ${inquiry.phone || '—'}</p>
+          <p><strong>Email:</strong> ${inquiry.email || '—'}</p>
+          ${inquiry.course_interest ? `<p><strong>Course Interest:</strong> ${inquiry.course_interest}</p>` : ''}
+          ${inquiry.subject ? `<p><strong>Subject:</strong> ${inquiry.subject}</p>` : ''}
+          ${inquiry.message ? `<p><strong>Message:</strong><br/>${String(inquiry.message).replace(/\n/g, '<br/>')}</p>` : ''}
+        </div>
+      </div>
+    </div>
+  `;
+
+  const cfg = await getStoredEmailConfig();
+  const hasSmtp = Boolean(cfg.host && cfg.user && cfg.pass);
+  const refTag = `INQ-${inquiry.id || Date.now()}`;
+
+  if (!hasSmtp) {
+    console.log(`[Email Service - Sandbox Inquiry Forward] To: ${to} | Subject: ${subject}`);
+    await runSql(
+      'INSERT INTO email_logs (to_email, subject, order_number, status) VALUES (?, ?, ?, ?)',
+      [to, subject, refTag, 'smtp_not_configured']
+    );
+    return { sent: false, mode: 'smtp_not_configured', to, subject };
+  }
+
+  try {
+    const transporter = nodemailer.createTransport({
+      host: cfg.host,
+      port: cfg.port,
+      secure: cfg.port === 465,
+      auth: {
+        user: cfg.user,
+        pass: cfg.pass
+      }
+    });
+
+    await transporter.sendMail({
+      from: cfg.from || `"Fluent Personality" <${cfg.user}>`,
+      to,
+      replyTo: inquiry.email || undefined,
+      subject,
+      html
+    });
+
+    await runSql(
+      'INSERT INTO email_logs (to_email, subject, order_number, status) VALUES (?, ?, ?, ?)',
+      [to, subject, refTag, 'smtp_sent']
+    );
+    return { sent: true, mode: 'smtp_sent', to, subject };
+  } catch (err) {
+    console.error('Inquiry forward SMTP error:', err);
+    await runSql(
+      'INSERT INTO email_logs (to_email, subject, order_number, status) VALUES (?, ?, ?, ?)',
+      [to, subject, refTag, `failed: ${err.message}`]
+    );
+    return { sent: false, mode: 'error', to, error: err.message };
+  }
+}

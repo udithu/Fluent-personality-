@@ -33,6 +33,7 @@ import {
 import { api } from '../api';
 import AdminExtraTabs from './AdminExtraTabs';
 import AdminChallengesTab from './AdminChallengesTab';
+import AdminNewFeatureTabs, { InquiryForwardSettingsBox } from './AdminNewFeatureTabs';
 
 function readFileAsDataUrl(file, cb) {
   if (!file) return;
@@ -867,6 +868,15 @@ export default function AdminPanel({
           </button>
           <button type="button" className={`tab-btn ${tab === 'challenges' ? 'active' : ''}`} onClick={() => setTab('challenges')}>
             <Trophy size={15} /> Joined Challenges
+          </button>
+          <button type="button" className={`tab-btn ${tab === 'finishers_30day' ? 'active' : ''}`} onClick={() => setTab('finishers_30day')}>
+            <Award size={15} /> 30-Day Finishers
+          </button>
+          <button type="button" className={`tab-btn ${tab === 'filler_words' ? 'active' : ''}`} onClick={() => setTab('filler_words')}>
+            <Mic size={15} /> Filler Words
+          </button>
+          <button type="button" className={`tab-btn ${tab === 'complaints' ? 'active' : ''}`} onClick={() => setTab('complaints')}>
+            <MessageCircle size={15} /> Complaints
           </button>
           <button type="button" className={`tab-btn ${tab === 'pages' ? 'active' : ''}`} onClick={() => setTab('pages')}>
             <FileText size={15} /> Pages / Legal CMS
@@ -2025,6 +2035,7 @@ export default function AdminPanel({
         {tab === 'inquiries' && (
           <div className="card">
             <h3 style={{ marginTop: 0 }}>Contact Inquiries & Phone Quick-Join Requests</h3>
+            <InquiryForwardSettingsBox settings={settings} onRefreshAll={onRefreshAll} notify={notify} />
             <div className="table-wrap">
               <table className="data-table">
                 <thead>
@@ -2032,6 +2043,7 @@ export default function AdminPanel({
                     <th>Type</th>
                     <th>Name & Phone</th>
                     <th>Course / Message</th>
+                    <th>Email Forward</th>
                     <th>Status</th>
                   </tr>
                 </thead>
@@ -2050,6 +2062,28 @@ export default function AdminPanel({
                       <td style={{ fontSize: '0.85rem' }}>
                         <strong>{inq.course_interest || inq.subject || 'General'}</strong><br />
                         {inq.message}
+                      </td>
+                      <td style={{ fontSize: '0.78rem' }}>
+                        {inq.forward_status ? (
+                          <div>
+                            <span
+                              className={`badge ${
+                                inq.forward_status === 'sent' ? 'badge-emerald' : 'badge-amber'
+                              }`}
+                            >
+                              {inq.forward_status === 'sent'
+                                ? 'Forwarded'
+                                : inq.forward_status === 'smtp_not_configured'
+                                ? 'Needs SMTP'
+                                : inq.forward_status}
+                            </span>
+                            {inq.forwarded_to && (
+                              <div style={{ color: 'var(--slate)', marginTop: 2 }}>{inq.forwarded_to}</div>
+                            )}
+                          </div>
+                        ) : (
+                          <span style={{ color: 'var(--slate)' }}>—</span>
+                        )}
                       </td>
                       <td>
                         <select
@@ -2076,6 +2110,7 @@ export default function AdminPanel({
 
         <AdminExtraTabs tab={tab} onRefreshAll={onRefreshAll} notify={notify} />
         {tab === 'challenges' && <AdminChallengesTab onRefreshAll={onRefreshAll} notify={notify} />}
+        <AdminNewFeatureTabs tab={tab} onRefreshAll={onRefreshAll} notify={notify} />
       </div>
     </section>
   );

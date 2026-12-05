@@ -23,6 +23,8 @@ import GhostChatRoom from './components/GhostChatRoom';
 import SpeakingMaterialPage from './components/SpeakingMaterialPage';
 import ChallengesSection from './components/ChallengesSection';
 import ChallengesLeaderboardPage from './components/ChallengesLeaderboardPage';
+import AnonymousComplaintSection from './components/AnonymousComplaintSection';
+import Challenge30DayPoster from './components/Challenge30DayPoster';
 import SeoHead, {
   buildBlogPostingSchema,
   buildCoursesSchema,
@@ -75,6 +77,8 @@ export default function App() {
   const [vocabulary, setVocabulary] = useState([]);
   const [blogs, setBlogs] = useState([]);
   const [challengeLeaderboard, setChallengeLeaderboard] = useState(null);
+  const [poster30Day, setPoster30Day] = useState(null);
+  const [fillerWords, setFillerWords] = useState([]);
   const [settings, setSettings] = useState({
     brand_name: 'Fluent Personality',
     tagline: 'Think Better, Speak Better, Become Better.',
@@ -111,6 +115,7 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [progress, setProgress] = useState(null);
   const [practiceLogs, setPracticeLogs] = useState([]);
+  const [practiceTrash, setPracticeTrash] = useState([]);
   const [orders, setOrders] = useState([]);
   const [toast, setToast] = useState('');
   const [activeBlogArticle, setActiveBlogArticle] = useState(null);
@@ -137,7 +142,7 @@ export default function App() {
 
   const loadPublicData = useCallback(async () => {
     try {
-      const [cRes, sRes, mRes, vRes, gRes, vocRes, bRes, catRes, topRes, quizRes, chalRes] = await Promise.all([
+      const [cRes, sRes, mRes, vRes, gRes, vocRes, bRes, catRes, topRes, quizRes, chalRes, posterRes, fwRes] = await Promise.all([
         api.getCourses(),
         api.getSettings(),
         api.getMentors(),
@@ -148,7 +153,9 @@ export default function App() {
         api.getCategories().catch(() => ({ categories: [] })),
         api.getTopics().catch(() => ({ topics: [] })),
         api.getQuizQuestions().catch(() => ({ questions: [] })),
-        api.getChallengeLeaderboard().catch(() => null)
+        api.getChallengeLeaderboard().catch(() => null),
+        api.get30DayPoster().catch(() => null),
+        api.getFillerWords(false).catch(() => ({ fillerWords: [] }))
       ]);
       setCourses(cRes.courses || []);
       if (sRes.settings) setSettings((prev) => ({ ...prev, ...sRes.settings }));
@@ -161,6 +168,8 @@ export default function App() {
       setSpeakingTopics(topRes.topics || []);
       setQuizQuestions(quizRes.questions || []);
       setChallengeLeaderboard(chalRes);
+      setPoster30Day(posterRes);
+      setFillerWords(fwRes?.fillerWords || []);
     } catch (err) {
       console.error('Failed to load site data:', err);
     } finally {
@@ -181,6 +190,7 @@ export default function App() {
       ]);
       setProgress(progRes);
       setPracticeLogs(pracRes.logs || []);
+      setPracticeTrash(pracRes.trash || []);
       setOrders(ordRes.orders || []);
     } catch {
       localStorage.removeItem('fp_token');
@@ -306,6 +316,7 @@ export default function App() {
             user={user}
             vocabCards={vocabulary}
             speakingTopics={speakingTopics}
+            fillerWords={fillerWords}
             masteredWords={masteredWords}
             onMasteredChange={() => loadUserData()}
             onRequireAuth={() => setAuthOpen(true)}
@@ -320,7 +331,12 @@ export default function App() {
       case '/chat':
         return <GhostChatRoom onNavigate={handleNavigate} />;
       case '/challenges-leaderboard':
-        return <ChallengesLeaderboardPage leaderboard={challengeLeaderboard} onNavigate={handleNavigate} />;
+        return (
+          <>
+            <ChallengesLeaderboardPage leaderboard={challengeLeaderboard} onNavigate={handleNavigate} />
+            <Challenge30DayPoster poster={poster30Day} />
+          </>
+        );
       case '/mentors':
         return <MentorsSection copy={copy} mentors={mentors} standalone={true} />;
       case '/showcase':
@@ -350,6 +366,7 @@ export default function App() {
             user={user}
             progress={progress}
             practiceLogs={practiceLogs}
+            practiceTrash={practiceTrash}
             orders={orders}
             settings={settings}
             onOpenAuth={() => setAuthOpen(true)}
@@ -387,8 +404,10 @@ export default function App() {
         return (
           <>
             <Hero copy={copy} settings={settings} onNavigate={handleNavigate} />
+            <AnonymousComplaintSection />
             <GhostChatBanner onOpenChat={() => handleNavigate('/chat')} />
             <ChallengesSection leaderboard={challengeLeaderboard} onShowMore={() => handleNavigate('/challenges-leaderboard')} />
+            <Challenge30DayPoster poster={poster30Day} />
             <CourseCatalog
               copy={copy}
               lang={lang}
@@ -412,6 +431,7 @@ export default function App() {
               user={user}
               vocabCards={vocabulary}
               speakingTopics={speakingTopics}
+              fillerWords={fillerWords}
               masteredWords={masteredWords}
               onMasteredChange={() => loadUserData()}
               onRequireAuth={() => setAuthOpen(true)}
