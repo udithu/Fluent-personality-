@@ -2,16 +2,20 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Award, Calendar, Check, Flame, Trophy } from 'lucide-react';
 import { api } from '../api';
 import { ParticipantAvatar } from './ChallengesSection';
-import Challenge30DayPoster, { CompletedFinisherAvatar } from './Challenge30DayPoster';
+import Challenge30DayPoster, { CompletedFinisherAvatar, isParticipantCompleted } from './Challenge30DayPoster';
 
-export default function ChallengesLeaderboardPage({ leaderboard, onNavigate }) {
+export default function ChallengesLeaderboardPage({ leaderboard, poster = null, copy = {}, onNavigate }) {
   const [activeData, setActiveData] = useState(leaderboard || null);
-  const [activePoster, setActivePoster] = useState(null);
+  const [activePoster, setActivePoster] = useState(poster || null);
   const [switching, setSwitching] = useState(false);
 
   useEffect(() => {
     setActiveData(leaderboard || null);
   }, [leaderboard]);
+
+  useEffect(() => {
+    setActivePoster(poster || null);
+  }, [poster]);
 
   const challenge = activeData?.challenge;
   const allChallenges = Array.isArray(activeData?.allChallenges) ? activeData.allChallenges : [];
@@ -119,6 +123,7 @@ export default function ChallengesLeaderboardPage({ leaderboard, onNavigate }) {
               {participants.map((p, idx) => {
                 const tickSet = new Set(p.daily_ticks || []);
                 const completed = Number(p.completed_days || 0);
+                const isCompleted = isParticipantCompleted(p, totalDays);
                 const pct = Math.min(100, Math.round((completed / totalDays) * 100));
                 return (
                   <div
@@ -144,7 +149,7 @@ export default function ChallengesLeaderboardPage({ leaderboard, onNavigate }) {
                         >
                           <Award size={12} /> #{idx + 1}
                         </span>
-                        {completed >= totalDays ? (
+                        {isCompleted ? (
                           <CompletedFinisherAvatar name={p.name} photoUrl={p.photo_url} size={44} rank={idx + 1} />
                         ) : (
                           <ParticipantAvatar name={p.name} photoUrl={p.photo_url} size={46} />
@@ -209,6 +214,7 @@ export default function ChallengesLeaderboardPage({ leaderboard, onNavigate }) {
       {activePoster && (
         <Challenge30DayPoster
           poster={activePoster}
+          copy={copy}
           previewMode={true}
           onViewMore={() => onNavigate('/challenge-finishers')}
         />

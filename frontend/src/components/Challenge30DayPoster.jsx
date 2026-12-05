@@ -1,5 +1,20 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowRight, Award, Calendar, CheckCircle2, ChevronDown, ChevronUp, Sparkles, Trophy } from 'lucide-react';
+
+/**
+ * Single consistent completion rule across Home preview, Leaderboard, and Finishers pages.
+ * Evaluates each challenge entry strictly against its own completed days and target duration.
+ */
+export function isParticipantCompleted(participant, durationDays = 30) {
+  if (!participant) return false;
+  const targetDays = Math.max(1, Number(durationDays || participant.duration_days || 30));
+  const completedDays = Number(participant.completed_days ?? participant.days_completed ?? 0);
+  if (!Number.isFinite(completedDays) || completedDays < targetDays) return false;
+  if (typeof participant.is_completed === 'boolean') {
+    return participant.is_completed && completedDays >= targetDays;
+  }
+  return completedDays >= targetDays;
+}
 
 export function getInitials(name = '') {
   return (
@@ -19,6 +34,11 @@ export function getInitials(name = '') {
  */
 export function CompletedFinisherAvatar({ name = '', photoUrl = '', size = 60, rank = null }) {
   const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [photoUrl]);
+
   const showImage = Boolean(photoUrl && !imgError);
   const badgeSize = Math.max(18, Math.round(size * 0.33));
   const framePad = Math.max(3, Math.round(size * 0.065));
@@ -149,7 +169,7 @@ export default function Challenge30DayPoster({ poster, copy = {}, previewMode = 
 
   const durationDays = Math.max(1, Number(poster.durationDays || 30));
   const sortedFinishers = [...(Array.isArray(poster.finishers) ? poster.finishers : [])]
-    .filter((f) => Number(f.days_completed || 0) >= durationDays)
+    .filter((f) => isParticipantCompleted(f, durationDays))
     .sort((a, b) => Number(b.days_completed || 0) - Number(a.days_completed || 0));
 
   if (sortedFinishers.length === 0) return null;

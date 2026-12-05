@@ -32,11 +32,13 @@ function parseTicks(rawJson) {
   }
 }
 
-function formatParticipant(row, validDateSet) {
+function formatParticipant(row, validDateSet, durationDays = 30) {
   const ticks = parseTicks(row.daily_ticks_json);
   const completedCount = validDateSet
     ? ticks.filter((t) => validDateSet.has(t)).length
     : Number(row.completed_days || ticks.length);
+  const targetDays = Math.max(1, Number(durationDays || (validDateSet ? validDateSet.size : 30) || 30));
+  const isCompleted = completedCount >= targetDays;
   return {
     id: row.id,
     challenge_id: row.challenge_id,
@@ -44,6 +46,8 @@ function formatParticipant(row, validDateSet) {
     photo_url: row.photo_url || '',
     daily_ticks: ticks,
     completed_days: completedCount,
+    duration_days: targetDays,
+    is_completed: isCompleted,
     sort_order: Number(row.sort_order || 0),
     created_at: row.created_at
   };
@@ -140,7 +144,7 @@ async function buildLeaderboardPayload(includeDisabled = false, challengeId = nu
   );
 
   const participants = rows
-    .map((r) => formatParticipant(r, validDateSet))
+    .map((r) => formatParticipant(r, validDateSet, challengeObj.duration_days))
     .sort((a, b) => b.completed_days - a.completed_days || a.sort_order - b.sort_order || a.id - b.id);
 
   return {
@@ -509,11 +513,19 @@ async function build30DayPosterPayload(challengeId = null) {
     cfg.challenge_30day_poster_message ||
     `Every single day of practice builds unshakable confidence. Celebrating our dedicated learners who completed all ${durationDays} days!`;
 
+  const firstChallengeRow = await queryOne('SELECT id FROM challenges ORDER BY id ASC LIMIT 1');
+  const isFirstChallenge = Boolean(activeChallenge?.id && firstChallengeRow?.id === activeChallenge.id);
+
   const manualFinishers = activeChallenge?.id
-    ? await queryAll(
-        'SELECT * FROM challenge_30day_finishers WHERE challenge_id = ? OR challenge_id IS NULL ORDER BY days_completed DESC, sort_order ASC, id ASC',
-        [activeChallenge.id]
-      )
+    ? isFirstChallenge
+      ? await queryAll(
+          'SELECT * FROM challenge_30day_finishers WHERE challenge_id = ? OR challenge_id IS NULL ORDER BY days_completed DESC, sort_order ASC, id ASC',
+          [activeChallenge.id]
+        )
+      : await queryAll(
+          'SELECT * FROM challenge_30day_finishers WHERE challenge_id = ? ORDER BY days_completed DESC, sort_order ASC, id ASC',
+          [activeChallenge.id]
+        )
     : await queryAll('SELECT * FROM challenge_30day_finishers ORDER BY days_completed DESC, sort_order ASC, id ASC');
 
   const dates = Array.isArray(leaderboard.dates) ? leaderboard.dates : [];
@@ -521,32 +533,51 @@ async function build30DayPosterPayload(challengeId = null) {
   const todayIso = new Date().toISOString().slice(0, 10);
   const isChallengeCompleted = Boolean(lastChallengeDate && todayIso >= lastChallengeDate);
 
+  const allParticipants = Array.isArray(leaderboard.participants) ? leaderboard.participants : [];
+  const participantById = new Map(allParticipants.map((p) => [Number(p.id), p]));
+  const participantByName = new Map(allParticipants.map((p) => [p.name.trim().toLowerCase(), p]));
+
   // Auto-include participants who completed the full configured challenge duration
-  const autoCompleted = (leaderboard.participants || []).filter(
-    (p) => Number(p.completed_days || 0) >= durationDays
+  const autoCompleted = allParticipants.filter(
+    (p) => Boolean(p.is_completed) && Number(p.completed_days || 0) >= durationDays
   );
 
   const challengeTitle = activeChallenge?.title || `${durationDays}-Day Fluency Challenge`;
   const challengeStartDate = activeChallenge?.start_date || '';
 
-  const merged = [
-    ...manualFinishers
-      .filter((f) => Number(f.days_completed || 0) >= durationDays)
-      .map((f) => ({
-        id: f.id,
-        name: f.name,
-        photo_url: f.photo_url || '',
-        note: f.note || `Completed all ${durationDays} days of ${challengeTitle}!`,
-        days_completed: Number(f.days_completed || durationDays),
-        duration_days: durationDays,
-        challenge_id: activeChallenge?.id || f.challenge_id || null,
-        challenge_title: challengeTitle,
-        challenge_start_date: challengeStartDate,
-        challenge_end_date: lastChallengeDate,
-        participant_id: f.participant_id || null,
-        is_manual: true
-      }))
-  ];
+  const merged = [];
+  for (const f of manualFinishers) {
+    const linkedParticipant =
+      (f.participant_id ? participantById.get(Number(f.participant_id)) : null) ||
+      participantByName.get(String(f.name || '').trim().toLowerCase()) ||
+      null;
+
+    // If linked to an active challenge participant who has NOT completed the target duration, exclude them
+    if (linkedParticipant && (!linkedParticipant.is_completed || Number(linkedParticipant.completed_days || 0) < durationDays)) {
+      continue;
+    }
+
+    const effectiveDays = linkedParticipant
+      ? Number(linkedParticipant.completed_days || 0)
+      : Number(f.days_completed || 0);
+    if (effectiveDays < durationDays) continue;
+
+    merged.push({
+      id: f.id,
+      name: linkedParticipant?.name || f.name,
+      photo_url: linkedParticipant?.photo_url || f.photo_url || '',
+      note: f.note || `Completed all ${durationDays} days of ${challengeTitle}!`,
+      days_completed: effectiveDays,
+      duration_days: durationDays,
+      is_completed: true,
+      challenge_id: activeChallenge?.id || f.challenge_id || null,
+      challenge_title: challengeTitle,
+      challenge_start_date: challengeStartDate,
+      challenge_end_date: lastChallengeDate,
+      participant_id: linkedParticipant?.id || f.participant_id || null,
+      is_manual: true
+    });
+  }
 
   const existingNames = new Set(merged.map((m) => m.name.trim().toLowerCase()));
   const existingPartIds = new Set(merged.filter((m) => m.participant_id).map((m) => Number(m.participant_id)));
@@ -560,6 +591,7 @@ async function build30DayPosterPayload(challengeId = null) {
         note: `Completed all ${durationDays} days of ${challengeTitle}!`,
         days_completed: Number(p.completed_days || durationDays),
         duration_days: durationDays,
+        is_completed: true,
         challenge_id: activeChallenge?.id || null,
         challenge_title: challengeTitle,
         challenge_start_date: challengeStartDate,

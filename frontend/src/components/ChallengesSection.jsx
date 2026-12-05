@@ -1,8 +1,14 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowRight, Award, Calendar, Flame, Trophy } from 'lucide-react';
-import { CompletedFinisherAvatar } from './Challenge30DayPoster';
+import { CompletedFinisherAvatar, isParticipantCompleted } from './Challenge30DayPoster';
 
 export function ParticipantAvatar({ name = '', photoUrl = '', size = 54 }) {
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [photoUrl]);
+
   const initials =
     String(name || 'L')
       .trim()
@@ -11,19 +17,20 @@ export function ParticipantAvatar({ name = '', photoUrl = '', size = 54 }) {
       .map((s) => s[0]?.toUpperCase() || '')
       .join('') || 'L';
 
-  if (photoUrl) {
+  if (photoUrl && !imgError) {
     return (
       <img
         src={photoUrl}
         alt={name}
         loading="lazy"
         decoding="async"
+        onError={() => setImgError(true)}
         style={{
           width: size,
           height: size,
           borderRadius: '50%',
           objectFit: 'cover',
-          border: '2px solid var(--amber)',
+          border: '2px solid var(--border)',
           flexShrink: 0
         }}
       />
@@ -37,12 +44,12 @@ export function ParticipantAvatar({ name = '', photoUrl = '', size = 54 }) {
         height: size,
         borderRadius: '50%',
         background: 'linear-gradient(135deg, #0B2545 0%, #13315C 100%)',
-        color: '#FCD34D',
+        color: '#E2E8F0',
         display: 'grid',
         placeItems: 'center',
         fontWeight: 800,
         fontSize: Math.round(size * 0.36),
-        border: '2px solid var(--amber)',
+        border: '2px solid var(--border)',
         flexShrink: 0
       }}
     >
@@ -137,6 +144,7 @@ export default function ChallengesSection({ leaderboard, copy = {}, onShowMore }
               >
                 {top3.map((p, idx) => {
                   const completed = Number(p.completed_days || 0);
+                  const isCompleted = isParticipantCompleted(p, totalDays);
                   const pct = Math.min(100, Math.round((completed / totalDays) * 100));
                   return (
                     <div
@@ -167,7 +175,7 @@ export default function ChallengesSection({ leaderboard, copy = {}, onShowMore }
                         >
                           <Award size={12} /> #{idx + 1}
                         </span>
-                        {completed >= totalDays ? (
+                        {isCompleted ? (
                           <CompletedFinisherAvatar name={p.name} photoUrl={p.photo_url} size={42} rank={idx + 1} />
                         ) : (
                           <ParticipantAvatar name={p.name} photoUrl={p.photo_url} size={44} />

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Award, Calendar, CheckCircle2, Flame, Trophy } from 'lucide-react';
 import { api } from '../api';
-import { CompletedFinisherAvatar } from './Challenge30DayPoster';
+import { CompletedFinisherAvatar, isParticipantCompleted } from './Challenge30DayPoster';
 
 export default function ChallengeFinishersPage({ poster, copy = {}, onNavigate }) {
   const [activePoster, setActivePoster] = useState(poster || null);
@@ -45,7 +45,7 @@ export default function ChallengeFinishersPage({ poster, copy = {}, onNavigate }
   const durationDays = Math.max(1, Number(activePoster?.durationDays || 30));
   const allChallenges = Array.isArray(activePoster?.allChallenges) ? activePoster.allChallenges : [];
   const finishers = [...(Array.isArray(activePoster?.finishers) ? activePoster.finishers : [])]
-    .filter((f) => Number(f.days_completed || 0) >= durationDays)
+    .filter((f) => isParticipantCompleted(f, durationDays))
     .sort((a, b) => Number(b.days_completed || 0) - Number(a.days_completed || 0));
 
   const isVisible = Boolean(

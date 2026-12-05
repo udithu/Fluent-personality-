@@ -423,15 +423,12 @@ export default function App() {
         return <GhostChatRoom onNavigate={handleNavigate} />;
       case '/challenges-leaderboard':
         return (
-          <>
-            <ChallengesLeaderboardPage leaderboard={challengeLeaderboard} onNavigate={handleNavigate} />
-            <Challenge30DayPoster
-              poster={poster30Day}
-              copy={copy}
-              previewMode={true}
-              onViewMore={() => handleNavigate('/challenge-finishers')}
-            />
-          </>
+          <ChallengesLeaderboardPage
+            leaderboard={challengeLeaderboard}
+            poster={poster30Day}
+            copy={copy}
+            onNavigate={handleNavigate}
+          />
         );
       case '/challenge-finishers':
         return <ChallengeFinishersPage poster={poster30Day} copy={copy} onNavigate={handleNavigate} />;
