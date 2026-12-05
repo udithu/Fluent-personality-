@@ -111,6 +111,16 @@ export default function CartDrawer({
 
       if (gwOrder.gatewayMode === 'razorpay_live') {
         if (!window.Razorpay) {
+          await new Promise((resolve) => {
+            const script = document.createElement('script');
+            script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+            script.async = true;
+            script.onload = resolve;
+            script.onerror = resolve;
+            document.body.appendChild(script);
+          });
+        }
+        if (!window.Razorpay) {
           setCheckoutError('Razorpay checkout script failed to load. Please refresh the page and retry.');
           return;
         }

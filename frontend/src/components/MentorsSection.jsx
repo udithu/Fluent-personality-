@@ -21,6 +21,8 @@ export default function MentorsSection({ copy, mentors = [], standalone = false 
                 <img
                   src={m.photo_url}
                   alt={m.name}
+                  loading="lazy"
+                  decoding="async"
                   style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center' }}
                 />
                 <span

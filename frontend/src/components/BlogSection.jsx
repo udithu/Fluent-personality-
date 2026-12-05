@@ -84,6 +84,8 @@ export default function BlogSection({
                       <img
                         src={post.cover_image}
                         alt={post.title}
+                        loading="lazy"
+                        decoding="async"
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                       />
                     </div>

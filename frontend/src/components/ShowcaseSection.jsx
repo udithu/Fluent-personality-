@@ -1,29 +1,34 @@
-import React from 'react';
-import { Camera, PlayCircle } from 'lucide-react';
+import React, { useState } from 'react';
+import { Camera, Play, PlayCircle } from 'lucide-react';
 
-function toEmbedUrl(url) {
+function extractYouTubeId(url) {
   if (!url) return '';
   try {
     if (url.includes('youtube.com/watch')) {
       const u = new URL(url);
-      const v = u.searchParams.get('v');
-      if (v) return `https://www.youtube.com/embed/${v}`;
+      return u.searchParams.get('v') || '';
     }
     if (url.includes('youtu.be/')) {
-      const id = url.split('youtu.be/')[1]?.split(/[?&]/)[0];
-      if (id) return `https://www.youtube.com/embed/${id}`;
+      return url.split('youtu.be/')[1]?.split(/[?&]/)[0] || '';
     }
     if (url.includes('youtube.com/embed/')) {
-      return url;
+      return url.split('youtube.com/embed/')[1]?.split(/[?&]/)[0] || '';
     }
   } catch {
-    return url;
+    return '';
   }
+  return '';
+}
+
+function toEmbedUrl(url) {
+  const ytId = extractYouTubeId(url);
+  if (ytId) return `https://www.youtube.com/embed/${ytId}?autoplay=1&rel=0`;
   return '';
 }
 
 export default function ShowcaseSection({ copy, videos = [], photos = [], loading = false, standalone = false }) {
   const HeadingTag = standalone ? 'h1' : 'h2';
+  const [playingVideos, setPlayingVideos] = useState({});
   const featuredPhoto = photos[0] || null;
   const gridPhotos = photos.slice(1);
 
@@ -61,20 +66,67 @@ export default function ShowcaseSection({ copy, videos = [], photos = [], loadin
         ) : (
           <div className="videos-grid" style={{ marginBottom: 44 }}>
             {videos.map((v) => {
+              const ytId = extractYouTubeId(v.video_url);
               const embed = toEmbedUrl(v.video_url);
+              const isPlaying = Boolean(playingVideos[v.id]);
               return (
                 <article key={v.id} className="card animate-fade-up" style={{ padding: 0, overflow: 'hidden' }}>
-                  <div style={{ aspectRatio: '16/9', background: '#0B2545' }}>
+                  <div style={{ aspectRatio: '16/9', background: '#0B2545', position: 'relative' }}>
                     {embed ? (
-                      <iframe
-                        src={embed}
-                        title={v.title}
-                        style={{ width: '100%', height: '100%', border: 0 }}
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                      />
+                      isPlaying ? (
+                        <iframe
+                          src={embed}
+                          title={v.title}
+                          loading="lazy"
+                          style={{ width: '100%', height: '100%', border: 0 }}
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setPlayingVideos((prev) => ({ ...prev, [v.id]: true }))}
+                          aria-label={`Play video: ${v.title}`}
+                          style={{
+                            position: 'relative',
+                            width: '100%',
+                            height: '100%',
+                            padding: 0,
+                            border: 0,
+                            background: '#0B2545',
+                            cursor: 'pointer',
+                            display: 'block'
+                          }}
+                        >
+                          <img
+                            src={`https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`}
+                            alt={v.title}
+                            loading="lazy"
+                            decoding="async"
+                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', opacity: 0.9 }}
+                          />
+                          <span
+                            style={{
+                              position: 'absolute',
+                              top: '50%',
+                              left: '50%',
+                              transform: 'translate(-50%, -50%)',
+                              width: 64,
+                              height: 64,
+                              borderRadius: '50%',
+                              background: 'rgba(245, 158, 11, 0.95)',
+                              color: '#0B2545',
+                              display: 'grid',
+                              placeItems: 'center',
+                              boxShadow: '0 8px 24px rgba(0,0,0,0.4)'
+                            }}
+                          >
+                            <Play size={28} fill="#0B2545" style={{ marginLeft: 3 }} />
+                          </span>
+                        </button>
+                      )
                     ) : (
-                      <video controls src={v.video_url} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      <video controls preload="none" src={v.video_url} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     )}
                   </div>
                   <div style={{ padding: 18 }}>
@@ -109,6 +161,8 @@ export default function ShowcaseSection({ copy, videos = [], photos = [], loadin
                 <img
                   src={featuredPhoto.image_url}
                   alt={featuredPhoto.title}
+                  loading="lazy"
+                  decoding="async"
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />
                 <div

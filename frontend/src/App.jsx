@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { api } from './api';
 import { COPY } from './i18n';
 import Header from './components/Header';
@@ -14,18 +14,21 @@ import BlogSection from './components/BlogSection';
 import ContactSection from './components/ContactSection';
 import CartDrawer from './components/CartDrawer';
 import AuthModal from './components/AuthModal';
-import StudentPortal from './components/StudentPortal';
-import AdminPanel from './components/AdminPanel';
-import { AboutPage, CookiePolicyPage, PrivacyPolicyPage } from './components/StaticPages';
 import Footer from './components/Footer';
 import GhostChatBanner from './components/GhostChatBanner';
-import GhostChatRoom from './components/GhostChatRoom';
-import SpeakingMaterialPage from './components/SpeakingMaterialPage';
 import ChallengesSection from './components/ChallengesSection';
-import ChallengesLeaderboardPage from './components/ChallengesLeaderboardPage';
 import AnonymousComplaintSection from './components/AnonymousComplaintSection';
-import AnonymousComplaintPage from './components/AnonymousComplaintPage';
 import Challenge30DayPoster from './components/Challenge30DayPoster';
+
+const StudentPortal = lazy(() => import('./components/StudentPortal'));
+const AdminPanel = lazy(() => import('./components/AdminPanel'));
+const GhostChatRoom = lazy(() => import('./components/GhostChatRoom'));
+const SpeakingMaterialPage = lazy(() => import('./components/SpeakingMaterialPage'));
+const ChallengesLeaderboardPage = lazy(() => import('./components/ChallengesLeaderboardPage'));
+const AnonymousComplaintPage = lazy(() => import('./components/AnonymousComplaintPage'));
+const AboutPage = lazy(() => import('./components/StaticPages').then((m) => ({ default: m.AboutPage })));
+const PrivacyPolicyPage = lazy(() => import('./components/StaticPages').then((m) => ({ default: m.PrivacyPolicyPage })));
+const CookiePolicyPage = lazy(() => import('./components/StaticPages').then((m) => ({ default: m.CookiePolicyPage })));
 import SeoHead, {
   buildBlogPostingSchema,
   buildBreadcrumbSchema,
@@ -538,7 +541,17 @@ export default function App() {
         settings={settings}
       />
 
-      <main style={{ flex: 1 }}>{renderPage()}</main>
+      <main style={{ flex: 1 }}>
+        <Suspense
+          fallback={
+            <div className="container" style={{ padding: '48px 16px' }} aria-busy="true">
+              <div className="skeleton-box" style={{ height: 220, width: '100%' }} />
+            </div>
+          }
+        >
+          {renderPage()}
+        </Suspense>
+      </main>
 
       {currentRoute !== '/admin' && currentRoute !== '/chat' && (
         <AutoPopupModal settings={settings} onNavigate={handleNavigate} />
