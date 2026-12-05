@@ -50,7 +50,7 @@ export default function Header({
               handleNav('/');
             }}
           >
-            <BrandLogo logoUrl={settings.logo_url} brandName={settings.brand_name} height={44} />
+            <BrandLogo logoUrl={settings.logo_url} brandName={settings.brand_name} height={52} />
           </a>
 
           <nav className="nav-links" aria-label="Main navigation">
