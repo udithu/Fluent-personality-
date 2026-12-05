@@ -368,10 +368,19 @@ button, input, select, textarea {
   background: linear-gradient(90deg, #0B2545 0%, #13315C 100%);
   color: #fff;
   font-size: 0.85rem;
-  padding: 9px 0;
+  padding: 10px 0;
   min-height: 44px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  contain: layout style;
+  position: relative;
+  z-index: 2;
+  overflow: visible;
+}
+
+.announcement-bar .social-links-row {
+  position: relative;
+  z-index: 2;
+  flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
 button,
@@ -1257,13 +1266,17 @@ a,
     display: none;
   }
   .announcement-bar {
-    padding: 10px 0;
+    padding: 12px 0 14px;
     font-size: 0.82rem;
   }
   .announcement-inner {
     flex-direction: column;
     align-items: flex-start;
-    gap: 10px;
+    gap: 12px;
+  }
+  .announcement-bar .social-links-row {
+    margin-top: 2px;
+    padding-bottom: 2px;
   }
   .announcement-content {
     gap: 8px;
