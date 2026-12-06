@@ -50,14 +50,100 @@ function saveBase64Pdf(rawBuf, originalName = 'material.pdf') {
   };
 }
 
+async function ensureDefaultMaterialCategories() {
+  const existing = await queryAll('SELECT id FROM material_categories LIMIT 1');
+  if (existing.length === 0) {
+    const defaults = [
+      'Daily Vocabulary',
+      'Grammar & Tenses',
+      'Conversation Scripts',
+      'Interview & Career',
+      'Public Speaking',
+      'General'
+    ];
+    for (let i = 0; i < defaults.length; i += 1) {
+      await runSql('INSERT IGNORE INTO material_categories (name, display_order) VALUES (?, ?)', [defaults[i], i + 1]);
+    }
+  }
+}
+
+router.get('/categories', async (req, res) => {
+  try {
+    await ensureDefaultMaterialCategories();
+    const rows = await queryAll('SELECT id, name, display_order FROM material_categories ORDER BY display_order ASC, name ASC');
+    res.json({ categories: rows });
+  } catch (err) {
+    console.error('Get material categories error:', err);
+    res.status(500).json({ error: 'Failed to load PDF categories.' });
+  }
+});
+
+router.post('/categories', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    await ensureDefaultMaterialCategories();
+    const name = String(req.body?.name || '').trim().slice(0, 120);
+    if (!name) return res.status(400).json({ error: 'Category name is required.' });
+    const dup = await queryOne('SELECT id FROM material_categories WHERE LOWER(name) = LOWER(?)', [name]);
+    if (dup) return res.status(409).json({ error: `Category "${name}" already exists.` });
+    const { lastInsertRowid } = await runSql(
+      'INSERT INTO material_categories (name, display_order) VALUES (?, ?)',
+      [name, Number(req.body?.display_order || 10)]
+    );
+    const created = await queryOne('SELECT id, name, display_order FROM material_categories WHERE id = ?', [lastInsertRowid]);
+    res.status(201).json({ category: created });
+  } catch (err) {
+    console.error('Create material category error:', err);
+    res.status(500).json({ error: 'Failed to add PDF category.' });
+  }
+});
+
+router.put('/categories/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = await queryOne('SELECT * FROM material_categories WHERE id = ?', [id]);
+    if (!existing) return res.status(404).json({ error: 'Category not found.' });
+    const nextName = String(req.body?.name || '').trim().slice(0, 120);
+    if (!nextName) return res.status(400).json({ error: 'Category name is required.' });
+    const dup = await queryOne('SELECT id FROM material_categories WHERE LOWER(name) = LOWER(?) AND id != ?', [nextName, id]);
+    if (dup) return res.status(409).json({ error: `Category "${nextName}" already exists.` });
+
+    await runSql('UPDATE material_categories SET name = ? WHERE id = ?', [nextName, id]);
+    // Sync existing PDFs that used the old category name
+    await runSql('UPDATE speaking_materials SET category = ? WHERE category = ?', [nextName, existing.name]);
+    const updated = await queryOne('SELECT id, name, display_order FROM material_categories WHERE id = ?', [id]);
+    res.json({ category: updated });
+  } catch (err) {
+    console.error('Update material category error:', err);
+    res.status(500).json({ error: 'Failed to update PDF category.' });
+  }
+});
+
+router.delete('/categories/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = await queryOne('SELECT * FROM material_categories WHERE id = ?', [id]);
+    if (!existing) return res.status(404).json({ error: 'Category not found.' });
+    if (existing.name.toLowerCase() === 'general') {
+      return res.status(400).json({ error: 'Default "General" category cannot be deleted.' });
+    }
+    await runSql("UPDATE speaking_materials SET category = 'General' WHERE category = ?", [existing.name]);
+    await runSql('DELETE FROM material_categories WHERE id = ?', [id]);
+    res.json({ deleted: true, id });
+  } catch (err) {
+    console.error('Delete material category error:', err);
+    res.status(500).json({ error: 'Failed to delete PDF category.' });
+  }
+});
+
 router.get('/', async (req, res) => {
   try {
+    await ensureDefaultMaterialCategories();
     const allMaterials = await queryAll(
       'SELECT id, heading, description, category, pdf_url, file_path, created_at FROM speaking_materials ORDER BY id DESC'
     );
-    const categories = Array.from(
-      new Set(allMaterials.map((m) => String(m.category || 'General').trim() || 'General'))
-    ).sort((a, b) => a.localeCompare(b));
+    const catRows = await queryAll('SELECT name FROM material_categories ORDER BY display_order ASC, name ASC');
+    const usedCats = new Set(allMaterials.map((m) => String(m.category || 'General').trim() || 'General'));
+    const categories = Array.from(new Set([...catRows.map((c) => c.name).filter((n) => usedCats.has(n)), ...usedCats]));
 
     const search = String(req.query.search || '').trim().toLowerCase();
     const category = String(req.query.category || '').trim();

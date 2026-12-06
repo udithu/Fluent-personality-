@@ -155,6 +155,10 @@ export const api = {
   addMaterial: (payload) => request('/admin/materials', { method: 'POST', body: JSON.stringify(payload) }),
   updateMaterial: (id, payload) => request(`/admin/materials/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteMaterial: (id) => request(`/admin/materials/${id}`, { method: 'DELETE' }),
+  getMaterialCategories: () => request('/materials/categories'),
+  addMaterialCategory: (payload) => request('/admin/materials/categories', { method: 'POST', body: JSON.stringify(payload) }),
+  updateMaterialCategory: (id, payload) => request(`/admin/materials/categories/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteMaterialCategory: (id) => request(`/admin/materials/categories/${id}`, { method: 'DELETE' }),
 
   getBinItems: () => request('/admin/bin'),
   restoreBinItem: (id) => request(`/admin/bin/${id}/restore`, { method: 'POST' }),

@@ -42,8 +42,11 @@ export default function AdminExtraTabs({ tab, onRefreshAll, notify }) {
     { label: '', score: 4, goal: '' }
   ]);
 
-  // Speaking Materials (PDFs) state
+  // Speaking Materials (PDFs) & PDF Categories state
   const [materials, setMaterials] = useState([]);
+  const [materialCategories, setMaterialCategories] = useState([]);
+  const [editingMatCatId, setEditingMatCatId] = useState(null);
+  const [matCatInput, setMatCatInput] = useState('');
   const [editingMatId, setEditingMatId] = useState(null);
   const [matHeading, setMatHeading] = useState('');
   const [matCategory, setMatCategory] = useState('Daily Vocabulary');
@@ -87,8 +90,9 @@ export default function AdminExtraTabs({ tab, onRefreshAll, notify }) {
         const res = await api.getQuizQuestions();
         setQuestions(res.questions || []);
       } else if (tab === 'materials') {
-        const res = await api.getMaterials(1, 50);
-        setMaterials(res.materials || []);
+        const [matRes, catRes] = await Promise.all([api.getMaterials(1, 50), api.getMaterialCategories()]);
+        setMaterials(matRes.materials || []);
+        setMaterialCategories(catRes.categories || []);
       } else if (tab === 'ghostchat') {
         const banRes = await api.getGhostChatBans();
         setBans(banRes.bans || []);
@@ -284,6 +288,41 @@ export default function AdminExtraTabs({ tab, onRefreshAll, notify }) {
     try {
       await api.deleteMaterial(id);
       notify('Speaking material moved to Bin.');
+      await loadTabData();
+    } catch (err) {
+      notify(err.message);
+    }
+  };
+
+  const handleSaveMaterialCategory = async (e) => {
+    e.preventDefault();
+    const clean = matCatInput.trim();
+    if (!clean) return;
+    try {
+      if (editingMatCatId) {
+        await api.updateMaterialCategory(editingMatCatId, { name: clean });
+        notify('PDF category updated.');
+      } else {
+        await api.addMaterialCategory({ name: clean });
+        notify('PDF category added.');
+      }
+      setEditingMatCatId(null);
+      setMatCatInput('');
+      await loadTabData();
+    } catch (err) {
+      notify(err.message);
+    }
+  };
+
+  const handleDeleteMaterialCategory = async (cat) => {
+    if (!window.confirm(`Delete category "${cat.name}"? PDFs in this category will move to "General".`)) return;
+    try {
+      await api.deleteMaterialCategory(cat.id);
+      notify(`Category "${cat.name}" deleted.`);
+      if (editingMatCatId === cat.id) {
+        setEditingMatCatId(null);
+        setMatCatInput('');
+      }
       await loadTabData();
     } catch (err) {
       notify(err.message);
@@ -669,25 +708,20 @@ export default function AdminExtraTabs({ tab, onRefreshAll, notify }) {
             </div>
             <div>
               <label className="label">Category</label>
-              <input
+              <select
                 className="input"
                 value={matCategory}
                 onChange={(e) => setMatCategory(e.target.value)}
-                placeholder="e.g. Daily Vocabulary, Grammar, Interview..."
-              />
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-                {['Daily Vocabulary', 'Grammar & Tenses', 'Conversation Scripts', 'Interview & Career', 'Public Speaking', 'General'].map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    className={`filter-pill ${matCategory === cat ? 'active' : ''}`}
-                    style={{ padding: '3px 9px', fontSize: '0.72rem' }}
-                    onClick={() => setMatCategory(cat)}
-                  >
-                    {cat}
-                  </button>
+              >
+                {(materialCategories.length > 0
+                  ? materialCategories.map((c) => c.name)
+                  : ['Daily Vocabulary', 'Grammar & Tenses', 'Conversation Scripts', 'Interview & Career', 'Public Speaking', 'General']
+                ).map((catName) => (
+                  <option key={catName} value={catName}>
+                    {catName}
+                  </option>
                 ))}
-              </div>
+              </select>
             </div>
             <div>
               <label className="label">Description</label>
@@ -727,43 +761,119 @@ export default function AdminExtraTabs({ tab, onRefreshAll, notify }) {
           </form>
         </div>
 
-        <div className="card">
-          <h3 style={{ marginTop: 0 }}>Published Speaking Material PDFs ({materials.length})</h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {materials.map((m) => (
-              <div key={m.id} style={{ padding: 12, borderRadius: 10, border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 3 }}>
-                    <span className="badge badge-navy" style={{ fontSize: '0.7rem' }}>{m.category || 'General'}</span>
-                    <span style={{ fontWeight: 700 }}>{m.heading}</span>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          {/* Manage PDF Categories (Add / Edit / Delete) */}
+          <div className="card">
+            <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <FolderTree size={18} color="var(--amber-hover)" />
+              Manage PDF Categories ({materialCategories.length})
+            </h3>
+            <form onSubmit={handleSaveMaterialCategory} style={{ display: 'flex', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>
+              <input
+                className="input"
+                style={{ flex: '1 1 180px' }}
+                required
+                value={matCatInput}
+                onChange={(e) => setMatCatInput(e.target.value)}
+                placeholder="Enter category name (e.g. Daily Vocabulary)"
+              />
+              <button type="submit" className="btn btn-primary btn-sm">
+                <Plus size={14} /> {editingMatCatId ? 'Update' : 'Add'}
+              </button>
+              {editingMatCatId && (
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => {
+                    setEditingMatCatId(null);
+                    setMatCatInput('');
+                  }}
+                >
+                  Cancel
+                </button>
+              )}
+            </form>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {materialCategories.map((c) => (
+                <div
+                  key={c.id}
+                  style={{
+                    padding: '8px 12px',
+                    borderRadius: 10,
+                    border: '1px solid var(--border)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8
+                  }}
+                >
+                  <span style={{ fontWeight: 700, fontSize: '0.88rem' }}>{c.name}</span>
+                  <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => {
+                        setEditingMatCatId(c.id);
+                        setMatCatInput(c.name);
+                      }}
+                      title="Edit Category"
+                    >
+                      <Edit3 size={13} />
+                    </button>
+                    {c.name.toLowerCase() !== 'general' && (
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => handleDeleteMaterialCategory(c)}
+                        title="Delete Category"
+                      >
+                        <Trash2 size={13} color="var(--rose)" />
+                      </button>
+                    )}
                   </div>
-                  {m.description && <div style={{ fontSize: '0.84rem', color: 'var(--slate)' }}>{m.description}</div>}
-                  <a href={m.pdf_url} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.8rem', color: 'var(--amber-hover)' }}>
-                    {m.pdf_url}
-                  </a>
                 </div>
-                <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-sm"
-                    onClick={() => {
-                      setEditingMatId(m.id);
-                      setMatHeading(m.heading);
-                      setMatCategory(m.category || 'General');
-                      setMatDesc(m.description || '');
-                      setMatPdfUrl(m.pdf_url);
-                      setMatPdfBase64('');
-                      setMatFileName('');
-                    }}
-                  >
-                    <Edit3 size={14} />
-                  </button>
-                  <button type="button" className="btn btn-outline btn-sm" onClick={() => handleDeleteMaterial(m.id)}>
-                    <Trash2 size={14} color="var(--rose)" />
-                  </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="card">
+            <h3 style={{ marginTop: 0 }}>Published Speaking Material PDFs ({materials.length})</h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {materials.map((m) => (
+                <div key={m.id} style={{ padding: 12, borderRadius: 10, border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 3 }}>
+                      <span className="badge badge-navy" style={{ fontSize: '0.7rem' }}>{m.category || 'General'}</span>
+                      <span style={{ fontWeight: 700 }}>{m.heading}</span>
+                    </div>
+                    {m.description && <div style={{ fontSize: '0.84rem', color: 'var(--slate)' }}>{m.description}</div>}
+                    <a href={m.pdf_url} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.8rem', color: 'var(--amber-hover)' }}>
+                      {m.pdf_url}
+                    </a>
+                  </div>
+                  <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => {
+                        setEditingMatId(m.id);
+                        setMatHeading(m.heading);
+                        setMatCategory(m.category || 'General');
+                        setMatDesc(m.description || '');
+                        setMatPdfUrl(m.pdf_url);
+                        setMatPdfBase64('');
+                        setMatFileName('');
+                      }}
+                    >
+                      <Edit3 size={14} />
+                    </button>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => handleDeleteMaterial(m.id)}>
+                      <Trash2 size={14} color="var(--rose)" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
       </div>
