@@ -188,6 +188,8 @@ export default function AdminPanel({
   const [vocabCatInput, setVocabCatInput] = useState('');
   const [editingVocabId, setEditingVocabId] = useState(null);
   const [vocBulkUploading, setVocBulkUploading] = useState(false);
+  const [selectedVocabIds, setSelectedVocabIds] = useState([]);
+  const [vocAdminSearch, setVocAdminSearch] = useState('');
   const [vocBulkCategory, setVocBulkCategory] = useState('Word Power Made Easy');
   const [vocWord, setVocWord] = useState('');
   const [vocCategory, setVocCategory] = useState('General');
@@ -2360,51 +2362,167 @@ export default function AdminPanel({
             </form>
 
             <div className="card">
-              <h3 style={{ marginTop: 0 }}>Practice Lab Vocabulary ({vocabulary.length})</h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 520, overflowY: 'auto' }}>
-                {vocabulary.map((v) => (
-                  <div key={v.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: 10, borderRadius: 10, background: 'var(--cream)' }}>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <strong>{v.word}</strong>
-                        <span className="badge badge-navy" style={{ fontSize: '0.68rem', padding: '1px 7px' }}>{v.category || 'General'}</span>
-                        <span style={{ fontSize: '0.76rem', color: 'var(--amber-hover)' }}>{v.phonetic}</span>
-                      </div>
-                      <div style={{ fontSize: '0.82rem', color: 'var(--slate)' }}>{v.meaning}</div>
-                      {v.meaning_hi && <div style={{ fontSize: '0.8rem', color: 'var(--amber-hover)', fontWeight: 600 }}>{v.meaning_hi}</div>}
-                    </div>
-                    <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => {
-                          setEditingVocabId(v.id);
-                          setVocWord(v.word);
-                          setVocCategory(v.category || 'General');
-                          setVocPos(v.pos);
-                          setVocPhonetic(v.phonetic || '');
-                          setVocMeaning(v.meaning || '');
-                          setVocMeaningHi(v.meaning_hi || '');
-                          setVocExample(v.example || '');
-                          setVocExampleHi(v.example_hi || '');
-                        }}
-                      >
-                        <Edit3 size={14} color="var(--navy)" />
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={async () => {
-                          await api.deleteVocabulary(v.id);
-                          onRefreshAll();
-                        }}
-                      >
-                        <Trash2 size={14} color="var(--rose)" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+                <h3 style={{ margin: 0 }}>Practice Lab Vocabulary ({vocabulary.length})</h3>
+                {vocabulary.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    style={{ color: 'var(--rose)', borderColor: 'rgba(225, 29, 72, 0.35)' }}
+                    onClick={async () => {
+                      if (!window.confirm(`Delete ALL ${vocabulary.length} vocabulary words? This cannot be undone.`)) return;
+                      try {
+                        const res = await api.bulkDeleteVocabulary({ deleteAll: true });
+                        setSelectedVocabIds([]);
+                        notify(`Deleted all ${res.deletedCount} vocabulary words.`);
+                        onRefreshAll();
+                      } catch (err) {
+                        notify(err.message);
+                      }
+                    }}
+                  >
+                    <Trash2 size={13} /> Delete All ({vocabulary.length})
+                  </button>
+                )}
               </div>
+
+              {(() => {
+                const q = vocAdminSearch.trim().toLowerCase();
+                const visibleAdminVocab = q
+                  ? vocabulary.filter((v) =>
+                      `${v.word || ''} ${v.category || ''} ${v.meaning || ''} ${v.meaning_hi || ''}`.toLowerCase().includes(q)
+                    )
+                  : vocabulary;
+                const visibleIds = visibleAdminVocab.map((v) => v.id);
+                const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedVocabIds.includes(id));
+
+                return (
+                  <>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
+                      <input
+                        type="search"
+                        className="input"
+                        style={{ flex: '1 1 180px', padding: '7px 10px', fontSize: '0.84rem' }}
+                        value={vocAdminSearch}
+                        onChange={(e) => setVocAdminSearch(e.target.value)}
+                        placeholder="Search vocabulary..."
+                      />
+                      {visibleAdminVocab.length > 0 && (
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}>
+                          <input
+                            type="checkbox"
+                            checked={allVisibleSelected}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setSelectedVocabIds(Array.from(new Set([...selectedVocabIds, ...visibleIds])));
+                              } else {
+                                setSelectedVocabIds(selectedVocabIds.filter((id) => !visibleIds.includes(id)));
+                              }
+                            }}
+                          />
+                          Select All ({visibleAdminVocab.length})
+                        </label>
+                      )}
+                      {selectedVocabIds.length > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          style={{ background: 'var(--rose)', color: '#fff', borderColor: 'var(--rose)' }}
+                          onClick={async () => {
+                            if (!window.confirm(`Delete ${selectedVocabIds.length} selected vocabulary words?`)) return;
+                            try {
+                              const res = await api.bulkDeleteVocabulary({ ids: selectedVocabIds });
+                              setSelectedVocabIds([]);
+                              notify(`Deleted ${res.deletedCount} selected vocabulary words.`);
+                              onRefreshAll();
+                            } catch (err) {
+                              notify(err.message);
+                            }
+                          }}
+                        >
+                          <Trash2 size={13} /> Delete Selected ({selectedVocabIds.length})
+                        </button>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 500, overflowY: 'auto' }}>
+                      {visibleAdminVocab.map((v) => {
+                        const isChecked = selectedVocabIds.includes(v.id);
+                        return (
+                          <div
+                            key={v.id}
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              gap: 8,
+                              padding: 10,
+                              borderRadius: 10,
+                              background: isChecked ? 'rgba(245, 158, 11, 0.12)' : 'var(--cream)',
+                              border: isChecked ? '1px solid rgba(245, 158, 11, 0.5)' : '1px solid transparent'
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 9, minWidth: 0 }}>
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                aria-label={`Select ${v.word}`}
+                                style={{ marginTop: 4, flexShrink: 0 }}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setSelectedVocabIds((prev) => Array.from(new Set([...prev, v.id])));
+                                  } else {
+                                    setSelectedVocabIds((prev) => prev.filter((id) => id !== v.id));
+                                  }
+                                }}
+                              />
+                              <div style={{ minWidth: 0 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                  <strong>{v.word}</strong>
+                                  <span className="badge badge-navy" style={{ fontSize: '0.68rem', padding: '1px 7px' }}>{v.category || 'General'}</span>
+                                  <span style={{ fontSize: '0.76rem', color: 'var(--amber-hover)' }}>{v.phonetic}</span>
+                                </div>
+                                <div style={{ fontSize: '0.82rem', color: 'var(--slate)' }}>{v.meaning}</div>
+                                {v.meaning_hi && <div style={{ fontSize: '0.8rem', color: 'var(--amber-hover)', fontWeight: 600 }}>{v.meaning_hi}</div>}
+                              </div>
+                            </div>
+                            <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={() => {
+                                  setEditingVocabId(v.id);
+                                  setVocWord(v.word);
+                                  setVocCategory(v.category || 'General');
+                                  setVocPos(v.pos);
+                                  setVocPhonetic(v.phonetic || '');
+                                  setVocMeaning(v.meaning || '');
+                                  setVocMeaningHi(v.meaning_hi || '');
+                                  setVocExample(v.example || '');
+                                  setVocExampleHi(v.example_hi || '');
+                                }}
+                              >
+                                <Edit3 size={14} color="var(--navy)" />
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={async () => {
+                                  await api.deleteVocabulary(v.id);
+                                  setSelectedVocabIds((prev) => prev.filter((id) => id !== v.id));
+                                  onRefreshAll();
+                                }}
+                              >
+                                <Trash2 size={14} color="var(--rose)" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                );
+              })()}
             </div>
             </div>
           </div>

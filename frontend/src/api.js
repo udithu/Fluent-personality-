@@ -59,6 +59,7 @@ export const api = {
     request('/admin/vocabulary/bulk', { method: 'POST', body: JSON.stringify({ words, defaultCategory }) }),
   updateVocabulary: (id, payload) => request(`/admin/vocabulary/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteVocabulary: (id) => request(`/admin/vocabulary/${id}`, { method: 'DELETE' }),
+  bulkDeleteVocabulary: (payload) => request('/admin/vocabulary/bulk-delete', { method: 'POST', body: JSON.stringify(payload) }),
 
   getBlogs: (all = false) => request(`/blogs${all ? '?all=true' : ''}`),
   getBlogCategories: () => request('/blogs/categories'),

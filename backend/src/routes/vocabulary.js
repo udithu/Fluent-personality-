@@ -282,6 +282,28 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res) => {
   }
 });
 
+router.post('/bulk-delete', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const deleteAll = Boolean(req.body?.deleteAll);
+    if (deleteAll) {
+      const { affectedRows } = await runSql('DELETE FROM vocabulary');
+      return res.json({ deleted: true, deletedCount: affectedRows || 0 });
+    }
+    const ids = (Array.isArray(req.body?.ids) ? req.body.ids : [])
+      .map((n) => Number(n))
+      .filter((n) => Number.isInteger(n) && n > 0);
+    if (ids.length === 0) {
+      return res.status(400).json({ error: 'Please select at least one vocabulary word to delete.' });
+    }
+    const placeholders = ids.map(() => '?').join(',');
+    const { affectedRows } = await runSql(`DELETE FROM vocabulary WHERE id IN (${placeholders})`, ids);
+    res.json({ deleted: true, deletedCount: affectedRows || 0 });
+  } catch (err) {
+    console.error('Bulk delete vocabulary error:', err);
+    res.status(500).json({ error: 'Failed to delete selected vocabulary words.' });
+  }
+});
+
 router.delete('/:id', requireAuth, requireAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id);
