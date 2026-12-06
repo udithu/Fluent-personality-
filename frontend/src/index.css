@@ -2077,3 +2077,176 @@ a,
     justify-content: center;
   }
 }
+
+/* Luxury Championship User Frame (Join Challenge) */
+@keyframes fpChampGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25), 0 6px 16px rgba(11, 37, 69, 0.28);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.45), 0 8px 22px rgba(245, 158, 11, 0.34);
+  }
+}
+
+.fp-finisher-frame {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.fp-champ-crown {
+  width: 24px;
+  height: 18px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #0B2545 0%, #1E3A5F 100%);
+  border: 1.5px solid rgba(251, 191, 36, 0.85);
+  display: grid;
+  place-items: center;
+  margin-bottom: -5px;
+  z-index: 3;
+  box-shadow: 0 3px 8px rgba(11, 37, 69, 0.32);
+}
+
+.fp-champ-crown.is-gold {
+  background: linear-gradient(135deg, #78350F 0%, #0B2545 100%);
+  border-color: #FDE68A;
+  box-shadow: 0 3px 10px rgba(245, 158, 11, 0.45);
+}
+
+.fp-champ-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.fp-champ-laurel {
+  position: absolute;
+  inset: -2px;
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+  pointer-events: none;
+  z-index: 2;
+  filter: drop-shadow(0 2px 3px rgba(11, 37, 69, 0.25));
+}
+
+.fp-champ-ring {
+  border-radius: 50%;
+  padding: 3.5px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  z-index: 1;
+}
+
+.fp-champ-ring-gold {
+  background: conic-gradient(from 0deg, #FEF08A, #F59E0B, #B45309, #FDE68A, #F59E0B, #FEF08A);
+  animation: fpChampGlow 3.2s ease-in-out infinite;
+}
+
+.fp-champ-ring-silver {
+  background: conic-gradient(from 0deg, #F8FAFC, #CBD5E1, #64748B, #E2E8F0, #94A3B8, #F8FAFC);
+  box-shadow: 0 4px 14px rgba(100, 116, 139, 0.35);
+}
+
+.fp-champ-ring-bronze {
+  background: conic-gradient(from 0deg, #FED7AA, #F97316, #9A3412, #FDBA74, #EA580C, #FED7AA);
+  box-shadow: 0 4px 14px rgba(234, 88, 12, 0.32);
+}
+
+.fp-champ-ring-emerald {
+  background: conic-gradient(from 0deg, #A7F3D0, #10B981, #F59E0B, #34D399, #059669, #A7F3D0);
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.32);
+}
+
+.fp-champ-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  padding: 2px;
+  background: #0B2545;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+.fp-champ-photo {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
+.fp-champ-initials {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #0B2545 0%, #1D4ED8 100%);
+  color: #FDE68A;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+}
+
+.fp-champ-ribbon {
+  margin-top: -6px;
+  z-index: 3;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #FFFFFF;
+  white-space: nowrap;
+  line-height: 1.3;
+  box-shadow: 0 3px 8px rgba(11, 37, 69, 0.3);
+}
+
+.fp-champ-ribbon.is-gold {
+  background: linear-gradient(90deg, #B45309 0%, #F59E0B 50%, #D97706 100%);
+  border: 1px solid #FEF08A;
+}
+
+.fp-champ-ribbon.is-silver {
+  background: linear-gradient(90deg, #475569 0%, #64748B 100%);
+  border: 1px solid #E2E8F0;
+}
+
+.fp-champ-ribbon.is-bronze {
+  background: linear-gradient(90deg, #9A3412 0%, #EA580C 100%);
+  border: 1px solid #FED7AA;
+}
+
+.fp-champ-ribbon.is-emerald {
+  background: linear-gradient(90deg, #047857 0%, #10B981 100%);
+  border: 1px solid #A7F3D0;
+}
+
+.fp-challenger-ring {
+  border-radius: 50%;
+  padding: 2.5px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 12px rgba(11, 37, 69, 0.18);
+}
+
+.fp-challenger-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  padding: 2px;
+  background: var(--white);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+[data-theme="dark"] .fp-challenger-inner {
+  background: #0F1E33;
+}

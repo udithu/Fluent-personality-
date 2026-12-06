@@ -140,9 +140,9 @@ export default function ChallengesLeaderboardPage({ leaderboard, copy = {}, onNa
                           <Award size={12} /> #{idx + 1}
                         </span>
                         {isCompleted ? (
-                          <CompletedFinisherAvatar name={p.name} photoUrl={p.photo_url} size={44} rank={idx + 1} />
+                          <CompletedFinisherAvatar name={p.name} photoUrl={p.photo_url} size={48} rank={idx + 1} />
                         ) : (
-                          <ParticipantAvatar name={p.name} photoUrl={p.photo_url} size={46} />
+                          <ParticipantAvatar name={p.name} photoUrl={p.photo_url} size={48} rank={idx + 1} />
                         )}
                         <div style={{ minWidth: 0 }}>
                           <h3 style={{ margin: '0 0 2px', fontSize: '1.08rem', color: 'var(--navy)' }}>{p.name}</h3>

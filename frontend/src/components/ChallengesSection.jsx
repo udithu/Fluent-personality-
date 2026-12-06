@@ -12,7 +12,7 @@ export function isParticipantCompleted(participant, durationDays = 30) {
   return completedDays >= targetDays;
 }
 
-export function CompletedFinisherAvatar({ name = '', photoUrl = '', size = 44, rank = null }) {
+export function CompletedFinisherAvatar({ name = '', photoUrl = '', size = 50, rank = null }) {
   const [imgError, setImgError] = useState(false);
 
   useEffect(() => {
@@ -28,126 +28,114 @@ export function CompletedFinisherAvatar({ name = '', photoUrl = '', size = 44, r
       .join('') || 'FP';
 
   const showImage = Boolean(photoUrl && !imgError);
-  const outerSize = size + 10;
+  const frameSize = size + 14;
+  const isRank1 = rank === 1;
+  const isRank2 = rank === 2;
+  const isRank3 = rank === 3;
+
+  const ringClass = isRank1
+    ? 'fp-champ-ring fp-champ-ring-gold'
+    : isRank2
+    ? 'fp-champ-ring fp-champ-ring-silver'
+    : isRank3
+    ? 'fp-champ-ring fp-champ-ring-bronze'
+    : 'fp-champ-ring fp-champ-ring-emerald';
+
+  const laurelColor = isRank2 ? '#CBD5E1' : isRank3 ? '#FB923C' : '#F59E0B';
+  const ribbonText = isRank1 ? 'CHAMPION' : isRank2 || isRank3 ? `TOP #${rank}` : 'FINISHER';
 
   return (
     <div
       className="fp-finisher-frame"
       aria-label={`${name} — Challenge Completed`}
-      style={{
-        display: 'inline-flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        gap: 3,
-        flexShrink: 0
-      }}
     >
-      {/* Royal Crown cleanly above the frame (zero overlap with photo) */}
+      {/* Royal Crown Crest */}
       <span
+        className={`fp-champ-crown ${isRank1 ? 'is-gold' : ''}`}
         aria-hidden="true"
-        style={{
-          width: 22,
-          height: 16,
-          borderRadius: 999,
-          background: '#0B2545',
-          border: '1.5px solid #F59E0B',
-          color: '#FBBF24',
-          display: 'grid',
-          placeItems: 'center',
-          boxShadow: '0 2px 5px rgba(11, 37, 69, 0.25)'
-        }}
       >
-        <Crown size={10} fill="#F59E0B" strokeWidth={2} />
+        <Crown size={12} fill={isRank2 ? '#E2E8F0' : '#FBBF24'} color={isRank2 ? '#94A3B8' : '#F59E0B'} strokeWidth={2.2} />
       </span>
 
-      {/* Beveled Golden-Emerald Photo Frame (100% unobstructed photo) */}
+      {/* Circular Luxury Shimmer Ring + SVG Laurel Wreath */}
       <div
-        style={{
-          width: outerSize,
-          height: outerSize,
-          borderRadius: 14,
-          padding: 3,
-          background:
-            rank === 1
-              ? 'linear-gradient(135deg, #FDE68A 0%, #F59E0B 45%, #10B981 100%)'
-              : 'linear-gradient(135deg, #F59E0B 0%, #FBBF24 55%, #0B2545 100%)',
-          boxShadow:
-            rank === 1
-              ? '0 0 0 2px rgba(245, 158, 11, 0.35), 0 4px 12px rgba(11, 37, 69, 0.22)'
-              : '0 0 0 1.5px rgba(245, 158, 11, 0.28), 0 3px 8px rgba(11, 37, 69, 0.16)',
-          display: 'grid',
-          placeItems: 'center'
-        }}
+        className="fp-champ-stage"
+        style={{ width: frameSize + 14, height: frameSize }}
       >
-        <div
-          style={{
-            width: '100%',
-            height: '100%',
-            borderRadius: 11,
-            padding: 2,
-            background: '#0B2545',
-            display: 'grid',
-            placeItems: 'center',
-            overflow: 'hidden'
-          }}
+        {/* Left & Right Golden Laurel Wreath SVG */}
+        <svg
+          className="fp-champ-laurel"
+          viewBox="0 0 100 84"
+          fill="none"
+          aria-hidden="true"
         >
-          {showImage ? (
-            <img
-              src={photoUrl}
-              alt={name}
-              loading="lazy"
-              decoding="async"
-              onError={() => setImgError(true)}
-              style={{ width: '100%', height: '100%', borderRadius: 9, objectFit: 'cover', display: 'block' }}
-            />
-          ) : (
-            <div
-              style={{
-                width: '100%',
-                height: '100%',
-                borderRadius: 9,
-                background: 'linear-gradient(135deg, #0B2545 0%, #163A63 100%)',
-                color: '#FDE68A',
-                display: 'grid',
-                placeItems: 'center',
-                fontWeight: 800,
-                fontSize: Math.max(12, Math.round(size * 0.34))
-              }}
-            >
-              {initials}
-            </div>
-          )}
+          {/* Left branch */}
+          <path
+            d="M20 68 C10 56, 8 38, 16 22"
+            stroke={laurelColor}
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            opacity="0.9"
+          />
+          <ellipse cx="11" cy="48" rx="4.2" ry="2.2" transform="rotate(-32 11 48)" fill={laurelColor} />
+          <ellipse cx="11" cy="36" rx="4.2" ry="2.2" transform="rotate(-12 11 36)" fill={laurelColor} />
+          <ellipse cx="14" cy="25" rx="3.8" ry="2" transform="rotate(14 14 25)" fill={laurelColor} />
+          <ellipse cx="16" cy="59" rx="4.2" ry="2.2" transform="rotate(-52 16 59)" fill={laurelColor} />
+
+          {/* Right branch */}
+          <path
+            d="M80 68 C90 56, 92 38, 84 22"
+            stroke={laurelColor}
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            opacity="0.9"
+          />
+          <ellipse cx="89" cy="48" rx="4.2" ry="2.2" transform="rotate(32 89 48)" fill={laurelColor} />
+          <ellipse cx="89" cy="36" rx="4.2" ry="2.2" transform="rotate(12 89 36)" fill={laurelColor} />
+          <ellipse cx="86" cy="25" rx="3.8" ry="2" transform="rotate(-14 86 25)" fill={laurelColor} />
+          <ellipse cx="84" cy="59" rx="4.2" ry="2.2" transform="rotate(52 84 59)" fill={laurelColor} />
+        </svg>
+
+        {/* Animated Metallic Ring */}
+        <div
+          className={ringClass}
+          style={{ width: frameSize, height: frameSize }}
+        >
+          <div className="fp-champ-inner">
+            {showImage ? (
+              <img
+                src={photoUrl}
+                alt={name}
+                loading="lazy"
+                decoding="async"
+                onError={() => setImgError(true)}
+                className="fp-champ-photo"
+              />
+            ) : (
+              <div
+                className="fp-champ-initials"
+                style={{ fontSize: Math.max(13, Math.round(size * 0.34)) }}
+              >
+                {initials}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Verified emerald-gold pill cleanly below the frame (zero overlap with photo) */}
+      {/* Prestige Ribbon Badge */}
       <span
+        className={`fp-champ-ribbon ${isRank1 ? 'is-gold' : isRank2 ? 'is-silver' : isRank3 ? 'is-bronze' : 'is-emerald'}`}
         aria-hidden="true"
         title="Challenge Completed"
-        style={{
-          padding: '1px 7px',
-          borderRadius: 999,
-          background: 'linear-gradient(90deg, #059669 0%, #10B981 100%)',
-          color: '#FFFFFF',
-          border: '1px solid #FDE68A',
-          fontSize: '0.56rem',
-          fontWeight: 800,
-          letterSpacing: '0.04em',
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 2,
-          boxShadow: '0 2px 5px rgba(11, 37, 69, 0.22)',
-          whiteSpace: 'nowrap',
-          lineHeight: 1.3
-        }}
       >
-        <Check size={9} strokeWidth={3} /> DONE
+        <Check size={9} strokeWidth={3.2} /> {ribbonText}
       </span>
     </div>
   );
 }
 
-export function ParticipantAvatar({ name = '', photoUrl = '', size = 54 }) {
+export function ParticipantAvatar({ name = '', photoUrl = '', size = 54, rank = null }) {
   const [imgError, setImgError] = useState(false);
 
   useEffect(() => {
@@ -162,43 +150,43 @@ export function ParticipantAvatar({ name = '', photoUrl = '', size = 54 }) {
       .map((s) => s[0]?.toUpperCase() || '')
       .join('') || 'L';
 
-  if (photoUrl && !imgError) {
-    return (
-      <img
-        src={photoUrl}
-        alt={name}
-        loading="lazy"
-        decoding="async"
-        onError={() => setImgError(true)}
-        style={{
-          width: size,
-          height: size,
-          borderRadius: '50%',
-          objectFit: 'cover',
-          border: '2px solid var(--border)',
-          flexShrink: 0
-        }}
-      />
-    );
-  }
+  const ringBg =
+    rank === 1
+      ? 'linear-gradient(135deg, #FDE68A 0%, #F59E0B 55%, #B45309 100%)'
+      : rank === 2
+      ? 'linear-gradient(135deg, #F1F5F9 0%, #94A3B8 55%, #475569 100%)'
+      : rank === 3
+      ? 'linear-gradient(135deg, #FED7AA 0%, #EA580C 55%, #9A3412 100%)'
+      : 'linear-gradient(135deg, #38BDF8 0%, #2563EB 55%, #0B2545 100%)';
 
   return (
     <div
+      className="fp-challenger-ring"
       style={{
-        width: size,
-        height: size,
-        borderRadius: '50%',
-        background: 'linear-gradient(135deg, #0B2545 0%, #13315C 100%)',
-        color: '#E2E8F0',
-        display: 'grid',
-        placeItems: 'center',
-        fontWeight: 800,
-        fontSize: Math.round(size * 0.36),
-        border: '2px solid var(--border)',
-        flexShrink: 0
+        width: size + 6,
+        height: size + 6,
+        background: ringBg
       }}
     >
-      {initials}
+      <div className="fp-challenger-inner">
+        {photoUrl && !imgError ? (
+          <img
+            src={photoUrl}
+            alt={name}
+            loading="lazy"
+            decoding="async"
+            onError={() => setImgError(true)}
+            className="fp-champ-photo"
+          />
+        ) : (
+          <div
+            className="fp-champ-initials"
+            style={{ fontSize: Math.max(13, Math.round(size * 0.35)) }}
+          >
+            {initials}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -313,9 +301,9 @@ export default function ChallengesSection({ leaderboard, copy = {}, onShowMore }
                           <Award size={12} /> #{idx + 1}
                         </span>
                         {isCompleted ? (
-                          <CompletedFinisherAvatar name={p.name} photoUrl={p.photo_url} size={42} rank={idx + 1} />
+                          <CompletedFinisherAvatar name={p.name} photoUrl={p.photo_url} size={46} rank={idx + 1} />
                         ) : (
-                          <ParticipantAvatar name={p.name} photoUrl={p.photo_url} size={44} />
+                          <ParticipantAvatar name={p.name} photoUrl={p.photo_url} size={46} rank={idx + 1} />
                         )}
                         <div style={{ minWidth: 0 }}>
                           <div style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--navy)', wordBreak: 'break-word' }}>
