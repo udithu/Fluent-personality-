@@ -67,7 +67,7 @@ function getLiveDraftSuggestion(rawText) {
   return fixed.trim();
 }
 
-export default function GhostChatRoom({ onNavigate }) {
+export default function GhostChatRoom({ copy = {}, onNavigate }) {
   const [guestInput, setGuestInput] = useState('');
   const [guestId, setGuestId] = useState(() => localStorage.getItem(GUEST_STORAGE_KEY) || '');
   const [sessionToken, setSessionToken] = useState(() => localStorage.getItem(SESSION_TOKEN_KEY) || '');
@@ -392,7 +392,7 @@ export default function GhostChatRoom({ onNavigate }) {
                 <span className="badge badge-amber">
                   <MessageCircle size={13} /> English Room
                 </span>
-                <span className="badge badge-emerald">No Password Needed</span>
+                <span className="badge badge-emerald">{copy.chatJoinNoPass || 'No Password Needed'}</span>
               </div>
               <button
                 type="button"
@@ -400,17 +400,18 @@ export default function GhostChatRoom({ onNavigate }) {
                 onClick={() => onNavigate('/')}
                 style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
               >
-                <ArrowLeft size={14} /> Back
+                <ArrowLeft size={14} /> {copy.chatJoinBack || 'Back'}
               </button>
             </div>
-            <h1 style={{ margin: '0 0 8px', fontSize: '1.7rem' }}>Join English Room</h1>
+            <h1 style={{ margin: '0 0 8px', fontSize: '1.7rem' }}>{copy.chatJoinTitle || 'Join English Room'}</h1>
             <p style={{ color: 'var(--slate)', fontSize: '0.92rem', marginBottom: 20 }}>
-              Pick any Guest ID to start practicing English live with fellow learners. Conversations stay ephemeral and are never saved to disk.
+              {copy.chatJoinDesc ||
+                'Pick any username to start practicing English live with fellow learners. Conversations stay temporary and are never saved to disk.'}
             </p>
 
             <form onSubmit={handleJoin} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div>
-                <label className="label">Your Guest ID / Display Name</label>
+                <label className="label">{copy.chatJoinInputLabel || 'Your Username / Display Name'}</label>
                 <input
                   className="input"
                   required
@@ -468,7 +469,7 @@ export default function GhostChatRoom({ onNavigate }) {
               )}
 
               <button type="submit" className="btn btn-primary btn-lg">
-                <CheckCircle2 size={18} /> Join Live Chat Room
+                <CheckCircle2 size={18} /> {copy.chatJoinBtn || 'Join Live Chat Room'}
               </button>
             </form>
           </div>

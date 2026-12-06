@@ -1,7 +1,7 @@
 import React from 'react';
 import { ArrowRight, Lock, ShieldCheck } from 'lucide-react';
 
-export default function AnonymousComplaintSection({ copy, onOpenComplaint }) {
+export default function AnonymousComplaintSection({ copy = {}, onOpenComplaint }) {
   return (
     <section
       className="section"
@@ -19,19 +19,20 @@ export default function AnonymousComplaintSection({ copy, onOpenComplaint }) {
             <div style={{ minWidth: 0 }}>
               <div className="ac-compact-eyebrow">
                 <Lock size={11} />
-                <span>{copy?.complaintBadge || '100% Anonymous • No Login'}</span>
+                <span>{copy.complaintBadge || '100% Anonymous • No Login'}</span>
               </div>
               <h2 className="ac-compact-title">
-                Have a Complaint or Issue? Share Safely
+                {copy.complaintCardTitle || 'Have a Complaint or Issue? Share Safely'}
               </h2>
               <p className="ac-compact-desc">
-                No name or login required — send any class, mentor, or website concern directly to our team.
+                {copy.complaintCardDesc ||
+                  'No name or login required — send any class, mentor, or website concern directly to our team.'}
               </p>
             </div>
           </div>
 
           <button type="button" className="ac-compact-btn" onClick={onOpenComplaint}>
-            <span>Raise Complaint</span>
+            <span>{copy.complaintCardBtn || 'Raise Complaint'}</span>
             <ArrowRight size={16} />
           </button>
         </div>

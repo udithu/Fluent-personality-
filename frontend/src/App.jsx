@@ -426,7 +426,7 @@ export default function App() {
       case '/speaking-material':
         return <SpeakingMaterialPage copy={copy} />;
       case '/chat':
-        return <GhostChatRoom onNavigate={handleNavigate} />;
+        return <GhostChatRoom copy={copy} onNavigate={handleNavigate} />;
       case '/challenges-leaderboard':
         return (
           <ChallengesLeaderboardPage
