@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Camera, ChevronLeft, ChevronRight, Maximize2, Play, PlayCircle, X } from 'lucide-react';
+import { Camera, ChevronLeft, ChevronRight, Maximize2, Play, PlayCircle, Sparkles, Volume2, X } from 'lucide-react';
 
 function extractYouTubeId(url) {
   if (!url) return '';
@@ -28,8 +28,11 @@ function toEmbedUrl(url) {
 
 export default function ShowcaseSection({ copy, videos = [], photos = [], loading = false, standalone = false }) {
   const HeadingTag = standalone ? 'h1' : 'h2';
-  const [playingVideos, setPlayingVideos] = useState({});
+  const [activeVideoIndex, setActiveVideoIndex] = useState(0);
+  const [isPlayingActive, setIsPlayingActive] = useState(false);
   const [activePhotoIndex, setActivePhotoIndex] = useState(null);
+  const safeVideoIndex = videos.length > 0 ? Math.min(activeVideoIndex, videos.length - 1) : 0;
+  const activeVideo = videos[safeVideoIndex] || null;
   const featuredPhoto = photos[0] || null;
   const gridPhotos = photos.slice(1);
   const activePhoto =
@@ -90,40 +93,48 @@ export default function ShowcaseSection({ copy, videos = [], photos = [], loadin
           </div>
         </div>
 
-        {/* Student Videos */}
-        <h3 style={{ margin: '0 0 16px', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <PlayCircle size={22} color="var(--amber-hover)" /> {copy.showcaseVideosTitle || 'Student Video Stories'}
-        </h3>
+        {/* Student Videos — Cinematic Spotlight Theater */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
+          <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <PlayCircle size={22} color="var(--amber-hover)" /> {copy.showcaseVideosTitle || 'Student Video Stories'}
+          </h3>
+          {videos.length > 0 && (
+            <span className="badge badge-amber" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <Sparkles size={12} /> {videos.length} {videos.length === 1 ? 'Real Transformation' : 'Real Transformations'}
+            </span>
+          )}
+        </div>
+
         {loading && videos.length === 0 ? (
-          <div className="videos-grid" style={{ marginBottom: 44 }} aria-busy="true" aria-label="Loading student videos">
-            {[1, 2].map((n) => (
-              <div key={n} className="card" style={{ padding: 0, overflow: 'hidden' }}>
-                <div className="skeleton-box" style={{ aspectRatio: '16/9', borderRadius: 0 }} />
-                <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <div className="skeleton-box" style={{ height: 18, width: '40%' }} />
-                  <div className="skeleton-box" style={{ height: 22, width: '80%' }} />
-                </div>
-              </div>
-            ))}
+          <div className="vs-theater-wrap" style={{ marginBottom: 44 }} aria-busy="true" aria-label="Loading student videos">
+            <div className="skeleton-box" style={{ aspectRatio: '16/9', borderRadius: 16 }} />
           </div>
-        ) : videos.length === 0 ? (
+        ) : videos.length === 0 || !activeVideo ? (
           <div className="card" style={{ marginBottom: 36, color: 'var(--slate)' }}>
             No student videos added yet. Admins can add video links from the Admin Panel.
           </div>
-        ) : (
-          <div className="videos-grid" style={{ marginBottom: 44 }}>
-            {videos.map((v) => {
-              const ytId = extractYouTubeId(v.video_url);
-              const embed = toEmbedUrl(v.video_url);
-              const isPlaying = Boolean(playingVideos[v.id]);
-              return (
-                <article key={v.id} className="card animate-fade-up" style={{ padding: 0, overflow: 'hidden' }}>
-                  <div style={{ aspectRatio: '16/9', background: '#0B2545', position: 'relative' }}>
-                    {embed ? (
-                      isPlaying ? (
+        ) : (() => {
+          const activeYtId = extractYouTubeId(activeVideo.video_url);
+          const activeEmbed = toEmbedUrl(activeVideo.video_url);
+          const studentInitials = String(activeVideo.student_name || 'FP')
+            .trim()
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((s) => s[0]?.toUpperCase() || '')
+            .join('');
+
+          return (
+            <div className="vs-theater-wrap animate-fade-up" style={{ marginBottom: 44 }}>
+              <div className={`vs-theater-grid ${videos.length === 1 ? 'single-video' : ''}`}>
+                {/* Main Featured Cinema Stage */}
+                <div className="vs-main-stage">
+                  <div className="vs-player-frame">
+                    {activeEmbed ? (
+                      isPlayingActive ? (
                         <iframe
-                          src={embed}
-                          title={v.title}
+                          key={activeVideo.id}
+                          src={activeEmbed}
+                          title={activeVideo.title}
                           loading="lazy"
                           style={{ width: '100%', height: '100%', border: 0 }}
                           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -132,63 +143,122 @@ export default function ShowcaseSection({ copy, videos = [], photos = [], loadin
                       ) : (
                         <button
                           type="button"
-                          onClick={() => setPlayingVideos((prev) => ({ ...prev, [v.id]: true }))}
-                          aria-label={`Play video: ${v.title}`}
-                          style={{
-                            position: 'relative',
-                            width: '100%',
-                            height: '100%',
-                            padding: 0,
-                            border: 0,
-                            background: '#0B2545',
-                            cursor: 'pointer',
-                            display: 'block'
-                          }}
+                          className="vs-thumb-trigger"
+                          onClick={() => setIsPlayingActive(true)}
+                          aria-label={`Play video: ${activeVideo.title}`}
                         >
                           <img
-                            src={`https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`}
-                            alt={v.title}
+                            src={`https://i.ytimg.com/vi/${activeYtId}/hqdefault.jpg`}
+                            alt={activeVideo.title}
                             loading="lazy"
                             decoding="async"
-                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', opacity: 0.9 }}
+                            className="vs-thumb-img"
                           />
-                          <span
-                            style={{
-                              position: 'absolute',
-                              top: '50%',
-                              left: '50%',
-                              transform: 'translate(-50%, -50%)',
-                              width: 64,
-                              height: 64,
-                              borderRadius: '50%',
-                              background: 'rgba(245, 158, 11, 0.95)',
-                              color: '#0B2545',
-                              display: 'grid',
-                              placeItems: 'center',
-                              boxShadow: '0 8px 24px rgba(0,0,0,0.4)'
-                            }}
-                          >
-                            <Play size={28} fill="#0B2545" style={{ marginLeft: 3 }} />
+                          <div className="vs-thumb-vignette" aria-hidden="true" />
+                          <span className="vs-featured-pill" aria-hidden="true">
+                            <Sparkles size={12} /> Featured Story #{safeVideoIndex + 1}
+                          </span>
+                          <span className="vs-play-orb" aria-hidden="true">
+                            <span className="vs-play-ring" />
+                            <Play size={28} fill="#0B2545" color="#0B2545" style={{ marginLeft: 3 }} />
+                          </span>
+                          <span className="vs-watch-hint" aria-hidden="true">
+                            <Volume2 size={13} /> Click to Watch Story
                           </span>
                         </button>
                       )
                     ) : (
-                      <video controls preload="none" src={v.video_url} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      <video
+                        key={activeVideo.id}
+                        controls
+                        preload="none"
+                        src={activeVideo.video_url}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                      />
                     )}
                   </div>
-                  <div style={{ padding: 18 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
-                      <strong style={{ color: 'var(--navy)' }}>{v.student_name}</strong>
-                      {v.course_name && <span className="badge badge-amber">{v.course_name}</span>}
+
+                  {/* Story Details Bar */}
+                  <div className="vs-main-meta">
+                    <div className="vs-student-row">
+                      <div className="vs-student-avatar" aria-hidden="true">
+                        {studentInitials}
+                      </div>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <strong className="vs-student-name">{activeVideo.student_name}</strong>
+                          {activeVideo.course_name && (
+                            <span className="vs-course-chip">{activeVideo.course_name}</span>
+                          )}
+                        </div>
+                        <h4 className="vs-story-title">{activeVideo.title}</h4>
+                      </div>
                     </div>
-                    <h4 style={{ margin: '0 0 6px', fontSize: '1.08rem' }}>{v.title}</h4>
-                    {v.caption && <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--slate)' }}>{v.caption}</p>}
+                    {activeVideo.caption && (
+                      <p className="vs-story-caption">&ldquo;{activeVideo.caption}&rdquo;</p>
+                    )}
                   </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
+                </div>
+
+                {/* Interactive Story Playlist Rail */}
+                {videos.length > 1 && (
+                  <div className="vs-playlist" role="list" aria-label="Student Video Stories Playlist">
+                    <div className="vs-playlist-head">
+                      <span>Up Next · Student Stories</span>
+                      <span className="vs-playlist-count">
+                        {safeVideoIndex + 1} / {videos.length}
+                      </span>
+                    </div>
+                    <div className="vs-playlist-items">
+                      {videos.map((v, idx) => {
+                        const itemYtId = extractYouTubeId(v.video_url);
+                        const isActive = idx === safeVideoIndex;
+                        return (
+                          <button
+                            key={v.id}
+                            type="button"
+                            role="listitem"
+                            className={`vs-playlist-card ${isActive ? 'active' : ''}`}
+                            onClick={() => {
+                              setActiveVideoIndex(idx);
+                              setIsPlayingActive(true);
+                            }}
+                          >
+                            <div className="vs-mini-thumb">
+                              {itemYtId ? (
+                                <img
+                                  src={`https://i.ytimg.com/vi/${itemYtId}/mqdefault.jpg`}
+                                  alt={v.title}
+                                  loading="lazy"
+                                  decoding="async"
+                                />
+                              ) : (
+                                <div className="vs-mini-fallback">
+                                  <Play size={18} />
+                                </div>
+                              )}
+                              <span className="vs-mini-play" aria-hidden="true">
+                                <Play size={12} fill="#FFFFFF" color="#FFFFFF" />
+                              </span>
+                            </div>
+                            <div className="vs-mini-info">
+                              <div className="vs-mini-top">
+                                <span className="vs-mini-student">{v.student_name}</span>
+                                {isActive && <span className="vs-now-playing">Playing</span>}
+                              </div>
+                              <div className="vs-mini-title">{v.title}</div>
+                              {v.course_name && <div className="vs-mini-course">{v.course_name}</div>}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Homepage Photo Gallery: 1 Full-Width Featured Image + Grid Below (Clickable Lightbox) */}
         <h3 style={{ margin: '0 0 16px', display: 'flex', alignItems: 'center', gap: 8 }}>
