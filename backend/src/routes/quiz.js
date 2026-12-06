@@ -152,11 +152,12 @@ router.post('/submit', optionalAuth, async (req, res) => {
       }
     }
 
+    const courseCols = 'id, slug, title, category, level, duration, price_inr, original_price_inr, is_free, is_coming_soon, short_desc';
     const recommendedCourse =
-      (await queryOne('SELECT id, slug, title, category, level, duration, price_inr, original_price_inr, short_desc FROM courses WHERE slug = ?', [
-        targetSlug
-      ])) ||
-      (await queryOne('SELECT id, slug, title, category, level, duration, price_inr, original_price_inr, short_desc FROM courses LIMIT 1'));
+      (await queryOne(`SELECT ${courseCols} FROM courses WHERE slug = ? AND is_coming_soon = 0`, [targetSlug])) ||
+      (await queryOne(`SELECT ${courseCols} FROM courses WHERE is_coming_soon = 0 ORDER BY id ASC LIMIT 1`)) ||
+      (await queryOne(`SELECT ${courseCols} FROM courses WHERE slug = ?`, [targetSlug])) ||
+      (await queryOne(`SELECT ${courseCols} FROM courses ORDER BY id ASC LIMIT 1`));
 
     await runSql(
       `INSERT INTO quiz_results (user_id, answers_json, score, level, recommended_course_id)

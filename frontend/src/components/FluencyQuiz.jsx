@@ -54,6 +54,7 @@ export default function FluencyQuiz({ copy, questions = [], onAddToCart, standal
   const [goal, setGoal] = useState('all');
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   const safeStep = Math.min(step, Math.max(0, activeQuestions.length - 1));
   const currentQ = activeQuestions[safeStep] || QUESTIONS[0];
@@ -69,11 +70,12 @@ export default function FluencyQuiz({ copy, questions = [], onAddToCart, standal
       setStep(safeStep + 1);
     } else {
       setLoading(true);
+      setSubmitError('');
       try {
         const res = await api.submitQuiz(nextAnswers, nextGoal);
         setResult(res);
       } catch (err) {
-        console.error(err);
+        setSubmitError(err.message || 'Could not evaluate quiz. Please try again.');
       } finally {
         setLoading(false);
       }
@@ -84,6 +86,7 @@ export default function FluencyQuiz({ copy, questions = [], onAddToCart, standal
     setStep(0);
     setAnswers({});
     setResult(null);
+    setSubmitError('');
   };
 
   return (
@@ -120,6 +123,11 @@ export default function FluencyQuiz({ copy, questions = [], onAddToCart, standal
               </div>
 
               <h3 style={{ margin: '0 0 18px', fontSize: '1.35rem' }}>{currentQ.question}</h3>
+              {submitError && (
+                <div style={{ color: 'var(--rose)', fontSize: '0.86rem', fontWeight: 700, marginBottom: 12 }}>
+                  {submitError}
+                </div>
+              )}
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {currentQ.options.map((opt, idx) => (
@@ -170,19 +178,32 @@ export default function FluencyQuiz({ copy, questions = [], onAddToCart, standal
                         {result.recommendedCourse.short_desc}
                       </p>
                       <div style={{ fontWeight: 800, fontSize: '1.2rem' }}>
-                        ₹{result.recommendedCourse.price_inr.toLocaleString('en-IN')}
+                        {result.recommendedCourse.is_free || Number(result.recommendedCourse.price_inr) === 0 ? (
+                          <span style={{ color: 'var(--emerald)' }}>FREE</span>
+                        ) : (
+                          `₹${Number(result.recommendedCourse.price_inr || 0).toLocaleString('en-IN')}`
+                        )}
                         <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--slate)', marginLeft: 8 }}>
                           ({result.recommendedCourse.duration})
                         </span>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => onAddToCart(result.recommendedCourse)}
-                    >
-                      <ShoppingCart size={16} /> Enroll / Add to Cart
-                    </button>
+                    {result.recommendedCourse.is_coming_soon ? (
+                      <span className="badge badge-amber" style={{ alignSelf: 'center', padding: '8px 14px' }}>
+                        Coming Soon
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => onAddToCart(result.recommendedCourse)}
+                      >
+                        <ShoppingCart size={16} />{' '}
+                        {result.recommendedCourse.is_free || Number(result.recommendedCourse.price_inr) === 0
+                          ? 'Enroll Free'
+                          : 'Enroll / Add to Cart'}
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
