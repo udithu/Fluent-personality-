@@ -37,16 +37,16 @@ router.post('/', async (req, res) => {
 
     let created = await queryOne('SELECT * FROM inquiries WHERE id = ?', [lastInsertRowid]);
 
-    // Auto-forward inquiry to Admin-configured forward email if enabled
+    // Auto-forward inquiry to Admin-configured forward email (falls back to contact_email / smtp_user unless disabled)
     let forwardResult = { sent: false, mode: 'disabled' };
     try {
       const cfgRows = await queryAll(
-        "SELECT `key`, `value` FROM site_settings WHERE `key` IN ('inquiry_forward_enabled', 'inquiry_forward_email')"
+        "SELECT `key`, `value` FROM site_settings WHERE `key` IN ('inquiry_forward_enabled', 'inquiry_forward_email', 'contact_email', 'smtp_user')"
       );
       const cfg = {};
       for (const r of cfgRows) cfg[r.key] = r.value;
-      const forwardEnabled = cfg.inquiry_forward_enabled === 'true';
-      const forwardTo = String(cfg.inquiry_forward_email || '').trim();
+      const forwardEnabled = cfg.inquiry_forward_enabled !== 'false';
+      const forwardTo = String(cfg.inquiry_forward_email || cfg.contact_email || cfg.smtp_user || '').trim();
       if (forwardEnabled && forwardTo) {
         forwardResult = await sendInquiryForwardEmail({ inquiry: created, forwardTo });
         const statusLabel = forwardResult.sent
