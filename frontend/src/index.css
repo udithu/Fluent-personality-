@@ -3697,3 +3697,244 @@ a,
   border-color: #F59E0B;
   color: #FFFFFF;
 }
+
+/* Joined Challenges Leaderboard — Championship Podium Arena */
+.cl-arena {
+  position: relative;
+  border-radius: 24px;
+  overflow: hidden;
+  background: linear-gradient(145deg, #061326 0%, #0B2545 55%, #13315C 100%);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  box-shadow: 0 22px 48px rgba(11, 37, 69, 0.28);
+  padding: 28px 24px 26px;
+}
+
+.cl-arena-glow {
+  position: absolute;
+  top: -80px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 540px;
+  height: 260px;
+  background: radial-gradient(ellipse at center, rgba(245, 158, 11, 0.22) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.cl-arena-inner {
+  position: relative;
+  z-index: 1;
+}
+
+.cl-arena-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.cl-track-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #E2E8F0;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.cl-arena-title {
+  margin: 0;
+  color: #FFFFFF;
+  font-size: clamp(1.38rem, 2.5vw, 1.95rem);
+  line-height: 1.22;
+}
+
+.cl-empty-box {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
+  padding: 24px;
+  color: #E2E8F0;
+  text-align: center;
+}
+
+.cl-podium-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: end;
+}
+
+.cl-podium-grid.count-1 {
+  grid-template-columns: minmax(0, 380px);
+  justify-content: center;
+}
+
+.cl-podium-grid.count-2 {
+  grid-template-columns: repeat(2, minmax(0, 340px));
+  justify-content: center;
+}
+
+.cl-podium-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 18px 16px 20px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+  transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+}
+
+.cl-podium-card:hover {
+  transform: translateY(-4px);
+}
+
+/* Desktop Olympic Podium Order: #2 Left, #1 Elevated Center, #3 Right */
+.cl-podium-grid.count-3 .cl-podium-card.rank-2 {
+  order: 1;
+  border-color: rgba(203, 213, 225, 0.42);
+  background: linear-gradient(180deg, rgba(203, 213, 225, 0.12) 0%, rgba(15, 30, 51, 0.55) 100%);
+}
+
+.cl-podium-grid.count-3 .cl-podium-card.rank-1,
+.cl-podium-card.rank-1 {
+  order: 2;
+  padding: 22px 18px 24px;
+  background: linear-gradient(165deg, rgba(245, 158, 11, 0.24) 0%, rgba(11, 37, 69, 0.85) 60%, rgba(7, 23, 46, 0.94) 100%);
+  border: 1.5px solid rgba(245, 158, 11, 0.78);
+  box-shadow: 0 16px 36px rgba(245, 158, 11, 0.18);
+}
+
+.cl-podium-grid.count-3 .cl-podium-card.rank-3 {
+  order: 3;
+  border-color: rgba(251, 146, 60, 0.42);
+  background: linear-gradient(180deg, rgba(251, 146, 60, 0.12) 0%, rgba(15, 30, 51, 0.55) 100%);
+}
+
+.cl-podium-top {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.cl-rank-medal {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.cl-rank-medal.rank-1 {
+  background: linear-gradient(135deg, #FEF08A 0%, #F59E0B 100%);
+  color: #07172E;
+}
+
+.cl-rank-medal.rank-2 {
+  background: linear-gradient(135deg, #F1F5F9 0%, #94A3B8 100%);
+  color: #0F172A;
+}
+
+.cl-rank-medal.rank-3 {
+  background: linear-gradient(135deg, #FED7AA 0%, #EA580C 100%);
+  color: #FFFFFF;
+}
+
+.cl-pct-chip {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #FDE68A;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.cl-podium-avatar {
+  margin-bottom: 10px;
+}
+
+.cl-podium-name {
+  font-size: 1.06rem;
+  font-weight: 800;
+  color: #FFFFFF;
+  margin-bottom: 12px;
+  word-break: break-word;
+}
+
+.cl-podium-card.rank-1 .cl-podium-name {
+  font-size: 1.18rem;
+  color: #FEF9C3;
+}
+
+.cl-podium-progress {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cl-progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.cl-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #F59E0B 0%, #10B981 100%);
+}
+
+.cl-days-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #E2E8F0;
+}
+
+@media (max-width: 760px) {
+  .cl-arena {
+    padding: 20px 15px;
+    border-radius: 20px;
+  }
+  .cl-podium-grid,
+  .cl-podium-grid.count-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    align-items: stretch;
+  }
+  .cl-podium-grid.count-3 .cl-podium-card.rank-1 {
+    order: 1;
+    grid-column: span 2;
+    padding: 18px 16px;
+  }
+  .cl-podium-grid.count-3 .cl-podium-card.rank-2 {
+    order: 2;
+    padding: 14px 10px;
+  }
+  .cl-podium-grid.count-3 .cl-podium-card.rank-3 {
+    order: 3;
+    padding: 14px 10px;
+  }
+  .cl-podium-name {
+    font-size: 0.94rem;
+  }
+}

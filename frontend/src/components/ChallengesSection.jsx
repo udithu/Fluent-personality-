@@ -205,22 +205,15 @@ export default function ChallengesSection({ leaderboard, copy = {}, onShowMore }
   const top3 = ranked.slice(0, 3);
   const totalDays = Math.max(1, Number(challenge.duration_days || 30));
 
+  // Order for visual podium: Desktop places #2 (left), #1 (elevated center), #3 (right) via CSS order
   return (
     <section className="section" style={{ paddingTop: 22, paddingBottom: 22 }}>
       <div className="container">
-        <div
-          style={{
-            position: 'relative',
-            borderRadius: 'var(--radius-lg)',
-            overflow: 'hidden',
-            background: 'linear-gradient(135deg, #0B2545 0%, #13315C 68%, #1E3A5F 100%)',
-            border: '1px solid rgba(245, 158, 11, 0.45)',
-            boxShadow: 'var(--shadow-lg)',
-            padding: '26px 22px'
-          }}
-        >
-          <div style={{ position: 'relative', zIndex: 1 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 14, marginBottom: 20 }}>
+        <div className="cl-arena animate-fade-up">
+          <div className="cl-arena-glow" aria-hidden="true" />
+
+          <div className="cl-arena-inner">
+            <div className="cl-arena-head">
               <div>
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
                   <span className="badge badge-amber" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -230,119 +223,83 @@ export default function ChallengesSection({ leaderboard, copy = {}, onShowMore }
                     </span>
                     <Trophy size={12} /> {copy.challengesTitle || 'Joined Challenges Leaderboard'}
                   </span>
-                  <span style={{ fontSize: '0.8rem', color: '#E2E8F0', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                    <Calendar size={13} /> {totalDays}-{copy.dayTrackLabel || 'Day Track'}
+                  <span className="cl-track-pill">
+                    <Calendar size={12} /> {totalDays}-{copy.dayTrackLabel || 'Day Track'}
                   </span>
                 </div>
-                <h2 style={{ margin: 0, color: '#FFFFFF', fontSize: 'clamp(1.38rem, 2.5vw, 1.9rem)' }}>
-                  {challenge.title}
-                </h2>
+                <h2 className="cl-arena-title">{challenge.title}</h2>
               </div>
+
+              {top3.length > 0 && (
+                <button type="button" className="btn btn-primary btn-sm" onClick={onShowMore}>
+                  <span>{copy.challengesShowMore || 'Full Leaderboard'}</span>
+                  <ArrowRight size={15} />
+                </button>
+              )}
             </div>
 
             {top3.length === 0 ? (
-              <div
-                style={{
-                  background: 'rgba(255, 255, 255, 0.08)',
-                  border: '1px solid rgba(255, 255, 255, 0.16)',
-                  borderRadius: 14,
-                  padding: 22,
-                  color: '#E2E8F0',
-                  textAlign: 'center'
-                }}
-              >
+              <div className="cl-empty-box">
                 {copy.challengesEmpty || 'Challenge is active! Participants added in the Admin Panel will appear here.'}
               </div>
             ) : (
               <div
+                className={`cl-podium-grid count-${top3.length}`}
                 role="list"
-                aria-label="Top 3 Challenge Leaderboard"
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  borderRadius: 14,
-                  overflow: 'hidden',
-                  background: 'var(--white)',
-                  border: '1px solid var(--border)',
-                  boxShadow: 'var(--shadow-md)'
-                }}
+                aria-label="Top 3 Challenge Leaderboard Podium"
               >
                 {top3.map((p, idx) => {
+                  const rank = idx + 1;
                   const completed = Number(p.completed_days || 0);
                   const isCompleted = isParticipantCompleted(p, totalDays);
                   const pct = Math.min(100, Math.round((completed / totalDays) * 100));
+                  const rankClass = rank === 1 ? 'rank-1' : rank === 2 ? 'rank-2' : 'rank-3';
+
                   return (
-                    <div
-                      key={p.id}
-                      role="listitem"
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 14,
-                        flexWrap: 'wrap',
-                        padding: '14px 18px',
-                        borderBottom: idx < top3.length - 1 ? '1px solid var(--border)' : 'none',
-                        background: idx === 0 ? 'rgba(245, 158, 11, 0.07)' : 'var(--white)',
-                        color: 'var(--navy)'
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: '1 1 210px', minWidth: 0 }}>
-                        <span
-                          className="badge badge-amber"
-                          style={{
-                            minWidth: 38,
-                            justifyContent: 'center',
-                            fontWeight: 800,
-                            fontSize: '0.78rem',
-                            flexShrink: 0
-                          }}
-                        >
-                          <Award size={12} /> #{idx + 1}
+                    <div key={p.id} role="listitem" className={`cl-podium-card ${rankClass}`}>
+                      <div className="cl-podium-top">
+                        <span className={`cl-rank-medal ${rankClass}`}>
+                          <Award size={12} /> #{rank}
                         </span>
-                        {isCompleted ? (
-                          <CompletedFinisherAvatar name={p.name} photoUrl={p.photo_url} size={46} rank={idx + 1} />
-                        ) : (
-                          <ParticipantAvatar name={p.name} photoUrl={p.photo_url} size={46} rank={idx + 1} />
-                        )}
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--navy)', wordBreak: 'break-word' }}>
-                            {p.name}
-                          </div>
-                          <div style={{ fontSize: '0.78rem', color: 'var(--slate)' }}>{challenge.title}</div>
-                        </div>
+                        <span className="cl-pct-chip">{pct}%</span>
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: '0 1 240px', width: '100%', maxWidth: 240 }}>
-                        <div style={{ flex: 1, height: 8, background: 'var(--cream)', borderRadius: 999, overflow: 'hidden', border: '1px solid var(--border)' }}>
-                          <div
-                            style={{
-                              width: `${pct}%`,
-                              height: '100%',
-                              background: 'linear-gradient(90deg, var(--amber) 0%, var(--emerald) 100%)',
-                              borderRadius: 999
-                            }}
+                      <div className="cl-podium-avatar">
+                        {isCompleted ? (
+                          <CompletedFinisherAvatar
+                            name={p.name}
+                            photoUrl={p.photo_url}
+                            size={rank === 1 ? 56 : 48}
+                            rank={rank}
                           />
+                        ) : (
+                          <ParticipantAvatar
+                            name={p.name}
+                            photoUrl={p.photo_url}
+                            size={rank === 1 ? 58 : 50}
+                            rank={rank}
+                          />
+                        )}
+                      </div>
+
+                      <div className="cl-podium-name">{p.name}</div>
+
+                      <div className="cl-podium-progress">
+                        <div className="cl-progress-track">
+                          <div className="cl-progress-fill" style={{ width: `${pct}%` }} />
                         </div>
-                        <span
-                          className="badge badge-emerald"
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0, fontSize: '0.75rem' }}
-                        >
-                          <Flame size={12} /> {completed}/{totalDays} {copy.daysLabel || 'Days'}
-                        </span>
+                        <div className="cl-days-row">
+                          <Flame size={13} color="#FBBF24" />
+                          <span>
+                            {completed} / {totalDays} {copy.daysLabel || 'Days'}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   );
                 })}
               </div>
             )}
-
-            <div style={{ display: 'flex', justifyContent: 'center', marginTop: 18 }}>
-              <button type="button" className="btn btn-primary btn-sm" onClick={onShowMore}>
-                <span>{copy.challengesShowMore || 'View More'}</span>
-                <ArrowRight size={16} />
-              </button>
-            </div>
           </div>
         </div>
       </div>
