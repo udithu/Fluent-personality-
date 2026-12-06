@@ -157,6 +157,7 @@ export default function App() {
   const [orders, setOrders] = useState([]);
   const [toast, setToast] = useState('');
   const [activeBlogArticle, setActiveBlogArticle] = useState(null);
+  const [practiceTab, setPracticeTab] = useState('speaking');
 
   const showToast = (msg) => {
     setToast(msg);
@@ -445,6 +446,7 @@ export default function App() {
             onRequireAuth={() => setAuthOpen(true)}
             onLogSaved={() => loadUserData()}
             standalone={true}
+            initialTab={practiceTab}
           />
         );
       case '/quiz':
@@ -554,7 +556,14 @@ export default function App() {
             <Hero copy={copy} settings={settings} onNavigate={handleNavigate} />
             <SpeakingPartnerBanner copy={copy} onOpen={() => handleNavigate('/speaking-partner')} />
             <GhostChatBanner copy={copy} onOpenChat={() => handleNavigate('/chat')} />
-            <WordOfTheDayCard vocabulary={vocabulary} lang={lang} onExploreVocab={() => handleNavigate('/practice')} />
+            <WordOfTheDayCard
+              vocabulary={vocabulary}
+              lang={lang}
+              onExploreVocab={() => {
+                setPracticeTab('vocab');
+                handleNavigate('/practice');
+              }}
+            />
             <ChallengesSection leaderboard={challengeLeaderboard} copy={copy} onShowMore={() => handleNavigate('/challenges-leaderboard')} />
             <CourseCatalog
               copy={copy}

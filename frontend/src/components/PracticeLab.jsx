@@ -145,10 +145,28 @@ export default function PracticeLab({
   onMasteredChange,
   onRequireAuth,
   onLogSaved,
-  standalone = false
+  standalone = false,
+  initialTab = 'speaking'
 }) {
   const HeadingTag = standalone ? 'h1' : 'h2';
-  const [tab, setTab] = useState('speaking');
+  const [tab, setTab] = useState(() => {
+    if (initialTab === 'vocab' || initialTab === 'writing' || initialTab === 'speaking') {
+      return initialTab;
+    }
+    try {
+      const qTab = new URLSearchParams(window.location.search).get('tab');
+      if (qTab === 'vocab' || qTab === 'writing' || qTab === 'speaking') return qTab;
+    } catch {
+      // ignore
+    }
+    return 'speaking';
+  });
+
+  useEffect(() => {
+    if (initialTab === 'vocab' || initialTab === 'writing' || initialTab === 'speaking') {
+      setTab(initialTab);
+    }
+  }, [initialTab]);
   const [liveFillerWords, setLiveFillerWords] = useState(DEFAULT_FILLER_WORDS);
 
   useEffect(() => {
