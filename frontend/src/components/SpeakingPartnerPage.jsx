@@ -11,7 +11,6 @@ import {
   Mic,
   MicOff,
   RotateCcw,
-  Send,
   Settings,
   Volume2,
   VolumeX,
@@ -141,6 +140,7 @@ export default function SpeakingPartnerPage({
   const [payNotice, setPayNotice] = useState('');
 
   const recognitionRef = useRef(null);
+  const utteranceRef = useRef(null);
   const silenceTimerRef = useRef(null);
   const speakTimerRef = useRef(null);
   const handsFreeRef = useRef(false);
@@ -167,26 +167,40 @@ export default function SpeakingPartnerPage({
     };
   }, [category, styleMode, selectedLevel, selectedVoiceURI, muted, user]);
 
-  // Reliably populate available speechSynthesis voices via getVoices() + onvoiceschanged
+  // Reliably populate available speechSynthesis voices via getVoices() + voiceschanged + short retries
   useEffect(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return undefined;
+    const synth = window.speechSynthesis;
     const loadVoices = () => {
-      const raw = window.speechSynthesis.getVoices() || [];
+      const raw = synth.getVoices() || [];
       const opts = buildVoiceOptions(raw);
       if (opts.length > 0) {
         setVoiceOptions(opts);
         setSelectedVoiceURI((prev) => {
           if (prev && opts.some((o) => o.voiceURI === prev)) return prev;
+          latestMetaRef.current.selectedVoiceURI = opts[0].voiceURI;
           return opts[0].voiceURI;
         });
       }
     };
     loadVoices();
-    const retryTimer = setTimeout(loadVoices, 300);
-    window.speechSynthesis.onvoiceschanged = loadVoices;
+    const t1 = setTimeout(loadVoices, 250);
+    const t2 = setTimeout(loadVoices, 800);
+    const t3 = setTimeout(loadVoices, 1500);
+    if (typeof synth.addEventListener === 'function') {
+      synth.addEventListener('voiceschanged', loadVoices);
+    } else {
+      synth.onvoiceschanged = loadVoices;
+    }
     return () => {
-      clearTimeout(retryTimer);
-      window.speechSynthesis.onvoiceschanged = null;
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+      if (typeof synth.removeEventListener === 'function') {
+        synth.removeEventListener('voiceschanged', loadVoices);
+      } else {
+        synth.onvoiceschanged = null;
+      }
     };
   }, []);
 
@@ -204,15 +218,32 @@ export default function SpeakingPartnerPage({
     }
   };
 
+  const detachRecognition = () => {
+    const rec = recognitionRef.current;
+    recognitionRef.current = null;
+    if (rec) {
+      rec.onstart = null;
+      rec.onresult = null;
+      rec.onerror = null;
+      rec.onend = null;
+      try {
+        rec.abort();
+      } catch {
+        try {
+          rec.stop();
+        } catch {}
+      }
+    }
+    setIsListening(false);
+  };
+
   const stopHandsFreeMic = () => {
     handsFreeRef.current = false;
     setHandsFreeActive(false);
-    setIsListening(false);
     clearSilenceTimer();
     clearSpeakTimer();
-    try {
-      recognitionRef.current?.stop();
-    } catch {}
+    detachRecognition();
+    utteranceRef.current = null;
     try {
       window.speechSynthesis?.cancel();
       setIsAiSpeaking(false);
@@ -247,18 +278,23 @@ export default function SpeakingPartnerPage({
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [messages.length, sending]);
 
-  // Fixed TTS: cancel() -> wait 100ms -> fresh SpeechSynthesisUtterance -> assign exact voice by voiceURI -> speak()
+  // Fixed TTS: detach mic -> cancel() -> wait 100ms -> fresh SpeechSynthesisUtterance -> assign exact voice by voiceURI -> speak()
   const speakText = (text, onFinished = null, voiceURIOverride = null) => {
     if (!text || latestMetaRef.current.muted || typeof window === 'undefined' || !('speechSynthesis' in window)) {
       if (onFinished) onFinished();
       return;
     }
     try {
+      // Ensure mic does not capture AI's own voice
+      detachRecognition();
       clearSpeakTimer();
+      utteranceRef.current = null;
       window.speechSynthesis.cancel();
+
       speakTimerRef.current = setTimeout(() => {
         try {
           const utter = new SpeechSynthesisUtterance(text);
+          utteranceRef.current = utter;
           const targetURI = voiceURIOverride || latestMetaRef.current.selectedVoiceURI;
           const liveVoices = window.speechSynthesis.getVoices() || [];
           const chosenVoice =
@@ -280,20 +316,24 @@ export default function SpeakingPartnerPage({
 
           utter.onstart = () => setIsAiSpeaking(true);
           utter.onend = () => {
+            utteranceRef.current = null;
             setIsAiSpeaking(false);
             if (onFinished) onFinished();
           };
           utter.onerror = () => {
+            utteranceRef.current = null;
             setIsAiSpeaking(false);
             if (onFinished) onFinished();
           };
           window.speechSynthesis.speak(utter);
         } catch {
+          utteranceRef.current = null;
           setIsAiSpeaking(false);
           if (onFinished) onFinished();
         }
       }, 100);
     } catch {
+      utteranceRef.current = null;
       setIsAiSpeaking(false);
       if (onFinished) onFinished();
     }
@@ -303,7 +343,17 @@ export default function SpeakingPartnerPage({
     setSelectedVoiceURI(nextURI);
     latestMetaRef.current.selectedVoiceURI = nextURI;
     if (!muted) {
-      speakText('Hi! I am ready to practice English with you.', null, nextURI);
+      speakText(
+        'Hi! I am ready to practice English with you.',
+        () => {
+          if (handsFreeRef.current && !sendingRef.current) {
+            setTimeout(() => {
+              if (handsFreeRef.current && !sendingRef.current) startRecognitionCycle();
+            }, 300);
+          }
+        },
+        nextURI
+      );
     }
   };
 
@@ -320,9 +370,7 @@ export default function SpeakingPartnerPage({
     }
 
     try {
-      try {
-        recognitionRef.current?.stop();
-      } catch {}
+      detachRecognition();
 
       const recognition = new SpeechRecognition();
       const liveVoices = window.speechSynthesis?.getVoices?.() || [];
@@ -335,11 +383,13 @@ export default function SpeakingPartnerPage({
       let finalSoFar = '';
 
       recognition.onstart = () => {
+        if (recognitionRef.current !== recognition) return;
         setIsListening(true);
         setLiveTranscript('');
       };
 
       recognition.onresult = (event) => {
+        if (recognitionRef.current !== recognition) return;
         let interim = '';
         for (let i = event.resultIndex; i < event.results.length; i += 1) {
           const chunk = event.results[i][0]?.transcript || '';
@@ -359,9 +409,7 @@ export default function SpeakingPartnerPage({
           silenceTimerRef.current = setTimeout(() => {
             const toSend = capturedSpeechRef.current.trim();
             if (toSend.length >= 2 && handsFreeRef.current && !sendingRef.current) {
-              try {
-                recognition.stop();
-              } catch {}
+              detachRecognition();
               handleSend(toSend);
             }
           }, 1500);
@@ -369,6 +417,7 @@ export default function SpeakingPartnerPage({
       };
 
       recognition.onerror = (event) => {
+        if (recognitionRef.current !== recognition) return;
         clearSilenceTimer();
         setIsListening(false);
         if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
@@ -385,6 +434,7 @@ export default function SpeakingPartnerPage({
       };
 
       recognition.onend = () => {
+        if (recognitionRef.current !== recognition) return;
         setIsListening(false);
         const leftover = capturedSpeechRef.current.trim();
         if (handsFreeRef.current && !sendingRef.current && !silenceTimerRef.current) {
@@ -1175,7 +1225,7 @@ export default function SpeakingPartnerPage({
                 style={{ flex: 1 }}
                 placeholder={
                   handsFreeActive
-                    ? 'Hands-free Mic ON — just speak (or tap Mic again to stop)...'
+                    ? 'Hands-free Mic ON — just speak (or tap Mic again to exit)...'
                     : user
                     ? 'Tap Mic to talk hands-free, or type & press Enter...'
                     : 'Sign in to start practicing...'
@@ -1184,18 +1234,6 @@ export default function SpeakingPartnerPage({
                 onChange={(e) => setInputText(e.target.value)}
                 disabled={sending}
               />
-
-              {inputText.trim() && !handsFreeActive && (
-                <button
-                  type="submit"
-                  className="btn btn-primary btn-sm"
-                  disabled={sending}
-                  aria-label="Send message"
-                  style={{ height: 42, padding: '0 14px', flexShrink: 0 }}
-                >
-                  <Send size={15} />
-                </button>
-              )}
             </form>
           </div>
         )}
