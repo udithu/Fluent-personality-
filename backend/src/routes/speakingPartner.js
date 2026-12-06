@@ -476,7 +476,7 @@ async function generateAiCoachReply({ userText, category, styleMode, level, hist
 
   const styleInstruction =
     styleMode === 'casual'
-      ? 'Style Mode: Casual / Accent Style. Teach modern, natural spoken English using authentic contractions and reductions (such as "gonna", "wanna", "gotta", "kinda", "lemme") whenever natural, and briefly explain how native speakers shorten phrases.'
+      ? 'Style Mode: Casual / Accent Style. Actively rewrite stiff textbook phrases in "say_like_this" into natural native spoken contractions like "gonna" (for going to), "wanna" (for want to), "gotta" (for got to), "kinda", and explain briefly how native speakers shorten phrases.'
       : 'Style Mode: Normal English. Teach clean, grammatically complete, formal/neutral English without slang or informal reductions.';
 
   const systemPrompt = [
@@ -820,7 +820,12 @@ router.post('/chat', requireAuth, async (req, res) => {
 // POST /api/speaking-partner/tts — Human-like Neural Voice via Groq Orpheus V1 (uses existing Groq key, falls back gracefully)
 router.post('/tts', requireAuth, async (req, res) => {
   try {
-    const rawText = sanitizeText(req.body?.text, 400);
+    let rawText = sanitizeText(req.body?.text, 520);
+    if (rawText.length > 440) {
+      const cut = rawText.slice(0, 440);
+      const lastStop = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('? '), cut.lastIndexOf('! '));
+      rawText = lastStop > 180 ? cut.slice(0, lastStop + 1).trim() : cut.replace(/\s+\S*$/, '').trim();
+    }
     if (!rawText) {
       return res.status(400).json({ error: 'Text is required.' });
     }

@@ -693,6 +693,10 @@ export default function SpeakingPartnerPage({
       if (onRequireAuth) onRequireAuth();
       return;
     }
+    if (!settings.is_free_enabled && usage && !usage.has_active_access) {
+      setSubPopupOpen(true);
+      return;
+    }
     handsFreeRef.current = true;
     setHandsFreeActive(true);
     startRecognitionCycle();
@@ -706,6 +710,11 @@ export default function SpeakingPartnerPage({
     const { user: curUser, category: curCat, styleMode: curStyle, level: curLevel } = latestMetaRef.current;
     if (!curUser) {
       if (onRequireAuth) onRequireAuth();
+      return;
+    }
+    if (!settings.is_free_enabled && usage && !usage.has_active_access) {
+      stopHandsFreeMic();
+      setSubPopupOpen(true);
       return;
     }
 

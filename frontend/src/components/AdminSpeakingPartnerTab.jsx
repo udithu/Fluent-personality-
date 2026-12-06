@@ -97,12 +97,12 @@ export default function AdminSpeakingPartnerTab({ notify, onRefreshAll }) {
           <div style={{ fontSize: '1.7rem', fontWeight: 800, color: 'var(--navy)', marginTop: 4 }}>
             {analytics.active_learners_today}
           </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--slate)' }}>{analytics.active_subscribers} active 6-month plans</div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--slate)' }}>{analytics.active_subscribers} active subscriptions</div>
         </div>
 
         <div className="card" style={{ padding: 16, borderTop: '3px solid #0B2545' }}>
           <div style={{ fontSize: '0.78rem', color: 'var(--slate)', display: 'flex', alignItems: 'center', gap: 6 }}>
-            <IndianRupee size={14} color="#F59E0B" /> 6-Month Plan Revenue
+            <IndianRupee size={14} color="#F59E0B" /> Subscription Revenue
           </div>
           <div style={{ fontSize: '1.7rem', fontWeight: 800, color: 'var(--navy)', marginTop: 4 }}>
             ₹{Number(analytics.total_subscription_revenue || 0).toFixed(2)}
