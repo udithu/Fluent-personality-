@@ -487,7 +487,7 @@ export default function SpeakingPartnerPage({
           currency: gwOrder.currency || 'INR',
           name: 'Fluent Personality',
           description: 'AI English Speaking Partner — 6-Month Plan',
-          order_id: gwOrder.orderId,
+          order_id: gwOrder.gatewayOrderId || gwOrder.orderId,
           prefill: { name: user.name, email: user.email, contact: user.phone || '' },
           theme: { color: '#0B2545' },
           handler: async (response) => {
@@ -1275,7 +1275,7 @@ export default function SpeakingPartnerPage({
                   <ShieldCheck size={16} color="var(--emerald)" /> Payment Gateway Ready ({pendingSandboxOrder.provider || 'Sandbox'})
                 </div>
                 <div style={{ fontSize: '0.8rem', color: 'var(--slate)' }}>
-                  Order ID: <strong>{pendingSandboxOrder.orderId}</strong> • Amount: <strong>₹{planPrice}</strong>
+                  Order ID: <strong>{pendingSandboxOrder.gatewayOrderId || pendingSandboxOrder.orderId}</strong> • Amount: <strong>₹{planPrice}</strong>
                 </div>
                 <button
                   type="button"
@@ -1285,7 +1285,7 @@ export default function SpeakingPartnerPage({
                     try {
                       await finalizeSubscription({
                         gatewayMode: pendingSandboxOrder.gatewayMode || 'sandbox',
-                        gatewayOrderId: pendingSandboxOrder.orderId,
+                        gatewayOrderId: pendingSandboxOrder.gatewayOrderId || pendingSandboxOrder.orderId,
                         gatewayPaymentId: `pay_${Date.now()}`,
                         gatewaySignature: 'sandbox_verified'
                       });
