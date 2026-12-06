@@ -765,7 +765,7 @@ export default function AdminExtraTabs({ tab, onRefreshAll, notify }) {
           {/* Manage PDF Categories (Add / Edit / Delete) */}
           <div className="card">
             <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <FolderTree size={18} color="var(--amber-hover)" />
+              <Tag size={18} color="var(--amber-hover)" />
               Manage PDF Categories ({materialCategories.length})
             </h3>
             <form onSubmit={handleSaveMaterialCategory} style={{ display: 'flex', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>
