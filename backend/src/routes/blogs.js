@@ -15,6 +15,93 @@ function normalizeBlog(p) {
   };
 }
 
+async function ensureDefaultBlogCategories() {
+  const existing = await queryAll('SELECT id FROM blog_categories LIMIT 1');
+  if (existing.length === 0) {
+    const existingBlogCats = await queryAll('SELECT DISTINCT category FROM blogs WHERE category IS NOT NULL AND category != ""');
+    const defaults = [
+      'Spoken English',
+      'Grammar & Writing',
+      'Confidence & Mindset',
+      'Career & Interview',
+      'Public Speaking',
+      'General',
+      ...existingBlogCats.map((r) => String(r.category || '').trim()).filter(Boolean)
+    ];
+    const unique = Array.from(new Set(defaults));
+    for (let i = 0; i < unique.length; i += 1) {
+      await runSql('INSERT IGNORE INTO blog_categories (name, display_order) VALUES (?, ?)', [unique[i], i + 1]);
+    }
+  }
+}
+
+router.get('/categories', async (req, res) => {
+  try {
+    await ensureDefaultBlogCategories();
+    const rows = await queryAll('SELECT id, name, display_order FROM blog_categories ORDER BY display_order ASC, name ASC');
+    res.json({ categories: rows });
+  } catch (err) {
+    console.error('Get blog categories error:', err);
+    res.status(500).json({ error: 'Failed to load blog categories.' });
+  }
+});
+
+router.post('/categories', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    await ensureDefaultBlogCategories();
+    const name = String(req.body?.name || '').trim().slice(0, 120);
+    if (!name) return res.status(400).json({ error: 'Category name is required.' });
+    const dup = await queryOne('SELECT id FROM blog_categories WHERE LOWER(name) = LOWER(?)', [name]);
+    if (dup) return res.status(409).json({ error: `Category "${name}" already exists.` });
+    const { lastInsertRowid } = await runSql(
+      'INSERT INTO blog_categories (name, display_order) VALUES (?, ?)',
+      [name, Number(req.body?.display_order || 10)]
+    );
+    const created = await queryOne('SELECT id, name, display_order FROM blog_categories WHERE id = ?', [lastInsertRowid]);
+    res.status(201).json({ category: created });
+  } catch (err) {
+    console.error('Create blog category error:', err);
+    res.status(500).json({ error: 'Failed to add blog category.' });
+  }
+});
+
+router.put('/categories/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = await queryOne('SELECT * FROM blog_categories WHERE id = ?', [id]);
+    if (!existing) return res.status(404).json({ error: 'Category not found.' });
+    const nextName = String(req.body?.name || '').trim().slice(0, 120);
+    if (!nextName) return res.status(400).json({ error: 'Category name is required.' });
+    const dup = await queryOne('SELECT id FROM blog_categories WHERE LOWER(name) = LOWER(?) AND id != ?', [nextName, id]);
+    if (dup) return res.status(409).json({ error: `Category "${nextName}" already exists.` });
+
+    await runSql('UPDATE blog_categories SET name = ? WHERE id = ?', [nextName, id]);
+    await runSql('UPDATE blogs SET category = ? WHERE category = ?', [nextName, existing.name]);
+    const updated = await queryOne('SELECT id, name, display_order FROM blog_categories WHERE id = ?', [id]);
+    res.json({ category: updated });
+  } catch (err) {
+    console.error('Update blog category error:', err);
+    res.status(500).json({ error: 'Failed to update blog category.' });
+  }
+});
+
+router.delete('/categories/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = await queryOne('SELECT * FROM blog_categories WHERE id = ?', [id]);
+    if (!existing) return res.status(404).json({ error: 'Category not found.' });
+    if (existing.name.toLowerCase() === 'general') {
+      return res.status(400).json({ error: 'Default "General" category cannot be deleted.' });
+    }
+    await runSql("UPDATE blogs SET category = 'General' WHERE category = ?", [existing.name]);
+    await runSql('DELETE FROM blog_categories WHERE id = ?', [id]);
+    res.json({ deleted: true, id });
+  } catch (err) {
+    console.error('Delete blog category error:', err);
+    res.status(500).json({ error: 'Failed to delete blog category.' });
+  }
+});
+
 router.get('/', optionalAuth, async (req, res) => {
   try {
     const includeDrafts = req.query.all === 'true' && req.user?.role === 'admin';

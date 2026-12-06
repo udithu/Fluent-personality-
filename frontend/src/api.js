@@ -55,6 +55,10 @@ export const api = {
   deleteVocabulary: (id) => request(`/admin/vocabulary/${id}`, { method: 'DELETE' }),
 
   getBlogs: (all = false) => request(`/blogs${all ? '?all=true' : ''}`),
+  getBlogCategories: () => request('/blogs/categories'),
+  addBlogCategory: (payload) => request('/admin/blogs/categories', { method: 'POST', body: JSON.stringify(payload) }),
+  updateBlogCategory: (id, payload) => request(`/admin/blogs/categories/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteBlogCategory: (id) => request(`/admin/blogs/categories/${id}`, { method: 'DELETE' }),
   getBlog: (slugOrId) => request(`/blogs/${slugOrId}`),
   createBlog: (payload) => request('/admin/blogs', { method: 'POST', body: JSON.stringify(payload) }),
   updateBlog: (id, payload) => request(`/admin/blogs/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),

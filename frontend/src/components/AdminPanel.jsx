@@ -183,7 +183,10 @@ export default function AdminPanel({
   const [vocMeaning, setVocMeaning] = useState('');
   const [vocExample, setVocExample] = useState('');
 
-  // Blog (Add + Edit)
+  // Blog (Add + Edit) & Blog Categories
+  const [blogCategories, setBlogCategories] = useState([]);
+  const [editingBlogCatId, setEditingBlogCatId] = useState(null);
+  const [blogCatInput, setBlogCatInput] = useState('');
   const [editingBlogId, setEditingBlogId] = useState(null);
   const [blogTitle, setBlogTitle] = useState('');
   const [blogTitleHi, setBlogTitleHi] = useState('');
@@ -234,6 +237,7 @@ export default function AdminPanel({
     api.getAllOrders().then((r) => setOrders(r.orders || [])).catch(() => {});
     api.getInquiries().then((r) => setInquiries(r.inquiries || [])).catch(() => {});
     api.getBlogs(true).then((r) => setAdminBlogs(r.blogs || [])).catch(() => {});
+    api.getBlogCategories().then((r) => setBlogCategories(r.categories || [])).catch(() => {});
     api.getPaymentSettings().then((r) => {
       const p = r.paymentSettings;
       if (!p) return;
@@ -743,6 +747,47 @@ export default function AdminPanel({
       }
       resetVocabForm();
       onRefreshAll();
+    } catch (err) {
+      notify(err.message);
+    }
+  };
+
+  const handleSaveBlogCategory = async (e) => {
+    e.preventDefault();
+    const clean = blogCatInput.trim();
+    if (!clean) return;
+    try {
+      if (editingBlogCatId) {
+        await api.updateBlogCategory(editingBlogCatId, { name: clean });
+        notify('Blog category updated.');
+      } else {
+        await api.addBlogCategory({ name: clean });
+        notify('Blog category added.');
+      }
+      setEditingBlogCatId(null);
+      setBlogCatInput('');
+      const [cRes, bRes] = await Promise.all([api.getBlogCategories(), api.getBlogs(true)]);
+      setBlogCategories(cRes.categories || []);
+      setAdminBlogs(bRes.blogs || []);
+      if (onRefreshAll) onRefreshAll();
+    } catch (err) {
+      notify(err.message);
+    }
+  };
+
+  const handleDeleteBlogCategory = async (cat) => {
+    if (!window.confirm(`Delete blog category "${cat.name}"? Articles in this category will move to "General".`)) return;
+    try {
+      await api.deleteBlogCategory(cat.id);
+      notify(`Blog category "${cat.name}" deleted.`);
+      if (editingBlogCatId === cat.id) {
+        setEditingBlogCatId(null);
+        setBlogCatInput('');
+      }
+      const [cRes, bRes] = await Promise.all([api.getBlogCategories(), api.getBlogs(true)]);
+      setBlogCategories(cRes.categories || []);
+      setAdminBlogs(bRes.blogs || []);
+      if (onRefreshAll) onRefreshAll();
     } catch (err) {
       notify(err.message);
     }
@@ -1971,7 +2016,16 @@ export default function AdminPanel({
               <div style={{ display: 'grid', gap: 10 }}>
                 <input className="input" required value={blogTitle} onChange={(e) => setBlogTitle(e.target.value)} placeholder="Article Title" />
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                  <input className="input" value={blogCategory} onChange={(e) => setBlogCategory(e.target.value)} placeholder="Category" />
+                  <select className="input" value={blogCategory} onChange={(e) => setBlogCategory(e.target.value)}>
+                    {(blogCategories.length > 0
+                      ? blogCategories.map((c) => c.name)
+                      : ['Spoken English', 'Grammar & Writing', 'Confidence & Mindset', 'Career & Interview', 'Public Speaking', 'General']
+                    ).map((catName) => (
+                      <option key={catName} value={catName}>
+                        {catName}
+                      </option>
+                    ))}
+                  </select>
                   <input className="input" value={blogTags} onChange={(e) => setBlogTags(e.target.value)} placeholder="Tags (comma separated)" />
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
@@ -2007,8 +2061,81 @@ export default function AdminPanel({
               </div>
             </form>
 
-            <div className="card">
-              <h3 style={{ marginTop: 0 }}>All Blog Articles ({adminBlogs.length})</h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+              {/* Manage Blog Categories (Add / Edit / Delete) */}
+              <div className="card">
+                <h3 style={{ marginTop: 0 }}>Manage Blog Categories ({blogCategories.length})</h3>
+                <form onSubmit={handleSaveBlogCategory} style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+                  <input
+                    className="input"
+                    style={{ flex: '1 1 170px' }}
+                    required
+                    value={blogCatInput}
+                    onChange={(e) => setBlogCatInput(e.target.value)}
+                    placeholder="Enter blog category name..."
+                  />
+                  <button type="submit" className="btn btn-primary btn-sm">
+                    <Plus size={14} /> {editingBlogCatId ? 'Update' : 'Add'}
+                  </button>
+                  {editingBlogCatId && (
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => {
+                        setEditingBlogCatId(null);
+                        setBlogCatInput('');
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </form>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {blogCategories.map((c) => (
+                    <div
+                      key={c.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 8,
+                        padding: '7px 10px',
+                        borderRadius: 9,
+                        background: 'var(--cream)',
+                        border: '1px solid var(--border)'
+                      }}
+                    >
+                      <span style={{ fontWeight: 700, fontSize: '0.86rem' }}>{c.name}</span>
+                      <div style={{ display: 'flex', gap: 4 }}>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => {
+                            setEditingBlogCatId(c.id);
+                            setBlogCatInput(c.name);
+                          }}
+                          title="Edit Category"
+                        >
+                          <Edit3 size={14} />
+                        </button>
+                        {c.name.toLowerCase() !== 'general' && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => handleDeleteBlogCategory(c)}
+                            title="Delete Category"
+                          >
+                            <Trash2 size={14} color="var(--rose)" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="card">
+                <h3 style={{ marginTop: 0 }}>All Blog Articles ({adminBlogs.length})</h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 440, overflowY: 'auto' }}>
                 {adminBlogs.map((b) => (
                   <div key={b.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: 10, borderRadius: 10, background: 'var(--cream)' }}>
@@ -2055,6 +2182,7 @@ export default function AdminPanel({
                     </div>
                   </div>
                 ))}
+              </div>
               </div>
             </div>
           </div>
