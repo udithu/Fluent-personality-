@@ -535,8 +535,9 @@ export default function SpeakingPartnerPage({
         }
       };
 
+      // Speak clearly in exact order: if mistake -> "You can say it like this: ..." then directly speak the AI's reply
       const spoken = res.has_error
-        ? `Say it like this: ${res.say_like_this}. ${res.ai_reply}`
+        ? `You can say it like this: ${res.say_like_this}. ${res.ai_reply}`
         : res.ai_reply;
       speakText(spoken, restartLoopIfActive);
     } catch (err) {
@@ -905,33 +906,6 @@ export default function SpeakingPartnerPage({
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <select
-                  value={selectedVoiceURI}
-                  onChange={(e) => handleVoiceChange(e.target.value)}
-                  aria-label="Select AI Voice"
-                  style={{
-                    background: 'rgba(255,255,255,0.12)',
-                    color: '#FFFFFF',
-                    border: '1px solid rgba(255,255,255,0.25)',
-                    borderRadius: 8,
-                    padding: '6px 10px',
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
-                    maxWidth: 210,
-                    cursor: 'pointer'
-                  }}
-                >
-                  {voiceOptions.length === 0 ? (
-                    <option value="" style={{ color: '#0B2545' }}>Default English Voice</option>
-                  ) : (
-                    voiceOptions.map((vo) => (
-                      <option key={vo.voiceURI} value={vo.voiceURI} style={{ color: '#0B2545' }}>
-                        {vo.label}
-                      </option>
-                    ))
-                  )}
-                </select>
-
                 <button
                   type="button"
                   onClick={() => {
@@ -941,18 +915,22 @@ export default function SpeakingPartnerPage({
                   aria-label={muted ? 'Unmute AI Voice' : 'Mute AI Voice'}
                   title={muted ? 'Unmute Voice' : 'Mute Voice'}
                   style={{
-                    width: 36,
                     height: 36,
+                    padding: '0 12px',
                     borderRadius: 8,
                     border: '1px solid rgba(255,255,255,0.25)',
-                    background: muted ? 'rgba(239,68,68,0.25)' : 'rgba(255,255,255,0.12)',
+                    background: muted ? 'rgba(239,68,68,0.28)' : 'rgba(255,255,255,0.12)',
                     color: '#FFFFFF',
-                    display: 'grid',
-                    placeItems: 'center',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
                     cursor: 'pointer'
                   }}
                 >
-                  {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
+                  {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+                  <span>{muted ? 'Muted' : 'Voice ON'}</span>
                 </button>
 
                 <button

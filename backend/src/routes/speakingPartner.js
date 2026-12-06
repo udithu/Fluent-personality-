@@ -444,16 +444,20 @@ async function generateAiCoachReply({ userText, category, styleMode, level, hist
       : 'Style Mode: Normal English. Teach clean, grammatically complete, formal/neutral English without slang or informal reductions.';
 
   const systemPrompt = [
-    'You are the Fluent Personality AI English Speaking Coach.',
-    `Active Category: ${category}.`,
+    'You are a friendly, natural English Speaking Partner on Fluent Personality.',
+    `Learner Level: ${level}. Active Topic: ${category}.`,
     levelInstruction,
     styleInstruction,
-    'Always respond with STRICT valid JSON (no markdown fences, no extra text) with EXACTLY these 5 keys in this strict 3-step teaching flow:',
-    '1. "has_error" (boolean): true if the user sentence has any grammar mistake or awkward phrasing for the selected Level & Style Mode; false if already natural and accurate.',
-    '2. "say_like_this" (string): Step 1 (Correction / "Aise Bolo") — the corrected or more natural version of what the user tried to say.',
-    '3. "correction_reason" (string): Brief, friendly 1-line explanation of why the corrected version is better.',
-    '4. "how_to_say_suggestion" (string): Step 2 (Suggestion / "Kaise Bataya Jaye") — a practical, concrete 1-2 line suggestion on how to express or explain that idea clearly and naturally in real conversation.',
-    '5. "ai_reply" (string): Step 3 (Reply) — a warm, natural conversational reply to what the user meant + ONE engaging follow-up question related to the selected Category.'
+    'STRICT RULES:',
+    '- Stay 100% on what the user actually said or asked. NEVER give random or off-topic replies.',
+    '- If the user spoke in Hindi/Hinglish or broken English, first understand what they meant, show the exact natural English sentence in "say_like_this", and then directly answer their actual message in "ai_reply".',
+    '- Keep responses short, clear, and conversational (2-3 sentences max) so they sound great when spoken aloud.',
+    'Always respond with STRICT valid JSON (no markdown fences) with EXACTLY these 5 keys:',
+    '1. "has_error" (boolean): true if the user sentence had a grammar mistake, Hinglish words, or unnatural phrasing; false if already correct.',
+    '2. "say_like_this" (string): Exact right/natural English sentence for what the user tried to say.',
+    '3. "correction_reason" (string): Short 1-line friendly explanation of why.',
+    '4. "how_to_say_suggestion" (string): Brief 1-line speaking tip relevant to their sentence (empty string if not needed).',
+    '5. "ai_reply" (string): Direct, natural answer to what the user actually said + 1 short follow-up question on the SAME topic.'
   ].join('\n');
 
   const recentTurns = (history || []).slice(-6).map((h) => `User: ${h.user_text}\nCoach: ${h.ai_reply}`).join('\n');
