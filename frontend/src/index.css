@@ -2795,22 +2795,29 @@ a,
 @media (max-width: 600px) {
   .pg-bento-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 216px;
     grid-auto-rows: 185px;
     gap: 10px;
   }
   .pg-bento-grid.two-photos {
     grid-template-columns: 1fr;
+    grid-template-rows: auto;
     grid-auto-rows: 230px;
   }
   .pg-tile {
     border-radius: 14px;
+    z-index: 2;
   }
   .pg-tile-hero {
     grid-column: span 2;
-    min-height: 240px;
+    min-height: 244px;
+    z-index: 1;
   }
   .pg-tile-bottom {
     padding: 11px 12px;
+  }
+  .pg-tile-hero .pg-tile-bottom {
+    padding: 11px 12px 30px;
   }
   .pg-tile-title {
     font-size: 0.88rem;
