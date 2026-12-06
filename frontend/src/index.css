@@ -2552,8 +2552,9 @@ a,
   flex-direction: column;
   gap: 8px;
   padding: 10px;
-  max-height: 440px;
+  max-height: 204px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .vs-playlist-card {
@@ -2670,7 +2671,7 @@ a,
     grid-template-columns: 1fr;
   }
   .vs-playlist-items {
-    max-height: 290px;
+    max-height: 196px;
   }
 }
 

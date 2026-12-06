@@ -32,6 +32,7 @@ export default function ShowcaseSection({ copy, videos = [], photos = [], loadin
   const [isPlayingActive, setIsPlayingActive] = useState(false);
   const [activePhotoIndex, setActivePhotoIndex] = useState(null);
   const [photoTagFilter, setPhotoTagFilter] = useState('All');
+  const [showAllPhotos, setShowAllPhotos] = useState(false);
   const safeVideoIndex = videos.length > 0 ? Math.min(activeVideoIndex, videos.length - 1) : 0;
   const activeVideo = videos[safeVideoIndex] || null;
 
@@ -178,9 +179,10 @@ export default function ShowcaseSection({ copy, videos = [], photos = [], loadin
                       )
                     ) : (
                       <video
-                        key={activeVideo.id}
+                        key={`${activeVideo.id}-${isPlayingActive ? 'play' : 'idle'}`}
                         controls
-                        preload="none"
+                        autoPlay={isPlayingActive}
+                        preload="metadata"
                         src={activeVideo.video_url}
                         style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                       />
@@ -215,7 +217,7 @@ export default function ShowcaseSection({ copy, videos = [], photos = [], loadin
                     <div className="vs-playlist-head">
                       <span>Up Next · Student Stories</span>
                       <span className="vs-playlist-count">
-                        {safeVideoIndex + 1} / {videos.length}
+                        {safeVideoIndex + 1} / {videos.length}{videos.length > 2 ? ' · Scroll ↕' : ''}
                       </span>
                     </div>
                     <div className="vs-playlist-items">
@@ -309,52 +311,76 @@ export default function ShowcaseSection({ copy, videos = [], photos = [], loadin
           <div className="card" style={{ color: 'var(--slate)' }}>
             No gallery photos added yet. Admins can upload or link photos from the Admin Panel.
           </div>
-        ) : (
-          <div className={`pg-bento-grid ${filteredPhotos.length === 1 ? 'single-photo' : filteredPhotos.length === 2 ? 'two-photos' : ''}`}>
-            {filteredPhotos.map((p, idx) => {
-              const originalIndex = photos.findIndex((orig) => orig.id === p.id);
-              const isHeroTile = idx === 0 && filteredPhotos.length >= 3;
-              return (
-                <article
-                  key={p.id}
-                  className={`pg-tile animate-fade-up ${isHeroTile ? 'pg-tile-hero' : ''}`}
-                >
+        ) : (() => {
+          const visiblePhotos =
+            standalone || showAllPhotos ? filteredPhotos : filteredPhotos.slice(0, 5);
+          const hasMorePhotos = !standalone && filteredPhotos.length > 5;
+          return (
+            <>
+              <div className={`pg-bento-grid ${visiblePhotos.length === 1 ? 'single-photo' : visiblePhotos.length === 2 ? 'two-photos' : ''}`}>
+                {visiblePhotos.map((p, idx) => {
+                  const originalIndex = photos.findIndex((orig) => orig.id === p.id);
+                  const isHeroTile = idx === 0 && visiblePhotos.length >= 3;
+                  return (
+                    <article
+                      key={p.id}
+                      className={`pg-tile animate-fade-up ${isHeroTile ? 'pg-tile-hero' : ''}`}
+                    >
+                      <button
+                        type="button"
+                        className="pg-tile-btn"
+                        onClick={() => openPhoto(originalIndex >= 0 ? originalIndex : idx)}
+                        aria-label={`View photo: ${p.title}`}
+                      >
+                        <img
+                          src={p.image_url}
+                          alt={p.title}
+                          loading="lazy"
+                          decoding="async"
+                          className="pg-tile-img"
+                        />
+                        <div className="pg-tile-scrim" aria-hidden="true" />
+
+                        <div className="pg-tile-top" aria-hidden="true">
+                          <span className={`pg-tag-pill ${isHeroTile ? 'is-featured' : ''}`}>
+                            {isHeroTile ? `★ Featured · ${p.tag || 'Gallery'}` : p.tag || 'Gallery'}
+                          </span>
+                          <span className="pg-expand-orb">
+                            <Maximize2 size={14} />
+                          </span>
+                        </div>
+
+                        <div className="pg-tile-bottom">
+                          <h4 className={`pg-tile-title ${isHeroTile ? 'is-hero' : ''}`}>{p.title}</h4>
+                          {p.caption && (
+                            <p className="pg-tile-caption">{p.caption}</p>
+                          )}
+                        </div>
+                      </button>
+                    </article>
+                  );
+                })}
+              </div>
+
+              {hasMorePhotos && (
+                <div style={{ textAlign: 'center', marginTop: 22 }}>
                   <button
                     type="button"
-                    className="pg-tile-btn"
-                    onClick={() => openPhoto(originalIndex >= 0 ? originalIndex : idx)}
-                    aria-label={`View photo: ${p.title}`}
+                    className={`btn ${showAllPhotos ? 'btn-outline' : 'btn-primary'}`}
+                    onClick={() => setShowAllPhotos((prev) => !prev)}
                   >
-                    <img
-                      src={p.image_url}
-                      alt={p.title}
-                      loading="lazy"
-                      decoding="async"
-                      className="pg-tile-img"
-                    />
-                    <div className="pg-tile-scrim" aria-hidden="true" />
-
-                    <div className="pg-tile-top" aria-hidden="true">
-                      <span className={`pg-tag-pill ${isHeroTile ? 'is-featured' : ''}`}>
-                        {isHeroTile ? `★ Featured · ${p.tag || 'Gallery'}` : p.tag || 'Gallery'}
-                      </span>
-                      <span className="pg-expand-orb">
-                        <Maximize2 size={14} />
-                      </span>
-                    </div>
-
-                    <div className="pg-tile-bottom">
-                      <h4 className={`pg-tile-title ${isHeroTile ? 'is-hero' : ''}`}>{p.title}</h4>
-                      {p.caption && (
-                        <p className="pg-tile-caption">{p.caption}</p>
-                      )}
-                    </div>
+                    <Camera size={16} />
+                    <span>
+                      {showAllPhotos
+                        ? 'Show Less Photos'
+                        : `View All Photos (${filteredPhotos.length})`}
+                    </span>
                   </button>
-                </article>
-              );
-            })}
-          </div>
-        )}
+                </div>
+              )}
+            </>
+          );
+        })()}
       </div>
 
       {/* Responsive Full-Size Photo Lightbox Modal */}

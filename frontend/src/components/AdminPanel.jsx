@@ -176,7 +176,8 @@ export default function AdminPanel({
   const [vidUrl, setVidUrl] = useState('');
   const [vidCaption, setVidCaption] = useState('');
 
-  // Gallery
+  // Gallery (Add + Edit + Delete)
+  const [editingGalleryId, setEditingGalleryId] = useState(null);
   const [galTitle, setGalTitle] = useState('');
   const [galTag, setGalTag] = useState('Live Workshop');
   const [galCaption, setGalCaption] = useState('');
@@ -729,19 +730,31 @@ export default function AdminPanel({
     }
   };
 
+  const resetGalleryForm = () => {
+    setEditingGalleryId(null);
+    setGalTitle('');
+    setGalTag('Live Workshop');
+    setGalCaption('');
+    setGalUrl('');
+  };
+
   const handleAddPhoto = async (e) => {
     e.preventDefault();
     try {
-      await api.addGalleryPhoto({
+      const payload = {
         title: galTitle,
         tag: galTag,
         caption: galCaption,
         image_url: galUrl
-      });
-      setGalTitle('');
-      setGalCaption('');
-      setGalUrl('');
-      notify('Gallery photo added!');
+      };
+      if (editingGalleryId) {
+        await api.updateGalleryPhoto(editingGalleryId, payload);
+        notify('Gallery photo updated!');
+      } else {
+        await api.addGalleryPhoto(payload);
+        notify('Gallery photo added!');
+      }
+      resetGalleryForm();
       onRefreshAll();
     } catch (err) {
       notify(err.message);
@@ -2098,7 +2111,16 @@ export default function AdminPanel({
             </div>
 
             <div className="card">
-              <h3 style={{ marginTop: 0 }}><Image size={18} /> Homepage Photo Gallery ({gallery.length})</h3>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <Image size={18} /> {editingGalleryId ? 'Edit Gallery Photo' : `Homepage Photo Gallery (${gallery.length})`}
+                </h3>
+                {editingGalleryId && (
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={resetGalleryForm}>
+                    Cancel
+                  </button>
+                )}
+              </div>
               <form onSubmit={handleAddPhoto} style={{ display: 'grid', gap: 8, marginBottom: 16 }}>
                 <input className="input" required value={galTitle} onChange={(e) => setGalTitle(e.target.value)} placeholder="Photo Title" />
                 <input className="input" value={galTag} onChange={(e) => setGalTag(e.target.value)} placeholder="Tag (e.g. Workshop)" />
@@ -2109,16 +2131,61 @@ export default function AdminPanel({
                     <input type="file" accept="image/*" hidden onChange={(e) => readFileAsDataUrl(e.target.files?.[0], setGalUrl)} />
                   </label>
                 </div>
+                {galUrl && (
+                  <img
+                    src={galUrl}
+                    alt="Preview"
+                    style={{ width: '100%', maxHeight: 120, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border)' }}
+                  />
+                )}
                 <input className="input" value={galCaption} onChange={(e) => setGalCaption(e.target.value)} placeholder="Caption" />
-                <button type="submit" className="btn btn-navy btn-sm">Add Photo to Gallery</button>
+                <button type="submit" className="btn btn-navy btn-sm">
+                  {editingGalleryId ? 'Update Gallery Photo' : 'Add Photo to Gallery'}
+                </button>
               </form>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 420, overflowY: 'auto' }}>
                 {gallery.map((g) => (
-                  <div key={g.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 8, borderRadius: 8, background: 'var(--cream)' }}>
-                    <span style={{ fontSize: '0.86rem' }}><strong>{g.title}</strong> ({g.tag})</span>
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={async () => { await api.deleteGalleryPhoto(g.id); onRefreshAll(); }}>
-                      <Trash2 size={14} color="var(--rose)" />
-                    </button>
+                  <div key={g.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: 8, borderRadius: 8, background: 'var(--cream)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                      {g.image_url && (
+                        <img
+                          src={g.image_url}
+                          alt={g.title}
+                          style={{ width: 44, height: 34, objectFit: 'cover', borderRadius: 6, flexShrink: 0 }}
+                        />
+                      )}
+                      <span style={{ fontSize: '0.86rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <strong>{g.title}</strong> ({g.tag || 'Gallery'})
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        title="Edit photo"
+                        onClick={() => {
+                          setEditingGalleryId(g.id);
+                          setGalTitle(g.title || '');
+                          setGalTag(g.tag || 'Live Workshop');
+                          setGalCaption(g.caption || '');
+                          setGalUrl(g.image_url || '');
+                        }}
+                      >
+                        <Edit3 size={14} color="var(--navy)" />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        title="Delete photo"
+                        onClick={async () => {
+                          await api.deleteGalleryPhoto(g.id);
+                          if (editingGalleryId === g.id) resetGalleryForm();
+                          onRefreshAll();
+                        }}
+                      >
+                        <Trash2 size={14} color="var(--rose)" />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

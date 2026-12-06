@@ -87,6 +87,32 @@ galleryRouter.post('/', requireAuth, requireAdmin, async (req, res) => {
   }
 });
 
+galleryRouter.put('/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = await queryOne('SELECT * FROM gallery_photos WHERE id = ?', [id]);
+    if (!existing) {
+      return res.status(404).json({ error: 'Gallery photo not found.' });
+    }
+    const body = req.body || {};
+    await runSql(
+      `UPDATE gallery_photos SET title = ?, caption = ?, tag = ?, image_url = ? WHERE id = ?`,
+      [
+        body.title ?? existing.title,
+        body.caption ?? existing.caption ?? '',
+        body.tag ?? existing.tag ?? 'Live Sessions',
+        body.image_url ?? existing.image_url,
+        id
+      ]
+    );
+    const updated = await queryOne('SELECT * FROM gallery_photos WHERE id = ?', [id]);
+    res.json({ photo: updated });
+  } catch (err) {
+    console.error('Update gallery photo error:', err);
+    res.status(500).json({ error: 'Failed to update gallery photo.' });
+  }
+});
+
 galleryRouter.delete('/:id', requireAuth, requireAdmin, async (req, res) => {
   await runSql('DELETE FROM gallery_photos WHERE id = ?', [Number(req.params.id)]);
   res.json({ deleted: true });

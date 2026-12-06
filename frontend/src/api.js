@@ -81,6 +81,7 @@ export const api = {
 
   getGallery: () => request('/gallery'),
   addGalleryPhoto: (payload) => request('/admin/gallery', { method: 'POST', body: JSON.stringify(payload) }),
+  updateGalleryPhoto: (id, payload) => request(`/admin/gallery/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteGalleryPhoto: (id) => request(`/admin/gallery/${id}`, { method: 'DELETE' }),
 
   submitInquiry: (payload) => request('/inquiries', { method: 'POST', body: JSON.stringify(payload) }),
