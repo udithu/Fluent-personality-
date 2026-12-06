@@ -481,10 +481,13 @@ export async function initDb() {
     ['blogs', 'content_hi', 'LONGTEXT'],
     ['users', 'wallet_balance', 'DECIMAL(10,2) NOT NULL DEFAULT 0.00'],
     ['speaking_partner_settings', 'unlock_price', 'DECIMAL(10,2) NOT NULL DEFAULT 199.00'],
+    ['speaking_partner_settings', 'free_trial_minutes', 'INT NOT NULL DEFAULT 5'],
+    ['speaking_partner_settings', 'plan_duration_days', 'INT NOT NULL DEFAULT 180'],
     ['speaking_partner_settings', 'tts_api_key', 'TEXT'],
     ['speaking_partner_usage', 'is_unlocked', 'TINYINT(1) NOT NULL DEFAULT 0'],
     ['speaking_partner_usage', 'unlocked_at', 'DATETIME NULL'],
     ['speaking_partner_usage', 'subscription_expires_at', 'DATETIME NULL'],
+    ['speaking_partner_usage', 'trial_started_at', 'DATETIME NULL'],
     ['speaking_partner_logs', 'level', "VARCHAR(32) NOT NULL DEFAULT 'Intermediate'"],
     ['speaking_partner_logs', 'suggestion_text', 'TEXT']
   ];

@@ -218,6 +218,7 @@ export const api = {
   deleteComplaint: (id) => request(`/admin/complaints/${id}`, { method: 'DELETE' }),
 
   getSpeakingPartnerStatus: () => request('/speaking-partner/status'),
+  startSpeakingPartnerTrial: () => request('/speaking-partner/start-trial', { method: 'POST' }),
   sendSpeakingPartnerMessage: (payload) =>
     request('/speaking-partner/chat', { method: 'POST', body: JSON.stringify(payload) }),
   clearSpeakingPartnerHistory: () =>

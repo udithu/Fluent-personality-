@@ -134,10 +134,11 @@ export default function SpeakingPartnerPage({
   const [chatError, setChatError] = useState('');
   const [aiNotice, setAiNotice] = useState('');
 
-  // Locked / 6-Month Subscription Popup (NO FAKE PAYMENT)
+  // Locked / Subscription Popup (NO FAKE PAYMENT)
   const [subPopupOpen, setSubPopupOpen] = useState(false);
   const [paying, setPaying] = useState(false);
   const [payNotice, setPayNotice] = useState('');
+  const [trialSecondsLeft, setTrialSecondsLeft] = useState(null);
 
   const recognitionRef = useRef(null);
   const utteranceRef = useRef(null);
@@ -273,6 +274,68 @@ export default function SpeakingPartnerPage({
     loadStatus();
     return () => stopHandsFreeMic();
   }, [user?.id]);
+
+  // Live 5-minute free trial countdown — automatically opens Subscription screen when time expires
+  useEffect(() => {
+    const u = statusData?.usage;
+    const s = statusData?.settings;
+    if (!u || s?.is_free_enabled || u.subscription_active) {
+      setTrialSecondsLeft(null);
+      return undefined;
+    }
+    if (u.access_type === 'free_trial' && u.trial_expires_at) {
+      const expireMs = new Date(u.trial_expires_at).getTime();
+      const tick = () => {
+        const rem = Math.max(0, Math.floor((expireMs - Date.now()) / 1000));
+        setTrialSecondsLeft(rem);
+        if (rem <= 0) {
+          stopHandsFreeMic();
+          setStatusData((prev) =>
+            prev?.usage
+              ? {
+                  ...prev,
+                  usage: {
+                    ...prev.usage,
+                    trial_seconds_remaining: 0,
+                    trial_expired: true,
+                    has_active_access: false,
+                    access_type: 'locked'
+                  }
+                }
+              : prev
+          );
+          setSubPopupOpen(true);
+        }
+      };
+      tick();
+      const id = setInterval(tick, 1000);
+      return () => clearInterval(id);
+    }
+    if (u.access_type === 'free_trial') {
+      setTrialSecondsLeft(Number(u.trial_seconds_remaining ?? (s?.free_trial_minutes ?? 5) * 60));
+    } else {
+      setTrialSecondsLeft(0);
+    }
+    return undefined;
+  }, [statusData?.usage?.trial_expires_at, statusData?.usage?.access_type, statusData?.usage?.subscription_active, statusData?.settings?.is_free_enabled]);
+
+  // Start the one-time free trial clock as soon as a signed-in user enters the main screen
+  useEffect(() => {
+    const u = statusData?.usage;
+    const s = statusData?.settings;
+    if (!setupComplete || !user || !u || !s) return;
+    if (s.is_free_enabled || u.subscription_active) return;
+    if (u.access_type === 'free_trial' && !u.trial_started_at) {
+      api
+        .startSpeakingPartnerTrial()
+        .then((res) => {
+          if (res?.usage) {
+            setStatusData((prev) => ({ ...(prev || {}), settings: res.settings || prev?.settings, usage: res.usage }));
+          }
+        })
+        .catch(() => {});
+    }
+  }, [setupComplete, user?.id, statusData?.usage?.trial_started_at, statusData?.usage?.access_type, statusData?.settings?.is_free_enabled]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -593,7 +656,7 @@ export default function SpeakingPartnerPage({
         amount: gwOrder.amountPaise,
         currency: gwOrder.currency || 'INR',
         name: 'Fluent Personality',
-        description: 'AI English Speaking Partner — 6-Month Plan',
+        description: `AI English Speaking Partner — ${planDurationLabel} Plan`,
         order_id: gwOrder.gatewayOrderId || gwOrder.orderId,
         prefill: { name: user.name, email: user.email, contact: user.phone || '' },
         theme: { color: '#0B2545' },
@@ -680,16 +743,28 @@ export default function SpeakingPartnerPage({
 
   const settings = statusData?.settings || {
     is_free_enabled: false,
-    free_trial_limit: 5,
+    free_trial_minutes: 5,
     unlock_price: 199,
+    plan_duration_days: 180,
+    plan_duration_label: '6 Months',
     payment_gateway_live: false
   };
   const planPrice = Number(settings.unlock_price || 199);
+  const planDurationDays = Number(settings.plan_duration_days || 180);
+  const planDurationLabel = settings.plan_duration_label || `${planDurationDays} Days`;
+  const trialMins = Number(settings.free_trial_minutes ?? 5);
   const usage = statusData?.usage;
+
+  const formatCountdown = (totalSec) => {
+    const safe = Math.max(0, Math.floor(Number(totalSec || 0)));
+    const mins = Math.floor(safe / 60);
+    const secs = safe % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  };
 
   const getSubscriptionSummary = () => {
     if (settings.is_free_enabled) return 'Unlimited Free Mode (Enabled by Admin)';
-    if (!user) return `Free Trial: ${settings.free_trial_limit} turns included`;
+    if (!user) return `Free Trial: ${trialMins} min included`;
     if (usage?.subscription_active && usage?.valid_till_label) {
       return `Active Plan: Valid till ${usage.valid_till_label}`;
     }
@@ -697,10 +772,12 @@ export default function SpeakingPartnerPage({
       return `Plan Expired on ${usage.valid_till_label}`;
     }
     if (usage?.access_type === 'free_trial') {
-      const rem = Number(usage.remaining_free_turns ?? usage.free_messages_remaining ?? 0);
-      return `Free Trial: ${rem} turn${rem === 1 ? '' : 's'} left`;
+      const rem = trialSecondsLeft !== null ? trialSecondsLeft : Number(usage.trial_seconds_remaining ?? trialMins * 60);
+      return `Free Trial: ${formatCountdown(rem)} left`;
     }
-    return 'Free Trial Used — Payment Gateway Disabled';
+    return settings.payment_gateway_live
+      ? `Free Trial Ended — Unlock ${planDurationLabel} (₹${planPrice})`
+      : 'Free Trial Ended — Payment Gateway Disabled';
   };
 
   return (
@@ -1284,7 +1361,7 @@ export default function SpeakingPartnerPage({
                     setSubPopupOpen(true);
                   }}
                 >
-                  <CreditCard size={14} /> 6-Month Plan (₹{planPrice})
+                  <CreditCard size={14} /> {planDurationLabel} Plan (₹{planPrice})
                 </button>
               )}
             </div>
@@ -1339,12 +1416,12 @@ export default function SpeakingPartnerPage({
         </div>
       )}
 
-      {/* LOCKED / 6-MONTH PLAN POPUP (STRICTLY DISABLED UNTIL REAL GATEWAY IS CONNECTED) */}
+      {/* LOCKED / SUBSCRIPTION PLAN POPUP (STRICTLY DISABLED UNTIL REAL GATEWAY IS CONNECTED) */}
       {subPopupOpen && !settings.is_free_enabled && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="6-Month AI Speaking Partner Plan"
+          aria-label="AI Speaking Partner Subscription Plan"
           onClick={() => setSubPopupOpen(false)}
           style={{
             position: 'fixed',
@@ -1364,7 +1441,7 @@ export default function SpeakingPartnerPage({
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <span className="badge badge-amber" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                <Lock size={12} /> 6-Month Unlimited Plan
+                <Lock size={12} /> {planDurationLabel} Unlimited Plan
               </span>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSubPopupOpen(false)}>
                 <X size={16} />
@@ -1372,12 +1449,14 @@ export default function SpeakingPartnerPage({
             </div>
 
             <h3 style={{ margin: '0 0 6px', fontSize: '1.32rem', color: 'var(--navy)' }}>
-              Free Trial Complete
+              {usage?.subscription_expired ? 'Subscription Expired' : `${trialMins}-Minute Free Trial Complete`}
             </h3>
             <p style={{ margin: '0 0 16px', fontSize: '0.88rem', color: 'var(--slate)', lineHeight: 1.55 }}>
-              Your one-time free trial turns are complete.
+              {usage?.subscription_expired
+                ? 'Your previous AI Speaking Partner plan has expired.'
+                : `Your one-time ${trialMins}-minute free trial is complete.`}
               {settings.payment_gateway_live
-                ? ' Unlock 6 months of unlimited AI Speaking Partner practice below.'
+                ? ` Subscribe below to get full unlimited access for ${planDurationLabel} (${planDurationDays} days).`
                 : ' Online payment is currently disabled while our live payment gateway is being connected.'}
             </p>
 
@@ -1394,11 +1473,13 @@ export default function SpeakingPartnerPage({
               }}
             >
               <div>
-                <div style={{ fontSize: '0.78rem', color: '#CBD5E1' }}>6-Month AI Speaking Partner Plan</div>
+                <div style={{ fontSize: '0.78rem', color: '#CBD5E1' }}>
+                  AI Speaking Partner — {planDurationLabel} Plan
+                </div>
                 <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#FDE68A' }}>₹{planPrice}</div>
               </div>
               <span className="badge badge-amber">
-                {settings.payment_gateway_live ? 'Valid 180 Days' : 'Coming Soon'}
+                {settings.payment_gateway_live ? `Valid ${planDurationDays} Days` : 'Payment Disabled'}
               </span>
             </div>
 
@@ -1426,9 +1507,10 @@ export default function SpeakingPartnerPage({
               style={{
                 width: '100%',
                 justifyContent: 'center',
-                opacity: settings.payment_gateway_live ? 1 : 0.65
+                opacity: settings.payment_gateway_live ? 1 : 0.65,
+                cursor: settings.payment_gateway_live ? 'pointer' : 'not-allowed'
               }}
-              disabled={paying}
+              disabled={paying || !settings.payment_gateway_live}
               onClick={handlePaySixMonths}
             >
               <CreditCard size={16} />{' '}
@@ -1436,7 +1518,7 @@ export default function SpeakingPartnerPage({
                 ? 'Payment Gateway Disabled (Coming Soon)'
                 : paying
                 ? 'Connecting Payment Gateway...'
-                : `Pay ₹${planPrice} & Unlock 6 Months`}
+                : `Pay ₹${planPrice} & Unlock ${planDurationLabel}`}
             </button>
           </div>
         </div>

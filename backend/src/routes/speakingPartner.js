@@ -77,25 +77,42 @@ function isRealPaymentGatewayLive(pg) {
   return Boolean(pg.endpoint_url);
 }
 
+function formatPlanDurationLabel(days) {
+  const d = Math.max(1, Math.round(Number(days || 180)));
+  if (d === 365 || d === 360) return '12 Months';
+  if (d % 30 === 0) {
+    const months = d / 30;
+    return `${months} Month${months === 1 ? '' : 's'}`;
+  }
+  return `${d} Day${d === 1 ? '' : 's'}`;
+}
+
 async function getOrCreateSettings() {
   let row = await queryOne('SELECT * FROM speaking_partner_settings WHERE id = 1');
   if (!row) {
     await runSql(
       `INSERT IGNORE INTO speaking_partner_settings
-        (id, is_free_enabled, free_trial_limit, pricing_mode, session_price, unlock_price, ai_provider, ai_model, ai_api_key, tts_api_key)
-       VALUES (1, 0, 5, 'six_month_plan', 199.00, 199.00, 'gemini', 'gemini-2.0-flash', '', '')`
+        (id, is_free_enabled, free_trial_limit, free_trial_minutes, plan_duration_days, pricing_mode, session_price, unlock_price, ai_provider, ai_model, ai_api_key, tts_api_key)
+       VALUES (1, 0, 5, 5, 180, 'subscription_plan', 199.00, 199.00, 'groq', 'openai/gpt-oss-120b', '', '')`
     );
     row = await queryOne('SELECT * FROM speaking_partner_settings WHERE id = 1');
   }
   const planPrice = Number(row?.unlock_price ?? row?.session_price ?? 199);
+  const planDurationDays = Math.max(1, Math.min(3650, Math.round(Number(row?.plan_duration_days ?? 180))));
+  const freeTrialMinutes = Math.max(0, Math.min(1440, Math.round(Number(row?.free_trial_minutes ?? 5))));
+  const rawProvider = String(row?.ai_provider || '').toLowerCase();
+  const aiProvider = rawProvider === 'groq' ? 'groq' : rawProvider === 'openai' ? 'openai' : 'gemini';
   return {
     id: 1,
     is_free_enabled: Boolean(row?.is_free_enabled),
     free_trial_limit: Math.max(0, Number(row?.free_trial_limit ?? 5)),
+    free_trial_minutes: freeTrialMinutes,
     unlock_price: planPrice,
-    plan_months: 6,
-    ai_provider: row?.ai_provider === 'openai' ? 'openai' : 'gemini',
-    ai_model: row?.ai_model || 'gemini-2.0-flash',
+    plan_duration_days: planDurationDays,
+    plan_months: Math.max(1, Math.round(planDurationDays / 30)),
+    plan_duration_label: formatPlanDurationLabel(planDurationDays),
+    ai_provider: aiProvider,
+    ai_model: row?.ai_model || 'openai/gpt-oss-120b',
     ai_api_key: row?.ai_api_key || '',
     tts_api_key: row?.tts_api_key || '',
     updated_at: row?.updated_at || null
@@ -106,8 +123,11 @@ function toPublicSettings(s, paymentGatewayLive = false) {
   return {
     is_free_enabled: s.is_free_enabled,
     free_trial_limit: s.free_trial_limit,
+    free_trial_minutes: s.free_trial_minutes,
     unlock_price: s.unlock_price,
-    plan_months: 6,
+    plan_duration_days: s.plan_duration_days,
+    plan_months: s.plan_months,
+    plan_duration_label: s.plan_duration_label,
     payment_gateway_live: Boolean(paymentGatewayLive),
     ai_configured: Boolean(s.ai_api_key || process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY),
     cloud_tts_configured: Boolean(s.tts_api_key)
@@ -119,8 +139,8 @@ async function getOrCreateUsage(userId) {
   if (!row) {
     await runSql(
       `INSERT IGNORE INTO speaking_partner_usage
-        (user_id, free_messages_used, paid_messages_remaining, is_unlocked, unlocked_at, subscription_expires_at, total_sessions, total_messages)
-       VALUES (?, 0, 0, 0, NULL, NULL, 0, 0)`,
+        (user_id, free_messages_used, paid_messages_remaining, is_unlocked, unlocked_at, subscription_expires_at, trial_started_at, total_sessions, total_messages)
+       VALUES (?, 0, 0, 0, NULL, NULL, NULL, 0, 0)`,
       [userId]
     );
     row = await queryOne('SELECT * FROM speaking_partner_usage WHERE user_id = ?', [userId]);
@@ -130,7 +150,20 @@ async function getOrCreateUsage(userId) {
 
 function computeUsageState(usageRow, settings) {
   const freeUsed = Math.max(0, Number(usageRow?.free_messages_used || 0));
-  const freeRemaining = Math.max(0, settings.free_trial_limit - freeUsed);
+  const trialMinutes = Math.max(0, Number(settings.free_trial_minutes ?? 5));
+  const trialTotalSeconds = trialMinutes * 60;
+
+  const trialStartedDate = usageRow?.trial_started_at ? new Date(usageRow.trial_started_at) : null;
+  const hasValidTrialStart = Boolean(trialStartedDate && !Number.isNaN(trialStartedDate.getTime()));
+  const trialExpiresMs = hasValidTrialStart ? trialStartedDate.getTime() + trialTotalSeconds * 1000 : null;
+  const trialSecondsRemaining =
+    trialMinutes <= 0
+      ? 0
+      : hasValidTrialStart
+      ? Math.max(0, Math.floor((trialExpiresMs - Date.now()) / 1000))
+      : trialTotalSeconds;
+  const isTrialExpired = trialMinutes <= 0 || (hasValidTrialStart && trialSecondsRemaining <= 0);
+
   const subExpiry = usageRow?.subscription_expires_at ? new Date(usageRow.subscription_expires_at) : null;
   const hasValidSubDate = Boolean(subExpiry && !Number.isNaN(subExpiry.getTime()));
   const isSubscriptionActive = Boolean(hasValidSubDate && subExpiry.getTime() > Date.now());
@@ -139,12 +172,15 @@ function computeUsageState(usageRow, settings) {
   let accessType = 'locked';
   if (settings.is_free_enabled) accessType = 'global_free';
   else if (isSubscriptionActive) accessType = 'subscription_active';
-  else if (freeRemaining > 0) accessType = 'free_trial';
+  else if (trialSecondsRemaining > 0) accessType = 'free_trial';
 
   return {
     free_messages_used: freeUsed,
-    free_messages_remaining: freeRemaining,
-    remaining_free_turns: freeRemaining,
+    free_trial_minutes: trialMinutes,
+    trial_started_at: hasValidTrialStart ? trialStartedDate.toISOString() : null,
+    trial_expires_at: trialExpiresMs ? new Date(trialExpiresMs).toISOString() : null,
+    trial_seconds_remaining: trialSecondsRemaining,
+    trial_expired: isTrialExpired,
     subscription_active: isSubscriptionActive,
     subscription_expired: isSubscriptionExpired,
     subscription_expires_at: hasValidSubDate ? subExpiry.toISOString() : null,
@@ -627,6 +663,38 @@ router.get('/status', optionalAuth, async (req, res) => {
   }
 });
 
+// POST /api/speaking-partner/start-trial — Starts the one-time N-minute free trial clock ONCE per user (never resets)
+router.post('/start-trial', requireAuth, async (req, res) => {
+  try {
+    const settings = await getOrCreateSettings();
+    const pg = await getPaymentSettingsMap();
+    const gatewayLive = isRealPaymentGatewayLive(pg);
+    let usageRow = await getOrCreateUsage(req.user.id);
+    const currentUsage = computeUsageState(usageRow, settings);
+
+    if (
+      !settings.is_free_enabled &&
+      !currentUsage.subscription_active &&
+      settings.free_trial_minutes > 0 &&
+      !usageRow.trial_started_at
+    ) {
+      await runSql(
+        'UPDATE speaking_partner_usage SET trial_started_at = NOW(), last_active_at = NOW() WHERE user_id = ? AND trial_started_at IS NULL',
+        [req.user.id]
+      );
+      usageRow = await getOrCreateUsage(req.user.id);
+    }
+
+    res.json({
+      settings: toPublicSettings(settings, gatewayLive),
+      usage: computeUsageState(usageRow, settings)
+    });
+  } catch (err) {
+    console.error('Speaking partner start-trial error:', err);
+    res.status(500).json({ error: 'Failed to start free trial timer.' });
+  }
+});
+
 // POST /api/speaking-partner/chat — Strict 3-Step Flow: Correction ("Aise Bolo") -> Suggestion ("Kaise Bataya Jaye") -> Reply
 router.post('/chat', requireAuth, async (req, res) => {
   try {
@@ -646,18 +714,28 @@ router.post('/chat', requireAuth, async (req, res) => {
     const settings = await getOrCreateSettings();
     const pg = await getPaymentSettingsMap();
     const gatewayLive = isRealPaymentGatewayLive(pg);
-    const usageRow = await getOrCreateUsage(req.user.id);
-    const usageState = computeUsageState(usageRow, settings);
+    let usageRow = await getOrCreateUsage(req.user.id);
+    let usageState = computeUsageState(usageRow, settings);
 
     if (!usageState.has_active_access) {
       return res.status(402).json({
-        code: usageState.subscription_expired ? 'SUBSCRIPTION_EXPIRED' : 'TRIAL_EXHAUSTED',
+        code: usageState.subscription_expired ? 'SUBSCRIPTION_EXPIRED' : 'TRIAL_EXPIRED',
         error: gatewayLive
-          ? `Your free trial turns are complete. Unlock the 6-month plan (₹${settings.unlock_price}) to continue.`
-          : 'Your free trial turns are complete. Payment gateway is currently disabled — please contact Admin to enable access.',
+          ? `Your ${settings.free_trial_minutes}-minute free trial is over. Subscribe to the ${settings.plan_duration_label} plan (₹${settings.unlock_price}) to continue.`
+          : `Your ${settings.free_trial_minutes}-minute free trial is over. Payment gateway is currently disabled — please contact Admin or check back soon.`,
         settings: toPublicSettings(settings, gatewayLive),
         usage: usageState
       });
+    }
+
+    // Start the one-time trial clock on first interaction if not already started
+    if (usageState.access_type === 'free_trial' && !usageRow.trial_started_at) {
+      await runSql(
+        'UPDATE speaking_partner_usage SET trial_started_at = NOW(), last_active_at = NOW() WHERE user_id = ? AND trial_started_at IS NULL',
+        [req.user.id]
+      );
+      usageRow = await getOrCreateUsage(req.user.id);
+      usageState = computeUsageState(usageRow, settings);
     }
 
     const recentHistory = await queryAll(
@@ -767,13 +845,15 @@ router.post('/subscribe/create-order', requireAuth, async (req, res) => {
     const orderPayload = await adapter.createOrder({
       pg,
       total,
-      receipt: `fp_sp6m_${req.user.id}_${Date.now()}`
+      receipt: `fp_sp_${req.user.id}_${Date.now()}`
     });
 
     res.json({
       ...orderPayload,
-      planTitle: 'AI Speaking Partner — 6-Month Unlimited Plan',
-      planMonths: 6
+      planTitle: `AI Speaking Partner — ${settings.plan_duration_label} Unlimited Plan`,
+      planMonths: settings.plan_months,
+      planDurationDays: settings.plan_duration_days,
+      planDurationLabel: settings.plan_duration_label
     });
   } catch (err) {
     console.error('Speaking partner create-order error:', err);
@@ -817,11 +897,13 @@ router.post('/subscribe/verify', requireAuth, async (req, res) => {
     }
 
     const orderNumber = `FP-SP6M-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}-${Math.floor(100 + Math.random() * 900)}`;
+    const planDays = Math.max(1, Number(settings.plan_duration_days || 180));
     const planItem = [
       {
-        type: 'speaking_partner_6m',
-        title: 'AI English Speaking Partner — 6-Month Plan',
+        type: 'speaking_partner_plan',
+        title: `AI English Speaking Partner — ${settings.plan_duration_label} Plan`,
         price_inr: total,
+        duration_days: planDays,
         qty: 1
       }
     ];
@@ -835,8 +917,8 @@ router.post('/subscribe/verify', requireAuth, async (req, res) => {
 
       await tx.runSql(
         `INSERT IGNORE INTO speaking_partner_usage
-          (user_id, free_messages_used, paid_messages_remaining, is_unlocked, unlocked_at, subscription_expires_at, total_sessions, total_messages)
-         VALUES (?, 0, 0, 0, NULL, NULL, 0, 0)`,
+          (user_id, free_messages_used, paid_messages_remaining, is_unlocked, unlocked_at, subscription_expires_at, trial_started_at, total_sessions, total_messages)
+         VALUES (?, 0, 0, 0, NULL, NULL, NULL, 0, 0)`,
         [req.user.id]
       );
 
@@ -844,11 +926,11 @@ router.post('/subscribe/verify', requireAuth, async (req, res) => {
         `UPDATE speaking_partner_usage
          SET is_unlocked = 1,
              unlocked_at = NOW(),
-             subscription_expires_at = DATE_ADD(GREATEST(COALESCE(subscription_expires_at, NOW()), NOW()), INTERVAL 6 MONTH),
+             subscription_expires_at = DATE_ADD(GREATEST(COALESCE(subscription_expires_at, NOW()), NOW()), INTERVAL ? DAY),
              total_sessions = total_sessions + 1,
              last_active_at = NOW()
          WHERE user_id = ?`,
-        [req.user.id]
+        [planDays, req.user.id]
       );
 
       const updatedUsageRow = await tx.queryOne('SELECT * FROM speaking_partner_usage WHERE user_id = ?', [req.user.id]);
@@ -861,7 +943,7 @@ router.post('/subscribe/verify', requireAuth, async (req, res) => {
       verified: true,
       order: result.orderRow,
       usage,
-      message: `6-Month Plan Activated! Valid till ${usage.valid_till_label}.`
+      message: `${settings.plan_duration_label} Plan Activated! Valid till ${usage.valid_till_label}.`
     });
   } catch (err) {
     console.error('Speaking partner verify payment error:', err);
@@ -914,19 +996,37 @@ router.put('/admin/settings', requireAuth, requireAdmin, async (req, res) => {
     const nextFree = body.is_free_enabled !== undefined ? (body.is_free_enabled ? 1 : 0) : (current.is_free_enabled ? 1 : 0);
     const nextTrial =
       body.free_trial_limit !== undefined ? Math.max(0, Math.min(500, Math.round(Number(body.free_trial_limit)))) : current.free_trial_limit;
+    const nextTrialMinutes =
+      body.free_trial_minutes !== undefined
+        ? Math.max(0, Math.min(1440, Math.round(Number(body.free_trial_minutes))))
+        : current.free_trial_minutes;
+    const rawDurationDays =
+      body.plan_duration_days !== undefined
+        ? Number(body.plan_duration_days)
+        : body.plan_months !== undefined
+        ? Number(body.plan_months) * 30
+        : current.plan_duration_days;
+    const nextDurationDays = Math.max(1, Math.min(3650, Math.round(rawDurationDays || 180)));
     const rawPrice = body.unlock_price !== undefined ? body.unlock_price : body.session_price;
-    const nextPrice = rawPrice !== undefined ? Math.max(1, Math.min(10000, Number(rawPrice))) : current.unlock_price;
-    const nextProvider = body.ai_provider === 'openai' ? 'openai' : body.ai_provider === 'gemini' ? 'gemini' : current.ai_provider;
-    const nextModel = body.ai_model !== undefined ? sanitizeText(body.ai_model, 120) || 'gemini-2.0-flash' : current.ai_model;
+    const nextPrice = rawPrice !== undefined ? Math.max(1, Math.min(100000, Number(rawPrice))) : current.unlock_price;
+    const nextProvider =
+      body.ai_provider === 'groq'
+        ? 'groq'
+        : body.ai_provider === 'openai'
+        ? 'openai'
+        : body.ai_provider === 'gemini'
+        ? 'gemini'
+        : current.ai_provider;
+    const nextModel = body.ai_model !== undefined ? sanitizeText(body.ai_model, 120) || 'openai/gpt-oss-120b' : current.ai_model;
     const nextKey = body.ai_api_key !== undefined ? String(body.ai_api_key || '').trim() : current.ai_api_key;
     const nextTtsKey = body.tts_api_key !== undefined ? String(body.tts_api_key || '').trim() : current.tts_api_key;
 
     await runSql(
       `UPDATE speaking_partner_settings
-       SET is_free_enabled = ?, free_trial_limit = ?, pricing_mode = 'six_month_plan',
+       SET is_free_enabled = ?, free_trial_limit = ?, free_trial_minutes = ?, plan_duration_days = ?, pricing_mode = 'subscription_plan',
            unlock_price = ?, session_price = ?, ai_provider = ?, ai_model = ?, ai_api_key = ?, tts_api_key = ?
        WHERE id = 1`,
-      [nextFree, nextTrial, nextPrice, nextPrice, nextProvider, nextModel, nextKey, nextTtsKey]
+      [nextFree, nextTrial, nextTrialMinutes, nextDurationDays, nextPrice, nextPrice, nextProvider, nextModel, nextKey, nextTtsKey]
     );
 
     const updated = await getOrCreateSettings();

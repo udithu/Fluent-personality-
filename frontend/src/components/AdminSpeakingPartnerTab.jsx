@@ -10,10 +10,11 @@ export default function AdminSpeakingPartnerTab({ notify, onRefreshAll }) {
 
   const [form, setForm] = useState({
     is_free_enabled: false,
-    free_trial_limit: 5,
+    free_trial_minutes: 5,
     unlock_price: 199,
-    ai_provider: 'gemini',
-    ai_model: 'gemini-3.8-flash',
+    plan_duration_days: 180,
+    ai_provider: 'groq',
+    ai_model: 'openai/gpt-oss-120b',
     ai_api_key: '',
     tts_api_key: ''
   });
@@ -33,10 +34,11 @@ export default function AdminSpeakingPartnerTab({ notify, onRefreshAll }) {
       if (res.settings) {
         setForm({
           is_free_enabled: Boolean(res.settings.is_free_enabled),
-          free_trial_limit: Number(res.settings.free_trial_limit ?? 5),
+          free_trial_minutes: Number(res.settings.free_trial_minutes ?? 5),
           unlock_price: Number(res.settings.unlock_price ?? 199),
-          ai_provider: res.settings.ai_provider || 'gemini',
-          ai_model: res.settings.ai_model || 'gemini-2.0-flash',
+          plan_duration_days: Number(res.settings.plan_duration_days ?? 180),
+          ai_provider: res.settings.ai_provider || 'groq',
+          ai_model: res.settings.ai_model || 'openai/gpt-oss-120b',
           ai_api_key: res.settings.ai_api_key || '',
           tts_api_key: res.settings.tts_api_key || ''
         });
@@ -141,10 +143,10 @@ export default function AdminSpeakingPartnerTab({ notify, onRefreshAll }) {
         >
           <div>
             <div style={{ fontWeight: 800, color: 'var(--navy)', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Sparkles size={16} color="#F59E0B" /> Free Enable Toggle ({form.is_free_enabled ? 'ON — Unlimited Free' : 'OFF — Free Trial + 6-Month Plan'})
+              <Sparkles size={16} color="#F59E0B" /> Free Enable Toggle ({form.is_free_enabled ? 'ON — Unlimited Free' : 'OFF — Free Trial + Paid Subscription'})
             </div>
             <div style={{ fontSize: '0.82rem', color: 'var(--slate)', marginTop: 3 }}>
-              When ON, everyone gets unlimited access without any payment popup. When OFF, strict one-time free trial + 6-month plan applies.
+              When ON, everyone enters directly for free without timer or subscription popup. When OFF, users get a one-time {form.free_trial_minutes}-minute free trial and then see the subscription screen.
             </div>
           </div>
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 800, cursor: 'pointer' }}>
@@ -157,14 +159,14 @@ export default function AdminSpeakingPartnerTab({ notify, onRefreshAll }) {
           </label>
         </div>
 
-        {/* 2. 6-Month Plan Price & Free Trial Limit */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+        {/* 2. Subscription Price, Duration (Months / Days) & Free Trial Minutes */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
           <div>
-            <label className="label">6-Month Plan Price (INR ₹)</label>
+            <label className="label">Subscription Price (INR ₹)</label>
             <input
               type="number"
               min={1}
-              max={10000}
+              max={100000}
               step="1"
               className="input"
               value={form.unlock_price}
@@ -173,15 +175,50 @@ export default function AdminSpeakingPartnerTab({ notify, onRefreshAll }) {
           </div>
 
           <div>
-            <label className="label">Free Trial Turns Limit (One-Time)</label>
+            <label className="label">Plan Duration (Days)</label>
+            <input
+              type="number"
+              min={1}
+              max={3650}
+              step="1"
+              className="input"
+              value={form.plan_duration_days}
+              onChange={(e) => setForm((f) => ({ ...f, plan_duration_days: Math.max(1, Number(e.target.value)) }))}
+            />
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+              {[
+                { label: '1 Month', days: 30 },
+                { label: '3 Months', days: 90 },
+                { label: '6 Months', days: 180 },
+                { label: '12 Months', days: 365 }
+              ].map((preset) => (
+                <button
+                  key={preset.days}
+                  type="button"
+                  className={`filter-pill ${Number(form.plan_duration_days) === preset.days ? 'active' : ''}`}
+                  style={{ padding: '3px 9px', fontSize: '0.72rem' }}
+                  onClick={() => setForm((f) => ({ ...f, plan_duration_days: preset.days }))}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="label">Free Trial Duration (Minutes, One-Time)</label>
             <input
               type="number"
               min={0}
-              max={500}
+              max={1440}
+              step="1"
               className="input"
-              value={form.free_trial_limit}
-              onChange={(e) => setForm((f) => ({ ...f, free_trial_limit: Number(e.target.value) }))}
+              value={form.free_trial_minutes}
+              onChange={(e) => setForm((f) => ({ ...f, free_trial_minutes: Math.max(0, Number(e.target.value)) }))}
             />
+            <div style={{ fontSize: '0.73rem', color: 'var(--slate)', marginTop: 4 }}>
+              Default: 5 minutes. Set 0 to lock immediately without free trial.
+            </div>
           </div>
         </div>
 
@@ -200,10 +237,16 @@ export default function AdminSpeakingPartnerTab({ notify, onRefreshAll }) {
                   setForm((f) => ({
                     ...f,
                     ai_provider: e.target.value,
-                    ai_model: e.target.value === 'openai' ? 'gpt-4o-mini' : 'gemini-3.8-flash'
+                    ai_model:
+                      e.target.value === 'groq'
+                        ? 'openai/gpt-oss-120b'
+                        : e.target.value === 'openai'
+                        ? 'gpt-4o-mini'
+                        : 'gemini-3.8-flash'
                   }))
                 }
               >
+                <option value="groq">Groq (Free GPT-OSS / Llama)</option>
                 <option value="gemini">Google Gemini</option>
                 <option value="openai">OpenAI (ChatGPT)</option>
               </select>
