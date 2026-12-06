@@ -32,6 +32,67 @@ router.post('/', requireAuth, requireAdmin, async (req, res) => {
   }
 });
 
+// Bulk import vocabulary words from Excel / CSV upload
+router.post('/bulk', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const rawList = Array.isArray(req.body?.words) ? req.body.words : [];
+    if (rawList.length === 0) {
+      return res.status(400).json({ error: 'No vocabulary rows found in uploaded file.' });
+    }
+    if (rawList.length > 1000) {
+      return res.status(400).json({ error: 'Please upload up to 1,000 words per file.' });
+    }
+
+    const existingRows = await queryAll('SELECT LOWER(TRIM(word)) AS lw FROM vocabulary');
+    const seen = new Set(existingRows.map((r) => r.lw).filter(Boolean));
+
+    let inserted = 0;
+    let skipped = 0;
+    let invalid = 0;
+
+    for (const item of rawList) {
+      const word = String(item?.word || '').trim();
+      const meaning = String(item?.meaning || '').trim();
+      const pos = String(item?.pos || 'General').trim() || 'General';
+      const phonetic = String(item?.phonetic || '').trim();
+      const example = String(item?.example || '').trim();
+
+      if (!word || !meaning) {
+        invalid += 1;
+        continue;
+      }
+
+      const key = word.toLowerCase();
+      if (seen.has(key)) {
+        skipped += 1;
+        continue;
+      }
+
+      try {
+        await runSql(
+          'INSERT INTO vocabulary (word, pos, phonetic, meaning, example) VALUES (?, ?, ?, ?, ?)',
+          [word.slice(0, 120), pos.slice(0, 60), phonetic.slice(0, 120), meaning, example]
+        );
+        seen.add(key);
+        inserted += 1;
+      } catch {
+        skipped += 1;
+      }
+    }
+
+    res.status(201).json({
+      ok: true,
+      inserted,
+      skipped,
+      invalid,
+      totalReceived: rawList.length
+    });
+  } catch (err) {
+    console.error('Bulk vocabulary import error:', err);
+    res.status(500).json({ error: 'Failed to bulk import vocabulary words.' });
+  }
+});
+
 router.put('/:id', requireAuth, requireAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id);

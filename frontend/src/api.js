@@ -51,6 +51,7 @@ export const api = {
 
   getVocabulary: () => request('/vocabulary'),
   addVocabulary: (payload) => request('/admin/vocabulary', { method: 'POST', body: JSON.stringify(payload) }),
+  bulkAddVocabulary: (words) => request('/admin/vocabulary/bulk', { method: 'POST', body: JSON.stringify({ words }) }),
   updateVocabulary: (id, payload) => request(`/admin/vocabulary/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteVocabulary: (id) => request(`/admin/vocabulary/${id}`, { method: 'DELETE' }),
 

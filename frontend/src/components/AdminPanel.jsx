@@ -28,6 +28,7 @@ import {
   Tag,
   Trash2,
   Trophy,
+  Upload,
   Users,
   Video
 } from 'lucide-react';
@@ -181,8 +182,9 @@ export default function AdminPanel({
   const [galCaption, setGalCaption] = useState('');
   const [galUrl, setGalUrl] = useState('');
 
-  // Vocabulary (Add + Edit)
+  // Vocabulary (Add + Edit + Excel Bulk Upload)
   const [editingVocabId, setEditingVocabId] = useState(null);
+  const [vocBulkUploading, setVocBulkUploading] = useState(false);
   const [vocWord, setVocWord] = useState('');
   const [vocPos, setVocPos] = useState('Adjective');
   const [vocPhonetic, setVocPhonetic] = useState('');
@@ -2089,6 +2091,105 @@ export default function AdminPanel({
                 <button type="submit" className="btn btn-primary btn-sm">
                   {editingVocabId ? 'Update Word' : 'Add Word to Practice Lab'}
                 </button>
+              </div>
+
+              {/* Bulk Excel / CSV Upload */}
+              <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid var(--border)' }}>
+                <div style={{ fontWeight: 700, fontSize: '0.92rem', marginBottom: 4 }}>
+                  Bulk Upload via Excel / CSV
+                </div>
+                <p style={{ margin: '0 0 10px', fontSize: '0.8rem', color: 'var(--slate)' }}>
+                  Upload an <code>.xlsx</code>, <code>.xls</code>, or <code>.csv</code> file with columns: <strong>Word</strong>, <strong>Part of Speech</strong>, <strong>Phonetic</strong>, <strong>Meaning</strong>, <strong>Example</strong>. All words are submitted automatically!
+                </p>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <label className="btn btn-navy btn-sm" style={{ cursor: vocBulkUploading ? 'wait' : 'pointer', opacity: vocBulkUploading ? 0.7 : 1 }}>
+                    <Upload size={14} /> {vocBulkUploading ? 'Uploading...' : 'Upload Excel / CSV'}
+                    <input
+                      type="file"
+                      accept=".xlsx,.xls,.csv"
+                      hidden
+                      disabled={vocBulkUploading}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        setVocBulkUploading(true);
+                        try {
+                          const XLSX = await import('xlsx');
+                          const data = await file.arrayBuffer();
+                          const workbook = XLSX.read(data, { type: 'array' });
+                          const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                          const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+                          if (!rows.length) {
+                            notify('Excel file is empty.');
+                            return;
+                          }
+                          const pick = (row, keys) => {
+                            const foundKey = Object.keys(row).find((k) =>
+                              keys.includes(String(k).trim().toLowerCase())
+                            );
+                            return foundKey ? String(row[foundKey] ?? '').trim() : '';
+                          };
+                          const parsedWords = rows.map((row) => ({
+                            word: pick(row, ['word', 'vocabulary', 'vocab', 'term', 'words']),
+                            pos: pick(row, ['pos', 'part of speech', 'part_of_speech', 'type', 'grammar']) || 'General',
+                            phonetic: pick(row, ['phonetic', 'pronunciation', 'ipa', 'sound']),
+                            meaning: pick(row, ['meaning', 'definition', 'hindi meaning', 'explanation', 'desc']),
+                            example: pick(row, ['example', 'example sentence', 'sentence', 'usage'])
+                          })).filter((item) => item.word && item.meaning);
+
+                          if (parsedWords.length === 0) {
+                            notify('No valid rows found. Make sure your file has "Word" and "Meaning" columns.');
+                            return;
+                          }
+                          const res = await api.bulkAddVocabulary(parsedWords);
+                          notify(
+                            `Imported ${res.inserted} vocabulary words!${res.skipped ? ` (${res.skipped} duplicates skipped)` : ''}`
+                          );
+                          onRefreshAll();
+                        } catch (err) {
+                          notify(err.message || 'Failed to import Excel file.');
+                        } finally {
+                          setVocBulkUploading(false);
+                        }
+                      }}
+                    />
+                  </label>
+
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={async () => {
+                      try {
+                        const XLSX = await import('xlsx');
+                        const sample = [
+                          {
+                            Word: 'Articulate',
+                            'Part of Speech': 'Adjective',
+                            Phonetic: '/ɑːrˈtɪk.jə.lət/',
+                            Meaning: 'Able to express thoughts clearly and effectively',
+                            Example: 'She was remarkably articulate during the interview.'
+                          },
+                          {
+                            Word: 'Eloquent',
+                            'Part of Speech': 'Adjective',
+                            Phonetic: '/ˈel.ə.kwənt/',
+                            Meaning: 'Fluent, persuasive, and graceful in speaking',
+                            Example: 'His eloquent speech inspired the entire audience.'
+                          }
+                        ];
+                        const ws = XLSX.utils.json_to_sheet(sample);
+                        const wb = XLSX.utils.book_new();
+                        XLSX.utils.book_append_sheet(wb, ws, 'Vocabulary');
+                        XLSX.writeFile(wb, 'vocabulary-sample.xlsx');
+                      } catch (err) {
+                        notify(err.message || 'Failed to generate sample file.');
+                      }
+                    }}
+                  >
+                    Download Sample Excel
+                  </button>
+                </div>
               </div>
             </form>
 
