@@ -1,76 +1,104 @@
 import React from 'react';
-import { ArrowRight, Mic, Sparkles } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Clock, Mic, Sparkles, Volume2 } from 'lucide-react';
 
 export default function SpeakingPartnerBanner({ copy = {}, onOpen }) {
   return (
-    <section className="section" style={{ paddingTop: 18, paddingBottom: 18 }} aria-label="AI English Speaking Partner">
+    <section className="section" style={{ paddingTop: 16, paddingBottom: 16 }} aria-label="AI English Speaking Partner">
       <div className="container">
-        <div
-          className="card"
-          style={{
-            background: 'linear-gradient(135deg, #0B2545 0%, #163A63 65%, #0B2545 100%)',
-            border: '2px solid rgba(245, 158, 11, 0.55)',
-            color: '#FFFFFF',
-            padding: '24px 24px',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: 20
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 18, flex: '1 1 360px', minWidth: 0 }}>
-            {/* Website Favicon Image inside Branded Badge */}
-            <div
-              style={{
-                width: 64,
-                height: 64,
-                borderRadius: 16,
-                background: '#FFFFFF',
-                border: '2px solid #F59E0B',
-                padding: 8,
-                display: 'grid',
-                placeItems: 'center',
-                flexShrink: 0
-              }}
-            >
-              <img
-                src="/favicon.png"
-                alt="Fluent Personality AI Speaking Partner"
-                loading="lazy"
-                decoding="async"
-                onError={(e) => {
-                  e.currentTarget.src = '/icon-192.png';
-                }}
-                style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', borderRadius: 8 }}
-              />
-            </div>
-
+        <div className="sp-banner-card">
+          <div className="sp-banner-grid">
+            {/* Left Content: Brand Badge + Headline + Feature Chips */}
             <div style={{ minWidth: 0 }}>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-                <span className="badge badge-amber" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                  <Sparkles size={12} /> {copy.spEyebrow || 'AI Spoken English Coach'}
-                </span>
+              <div className="sp-banner-brand">
+                <div className="sp-banner-avatar">
+                  <span className="sp-live-dot" aria-hidden="true" />
+                  <img
+                    src="/favicon.png"
+                    alt="Fluent Personality AI Speaking Partner"
+                    loading="lazy"
+                    decoding="async"
+                    onError={(e) => {
+                      e.currentTarget.src = '/icon-192.png';
+                    }}
+                    style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', borderRadius: 8 }}
+                  />
+                </div>
+
+                <div className="sp-banner-badges">
+                  <span className="sp-pill-gold">
+                    <Sparkles size={12} /> {copy.spEyebrow || 'Live AI English Coach'}
+                  </span>
+                  <span className="sp-pill-green">
+                    <Clock size={12} /> 5-Min Free Trial
+                  </span>
+                </div>
               </div>
-              <h2 style={{ margin: '0 0 6px', color: '#FFFFFF', fontSize: 'clamp(1.32rem, 2.5vw, 1.85rem)', lineHeight: 1.25 }}>
+
+              <h2 className="sp-banner-title">
                 {copy.spTitle || 'AI English Speaking Partner'}
               </h2>
-              <p style={{ margin: 0, color: '#E2E8F0', fontSize: '0.93rem', maxWidth: 580, lineHeight: 1.55 }}>
-                {copy.spDesc ||
-                  'Practice real English conversations hands-free with instant "Say It Like This" corrections and natural Indian Male & Female AI voices.'}
-              </p>
-            </div>
-          </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
-            <button type="button" className="btn btn-primary" onClick={onOpen}>
-              <Mic size={16} />
-              <span>Start Practicing</span>
-              <ArrowRight size={16} />
-            </button>
-            <span style={{ fontSize: '0.76rem', color: '#CBD5E1' }}>
-              Beginner • Intermediate • Pro
-            </span>
+              <p className="sp-banner-desc">
+                {copy.spDesc ||
+                  'Mic ON karo aur bina jhijhak English bolo — galti hone par AI pehle "Aise Bolo" batata hai aur phir turant aapki baat ka jawab bolkar deta hai.'}
+              </p>
+
+              <div className="sp-feature-chips">
+                <span className="sp-chip">
+                  <Mic size={13} color="#F59E0B" /> Hands-Free Mic
+                </span>
+                <span className="sp-chip">
+                  <CheckCircle2 size={13} color="#34D399" /> Aise Bolo Correction
+                </span>
+                <span className="sp-chip">
+                  <Volume2 size={13} color="#38BDF8" /> Natural AI Voice
+                </span>
+              </div>
+            </div>
+
+            {/* Right Glass Panel: Live Flow Preview + Thumb-Friendly CTA */}
+            <div className="sp-banner-panel">
+              <div className="sp-preview-flow">
+                <div className="sp-preview-row">
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: '0.68rem', color: '#FDE68A', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      1. Aise Bolo (Instant Fix)
+                    </div>
+                    <div style={{ fontWeight: 600, color: '#FFFFFF', marginTop: 2 }}>
+                      &ldquo;Yesterday I <span style={{ color: '#6EE7B7' }}>went</span> to the market.&rdquo;
+                    </div>
+                  </div>
+                  <div className="sp-wave-bars" aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
+                    <span />
+                    <span />
+                  </div>
+                </div>
+
+                <div className="sp-preview-row">
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: '0.68rem', color: '#7DD3FC', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      2. AI Partner Replies Aloud
+                    </div>
+                    <div style={{ color: '#E2E8F0', marginTop: 2 }}>
+                      &ldquo;Nice! What did you buy there?&rdquo;
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <button type="button" className="sp-cta-btn" onClick={onOpen}>
+                <Mic size={18} />
+                <span>Start Speaking Now</span>
+                <ArrowRight size={17} />
+              </button>
+
+              <div className="sp-cta-sub">
+                Beginner • Intermediate • Pro
+              </div>
+            </div>
           </div>
         </div>
       </div>

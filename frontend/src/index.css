@@ -1314,3 +1314,273 @@ a,
     font-size: 0.78rem;
   }
 }
+
+/* ============================================================
+   AI ENGLISH SPEAKING PARTNER — DISTINCT MOBILE-FIRST CARD UI
+   ============================================================ */
+.sp-banner-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  background: radial-gradient(circle at 92% 10%, rgba(245, 158, 11, 0.22), transparent 42%),
+    radial-gradient(circle at 8% 95%, rgba(16, 185, 129, 0.16), transparent 42%),
+    linear-gradient(135deg, #061428 0%, #0D284D 55%, #091B36 100%);
+  border: 1.5px solid rgba(245, 158, 11, 0.48);
+  box-shadow: 0 18px 40px rgba(6, 20, 40, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  padding: 26px 28px;
+  color: #FFFFFF;
+}
+
+.sp-banner-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.95fr);
+  gap: 24px;
+  align-items: center;
+}
+
+.sp-banner-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.sp-banner-avatar {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  border-radius: 16px;
+  background: #FFFFFF;
+  border: 2px solid #F59E0B;
+  padding: 7px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-shadow: 0 8px 20px rgba(245, 158, 11, 0.28);
+}
+
+.sp-live-dot {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #10B981;
+  border: 2.5px solid #061428;
+  box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+  animation: spPulse 2s infinite;
+}
+
+@keyframes spPulse {
+  0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+  70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+
+.sp-banner-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.sp-pill-gold {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.73rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  color: #FDE68A;
+}
+
+.sp-pill-green {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.73rem;
+  font-weight: 800;
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: #6EE7B7;
+}
+
+.sp-banner-title {
+  margin: 0 0 8px;
+  color: #FFFFFF;
+  font-size: clamp(1.38rem, 2.8vw, 1.95rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.sp-banner-desc {
+  margin: 0 0 16px;
+  color: #CBD5E1;
+  font-size: 0.93rem;
+  line-height: 1.55;
+  max-width: 560px;
+}
+
+.sp-feature-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  color: #F1F5F9;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.sp-banner-panel {
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 18px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sp-preview-flow {
+  display: grid;
+  gap: 8px;
+}
+
+.sp-preview-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: rgba(6, 20, 40, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.8rem;
+  color: #E2E8F0;
+}
+
+.sp-wave-bars {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.sp-wave-bars span {
+  display: block;
+  width: 3px;
+  border-radius: 999px;
+  background: #F59E0B;
+  animation: spWave 1.15s ease-in-out infinite;
+}
+
+.sp-wave-bars span:nth-child(1) { height: 7px; animation-delay: 0s; }
+.sp-wave-bars span:nth-child(2) { height: 15px; animation-delay: 0.15s; }
+.sp-wave-bars span:nth-child(3) { height: 10px; animation-delay: 0.3s; }
+.sp-wave-bars span:nth-child(4) { height: 17px; animation-delay: 0.45s; }
+.sp-wave-bars span:nth-child(5) { height: 8px; animation-delay: 0.6s; }
+
+@keyframes spWave {
+  0%, 100% { transform: scaleY(0.45); opacity: 0.65; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+
+.sp-cta-btn {
+  width: 100%;
+  border: none;
+  border-radius: 14px;
+  padding: 13px 18px;
+  background: linear-gradient(135deg, #F59E0B 0%, #FBBF24 100%);
+  color: #07172E;
+  font-weight: 800;
+  font-size: 0.96rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 10px 24px rgba(245, 158, 11, 0.35);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+
+.sp-cta-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 28px rgba(245, 158, 11, 0.45);
+  filter: brightness(1.03);
+}
+
+.sp-cta-btn:active {
+  transform: scale(0.985);
+}
+
+.sp-cta-sub {
+  text-align: center;
+  font-size: 0.75rem;
+  color: #CBD5E1;
+  font-weight: 600;
+}
+
+@media (max-width: 820px) {
+  .sp-banner-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
+
+@media (max-width: 600px) {
+  .sp-banner-card {
+    padding: 18px 16px;
+    border-radius: 18px;
+  }
+  .sp-banner-avatar {
+    width: 50px;
+    height: 50px;
+    border-radius: 14px;
+    padding: 6px;
+  }
+  .sp-banner-title {
+    font-size: 1.32rem;
+  }
+  .sp-banner-desc {
+    font-size: 0.87rem;
+    margin-bottom: 12px;
+  }
+  .sp-chip {
+    font-size: 0.74rem;
+    padding: 5px 9px;
+  }
+  .sp-banner-panel {
+    padding: 13px;
+    border-radius: 15px;
+    gap: 11px;
+  }
+  .sp-preview-row {
+    font-size: 0.76rem;
+    padding: 8px 10px;
+  }
+  .sp-cta-btn {
+    padding: 13px 16px;
+    font-size: 0.94rem;
+  }
+}
