@@ -736,8 +736,8 @@ export default function PracticeLab({
               <input
                 type="search"
                 className="input"
-                style={{ maxWidth: 300 }}
-                placeholder="Search vocabulary (word, meaning, example)..."
+                style={{ maxWidth: 360, width: '100%' }}
+                placeholder="Search word, meaning, or example..."
                 value={vocabSearch}
                 onChange={(e) => {
                   setVocabSearch(e.target.value);

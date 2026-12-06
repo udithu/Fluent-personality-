@@ -84,7 +84,7 @@ export default function SpeakingMaterialPage({ copy = {} }) {
               className="input"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search PDF by title, topic, or category..."
+              placeholder="Search PDF by title or topic..."
               aria-label="Search Speaking Material PDFs"
               style={{ paddingLeft: 38, paddingRight: searchInput ? 36 : 14 }}
             />

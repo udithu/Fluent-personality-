@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ArrowRight, Megaphone, Menu, Moon, Shield, ShoppingCart, Sun, User, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowRight, ChevronDown, Megaphone, Menu, Moon, Shield, ShoppingCart, Sun, User, X } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import SocialIcons from './SocialIcons';
 
@@ -18,25 +18,52 @@ export default function Header({
   settings
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef(null);
 
-  const navItems = [
+  const primaryNavItems = [
     { path: '/', label: copy.navHome },
     { path: '/courses', label: copy.navCourses },
     { path: '/practice', label: copy.navLab },
     { path: '/speaking-partner', label: copy.navSpeakingPartner || 'AI Partner' },
     { path: '/speaking-material', label: copy.navSpeakingMaterial || 'Speaking Material' },
     { path: '/chat', label: copy.navChat || 'Live Chat' },
+    { path: '/my-learning', label: copy.navPortal }
+  ];
+
+  const moreNavItems = [
     { path: '/quiz', label: copy.navQuiz },
     { path: '/mentors', label: copy.navMentors },
     { path: '/showcase', label: copy.navShowcase },
     { path: '/reviews', label: copy.navReviews || 'Reviews' },
     { path: '/blog', label: copy.navBlog },
-    { path: '/contact', label: copy.navContact },
-    { path: '/my-learning', label: copy.navPortal }
+    { path: '/contact', label: copy.navContact }
   ];
+
+  const navItems = [...primaryNavItems, ...moreNavItems];
+  const isMoreActive = moreNavItems.some((item) => item.path === currentRoute);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const handleOutside = (e) => {
+      if (moreRef.current && !moreRef.current.contains(e.target)) {
+        setMoreOpen(false);
+      }
+    };
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setMoreOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [moreOpen]);
 
   const handleNav = (path) => {
     setMobileOpen(false);
+    setMoreOpen(false);
     onNavigate(path);
   };
 
@@ -56,7 +83,7 @@ export default function Header({
           </a>
 
           <nav className="nav-links" aria-label="Main navigation">
-            {navItems.map((item) => (
+            {primaryNavItems.map((item) => (
               <button
                 key={item.path}
                 type="button"
@@ -66,6 +93,35 @@ export default function Header({
                 {item.label}
               </button>
             ))}
+
+            <div className="nav-more-wrap" ref={moreRef}>
+              <button
+                type="button"
+                className={`nav-link nav-more-trigger ${isMoreActive || moreOpen ? 'active' : ''}`}
+                aria-haspopup="menu"
+                aria-expanded={moreOpen}
+                onClick={() => setMoreOpen((prev) => !prev)}
+              >
+                <span>{lang === 'hi' ? 'Aur' : 'More'}</span>
+                <ChevronDown size={14} style={{ transform: moreOpen ? 'rotate(180deg)' : 'none', transition: 'transform 150ms ease' }} />
+              </button>
+
+              {moreOpen && (
+                <div className="nav-more-menu" role="menu">
+                  {moreNavItems.map((item) => (
+                    <button
+                      key={item.path}
+                      type="button"
+                      role="menuitem"
+                      className={`nav-more-item ${currentRoute === item.path ? 'active' : ''}`}
+                      onClick={() => handleNav(item.path)}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </nav>
 
           <div className="header-actions">
