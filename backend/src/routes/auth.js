@@ -2,6 +2,7 @@ import express from 'express';
 import bcrypt from 'bcryptjs';
 import { queryOne, runSql } from '../db.js';
 import { requireAuth, signToken } from '../middleware/auth.js';
+import { sendPasswordResetOtpEmail } from '../services/emailService.js';
 
 const router = express.Router();
 
@@ -126,10 +127,14 @@ router.post('/forgot-password', async (req, res) => {
     ]);
 
     console.log(`[Password Reset OTP] Email: ${cleanEmail} | OTP: ${otp}`);
+    const emailResult = await sendPasswordResetOtpEmail({ user, otp });
 
     res.json({
       ok: true,
-      message: `Verification OTP generated for ${cleanEmail} (valid for 15 minutes).`,
+      emailSent: Boolean(emailResult.sent),
+      message: emailResult.sent
+        ? `A 6-digit OTP has been sent to ${cleanEmail} (valid for 15 minutes).`
+        : `OTP generated for ${cleanEmail} (valid for 15 minutes). Note: Email delivery is currently unavailable — please check Admin SMTP settings.`,
       devOtp: process.env.NODE_ENV !== 'production' ? otp : undefined
     });
   } catch (err) {

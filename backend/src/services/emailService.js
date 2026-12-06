@@ -208,3 +208,64 @@ export async function sendInquiryForwardEmail({ inquiry, forwardTo }) {
     return { sent: false, mode: 'error', to, error: err.message };
   }
 }
+
+export async function sendPasswordResetOtpEmail({ user, otp }) {
+  const to = user.email;
+  const subject = `Password Reset OTP (${otp}) — Fluent Personality`;
+  const refTag = `OTP-${user.id || Date.now()}`;
+  const html = `
+    <div style="font-family:Arial,sans-serif;background:#FAF8F5;padding:24px;color:#0B2545;">
+      <div style="max-width:520px;margin:0 auto;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;overflow:hidden;">
+        <div style="background:#0B2545;color:#FFFFFF;padding:20px;text-align:center;">
+          <h1 style="margin:0;font-size:20px;color:#F59E0B;">Fluent Personality</h1>
+          <p style="margin:4px 0 0;font-size:12px;color:#CBD5E1;">Password Reset Verification</p>
+        </div>
+        <div style="padding:24px;">
+          <p style="margin-top:0;">Hi <strong>${user.name || 'Learner'}</strong>,</p>
+          <p style="color:#475569;line-height:1.55;">Use the 6-digit OTP below to reset your Fluent Personality password. This code is valid for <strong>15 minutes</strong>.</p>
+          <div style="margin:20px 0;padding:16px;text-align:center;background:#FAF8F5;border:2px dashed #F59E0B;border-radius:12px;">
+            <span style="font-size:30px;font-weight:800;letter-spacing:6px;color:#0B2545;">${otp}</span>
+          </div>
+          <p style="font-size:12px;color:#64748B;margin-bottom:0;">If you did not request a password reset, you can safely ignore this email.</p>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const cfg = await getStoredEmailConfig();
+  const hasSmtp = Boolean(cfg.host && cfg.user && cfg.pass);
+  if (!cfg.enabled || !hasSmtp) {
+    await runSql(
+      'INSERT INTO email_logs (to_email, subject, order_number, status) VALUES (?, ?, ?, ?)',
+      [to, subject, refTag, !cfg.enabled ? 'disabled_by_admin' : 'smtp_not_configured']
+    );
+    return { sent: false, mode: !cfg.enabled ? 'disabled' : 'smtp_not_configured' };
+  }
+
+  try {
+    const transporter = nodemailer.createTransport({
+      host: cfg.host,
+      port: cfg.port,
+      secure: cfg.port === 465,
+      auth: { user: cfg.user, pass: cfg.pass }
+    });
+    await transporter.sendMail({
+      from: cfg.from || `"Fluent Personality" <${cfg.user}>`,
+      to,
+      subject,
+      html
+    });
+    await runSql(
+      'INSERT INTO email_logs (to_email, subject, order_number, status) VALUES (?, ?, ?, ?)',
+      [to, subject, refTag, 'smtp_sent']
+    );
+    return { sent: true, mode: 'smtp_sent' };
+  } catch (err) {
+    console.error('Password reset OTP SMTP error:', err.message);
+    await runSql(
+      'INSERT INTO email_logs (to_email, subject, order_number, status) VALUES (?, ?, ?, ?)',
+      [to, subject, refTag, `failed: ${err.message}`]
+    );
+    return { sent: false, mode: 'error', error: err.message };
+  }
+}
