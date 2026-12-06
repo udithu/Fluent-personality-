@@ -28,9 +28,15 @@ function saveBase64Pdf(base64Str, originalName = 'material.pdf') {
   };
 }
 
+function cleanBase64Pdf(base64Str) {
+  return String(base64Str || '').replace(/^data:application\/pdf;base64,/i, '').trim();
+}
+
 router.get('/', async (req, res) => {
   try {
-    const allMaterials = await queryAll('SELECT * FROM speaking_materials ORDER BY id DESC');
+    const allMaterials = await queryAll(
+      'SELECT id, heading, description, pdf_url, file_path, created_at FROM speaking_materials ORDER BY id DESC'
+    );
     const page = Math.max(1, Number(req.query.page || 1));
     const limit = Math.max(1, Math.min(50, Number(req.query.limit || 5)));
     const total = allMaterials.length;
@@ -52,6 +58,36 @@ router.get('/', async (req, res) => {
   }
 });
 
+// Stream uploaded PDF directly from MySQL (survives Hostinger redeploys!)
+router.get('/:id/file', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const row = await queryOne('SELECT heading, file_path, pdf_data FROM speaking_materials WHERE id = ?', [id]);
+    if (!row) return res.status(404).type('text/plain').send('PDF material not found.');
+
+    const safeFileName = `${String(row.heading || 'speaking-material').replace(/[^a-zA-Z0-9._-]+/g, '_')}.pdf`;
+    const disposition = req.query.download === '1' ? 'attachment' : 'inline';
+
+    if (row.pdf_data) {
+      const buf = Buffer.from(row.pdf_data, 'base64');
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `${disposition}; filename="${safeFileName}"`);
+      return res.send(buf);
+    }
+
+    if (row.file_path && fs.existsSync(row.file_path)) {
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `${disposition}; filename="${safeFileName}"`);
+      return res.sendFile(row.file_path);
+    }
+
+    return res.status(404).type('text/plain').send('PDF file is not available on disk. Please re-upload from Admin Panel.');
+  } catch (err) {
+    console.error('Stream speaking material PDF error:', err);
+    res.status(500).type('text/plain').send('Failed to stream PDF.');
+  }
+});
+
 router.post('/', requireAuth, requireAdmin, async (req, res) => {
   try {
     const { heading, description = '', pdf_url = '', pdf_base64 = '', file_name = '' } = req.body || {};
@@ -61,23 +97,32 @@ router.post('/', requireAuth, requireAdmin, async (req, res) => {
 
     let finalUrl = String(pdf_url || '').trim();
     let finalFilePath = '';
+    let pdfData = null;
 
     if (pdf_base64 && String(pdf_base64).trim()) {
-      const saved = saveBase64Pdf(pdf_base64, file_name || heading);
-      finalUrl = saved.pdfUrl;
-      finalFilePath = saved.filePath;
+      pdfData = cleanBase64Pdf(pdf_base64);
+      try {
+        const saved = saveBase64Pdf(pdf_base64, file_name || heading);
+        finalFilePath = saved.filePath;
+      } catch {}
     }
 
-    if (!finalUrl) {
+    if (!finalUrl && !pdfData) {
       return res.status(400).json({ error: 'Please upload a PDF file or provide a PDF URL.' });
     }
 
     const { lastInsertRowid } = await runSql(
-      `INSERT INTO speaking_materials (heading, description, pdf_url, file_path)
-       VALUES (?, ?, ?, ?)`,
-      [String(heading).trim(), String(description || '').trim(), finalUrl, finalFilePath]
+      `INSERT INTO speaking_materials (heading, description, pdf_url, file_path, pdf_data)
+       VALUES (?, ?, ?, ?, ?)`,
+      [String(heading).trim(), String(description || '').trim(), finalUrl || 'pending', finalFilePath, pdfData]
     );
-    const created = await queryOne('SELECT * FROM speaking_materials WHERE id = ?', [lastInsertRowid]);
+    if (pdfData) {
+      await runSql('UPDATE speaking_materials SET pdf_url = ? WHERE id = ?', [`/api/materials/${lastInsertRowid}/file`, lastInsertRowid]);
+    }
+    const created = await queryOne(
+      'SELECT id, heading, description, pdf_url, file_path, created_at FROM speaking_materials WHERE id = ?',
+      [lastInsertRowid]
+    );
     res.status(201).json({ material: created });
   } catch (err) {
     console.error('Create speaking material error:', err);
@@ -95,24 +140,32 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res) => {
     const { heading, description, pdf_url, pdf_base64, file_name } = req.body || {};
     let nextUrl = pdf_url !== undefined ? String(pdf_url).trim() : existing.pdf_url;
     let nextFilePath = existing.file_path || '';
+    let nextPdfData = existing.pdf_data || null;
 
     if (pdf_base64 && String(pdf_base64).trim()) {
-      const saved = saveBase64Pdf(pdf_base64, file_name || heading || existing.heading);
-      nextUrl = saved.pdfUrl;
-      nextFilePath = saved.filePath;
+      nextPdfData = cleanBase64Pdf(pdf_base64);
+      nextUrl = `/api/materials/${id}/file`;
+      try {
+        const saved = saveBase64Pdf(pdf_base64, file_name || heading || existing.heading);
+        nextFilePath = saved.filePath;
+      } catch {}
     }
 
     await runSql(
-      'UPDATE speaking_materials SET heading = ?, description = ?, pdf_url = ?, file_path = ? WHERE id = ?',
+      'UPDATE speaking_materials SET heading = ?, description = ?, pdf_url = ?, file_path = ?, pdf_data = ? WHERE id = ?',
       [
         heading !== undefined ? String(heading).trim() : existing.heading,
         description !== undefined ? String(description).trim() : existing.description,
         nextUrl,
         nextFilePath,
+        nextPdfData,
         id
       ]
     );
-    const updated = await queryOne('SELECT * FROM speaking_materials WHERE id = ?', [id]);
+    const updated = await queryOne(
+      'SELECT id, heading, description, pdf_url, file_path, created_at FROM speaking_materials WHERE id = ?',
+      [id]
+    );
     res.json({ material: updated });
   } catch (err) {
     console.error('Update speaking material error:', err);
