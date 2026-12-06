@@ -1034,9 +1034,11 @@ a,
 }
 
 .flip-card {
+  position: relative;
   perspective: 1000px;
-  height: 230px;
+  height: 268px;
   cursor: pointer;
+  isolation: isolate;
 }
 
 .flip-card-inner {
@@ -1054,6 +1056,7 @@ a,
 .flip-card-front, .flip-card-back {
   position: absolute;
   inset: 0;
+  -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
   border-radius: var(--radius-md);
   padding: 20px;
@@ -1061,6 +1064,8 @@ a,
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: 10px;
+  overflow-y: auto;
 }
 
 .flip-card-front {
@@ -1069,8 +1074,9 @@ a,
 }
 
 .flip-card-back {
-  background: var(--navy);
-  color: var(--white);
+  background: linear-gradient(145deg, #07172E 0%, #0B2545 100%);
+  color: #F8FAFC;
+  border-color: rgba(245, 158, 11, 0.45);
   transform: rotateY(180deg);
 }
 

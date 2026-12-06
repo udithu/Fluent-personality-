@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, BookMarked, CheckCircle2, Flame, Mic, PenTool, RefreshCw, Save, Square, Volume2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookMarked, CheckCircle2, Flame, Mic, PenTool, RefreshCw, Save, Square, Volume2 } from 'lucide-react';
 import { api } from '../api';
 import { getPracticeStreak, recordPracticeActivity } from '../utils/practiceStreak';
 
@@ -147,7 +147,8 @@ export default function PracticeLab({
   onLogSaved,
   standalone = false,
   initialTab = 'speaking',
-  onBack
+  onBack,
+  onOpenVocabPage
 }) {
   const HeadingTag = standalone ? 'h1' : 'h2';
   const [tab, setTab] = useState(() => {
@@ -813,6 +814,79 @@ export default function PracticeLab({
 
         {tab === 'vocab' && (
           <div>
+            {!standalone ? (
+              /* Home Page Compact Preview: Show ONLY 1 Vocabulary Flip Card + View More Button */
+              <div style={{ maxWidth: 460, margin: '0 auto' }}>
+                {sortedVocabList.slice(0, 1).map((v) => {
+                  const isFlipped = Boolean(flipped[v.word]);
+                  const isMastered = masteredWords.includes(v.word);
+                  return (
+                    <div
+                      key={v.word}
+                      className={`flip-card ${isFlipped ? 'flipped' : ''}`}
+                      onClick={() => setFlipped((prev) => ({ ...prev, [v.word]: !prev[v.word] }))}
+                    >
+                      <div className="flip-card-inner">
+                        <div className="flip-card-front">
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <span className="badge badge-navy">{v.pos}</span>
+                            {isMastered && (
+                              <span className="badge badge-emerald">
+                                <CheckCircle2 size={12} /> Mastered
+                              </span>
+                            )}
+                          </div>
+                          <div>
+                            <h3 style={{ margin: '0 0 4px', fontSize: '1.6rem' }}>{v.word}</h3>
+                            <div style={{ color: 'var(--amber-hover)', fontWeight: 600, fontSize: '0.9rem' }}>{v.phonetic}</div>
+                          </div>
+                          <div style={{ fontSize: '0.8rem', color: 'var(--slate)' }}>Tap card to reveal meaning →</div>
+                        </div>
+
+                        <div className="flip-card-back">
+                          <div>
+                            <div style={{ fontSize: '0.82rem', color: 'var(--amber)', fontWeight: 700, marginBottom: 6 }}>
+                              {v.word} {v.phonetic ? `(${v.phonetic})` : ''}
+                            </div>
+                            <p style={{ margin: '0 0 10px', fontSize: '0.9rem' }}>{v.meaning}</p>
+                            {v.example && (
+                              <p style={{ margin: 0, fontSize: '0.82rem', color: '#CBD5E1', fontStyle: 'italic' }}>
+                                “{v.example}”
+                              </p>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            className={`btn btn-sm ${isMastered ? 'btn-primary' : 'btn-outline'}`}
+                            onClick={(e) => handleMasterToggle(v.word, e)}
+                          >
+                            <CheckCircle2 size={14} /> {isMastered ? 'Mastered' : 'Mark as Mastered'}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                <div style={{ textAlign: 'center', marginTop: 18 }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => {
+                      if (onOpenVocabPage) {
+                        onOpenVocabPage();
+                      } else {
+                        window.location.href = '/practice?tab=vocab';
+                      }
+                    }}
+                  >
+                    <span>View More Vocabulary ({sortedVocabList.length})</span>
+                    <ArrowRight size={16} />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
               <span style={{ color: 'var(--slate)', fontSize: '0.92rem' }}>
                 Click any card to flip for meaning & example. Mastered: <strong>{masteredWords.length}/{activeVocabList.length}</strong>
@@ -967,6 +1041,8 @@ export default function PracticeLab({
                   Next
                 </button>
               </div>
+            )}
+              </>
             )}
           </div>
         )}

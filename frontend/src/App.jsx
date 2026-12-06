@@ -613,6 +613,10 @@ export default function App() {
               onMasteredChange={() => loadUserData()}
               onRequireAuth={() => setAuthOpen(true)}
               onLogSaved={() => loadUserData()}
+              onOpenVocabPage={() => {
+                setPracticeTab('vocab');
+                handleNavigate('/practice');
+              }}
             />
             <BlogSection
               copy={copy}
