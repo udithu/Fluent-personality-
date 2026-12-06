@@ -385,7 +385,7 @@ export default function AdminPanel({
                   width: 52,
                   height: 52,
                   borderRadius: 14,
-                  background: 'var(--navy)',
+                  background: '#0B2545',
                   color: 'var(--amber)',
                   display: 'grid',
                   placeItems: 'center',

@@ -757,19 +757,24 @@ export default function App() {
 
       {toast && (
         <div
+          role="status"
+          aria-live="polite"
           style={{
             position: 'fixed',
             bottom: 20,
             right: 20,
-            zIndex: 90,
-            background: 'var(--navy)',
-            color: '#fff',
-            padding: '12px 18px',
+            zIndex: 120,
+            maxWidth: 'min(420px, calc(100vw - 32px))',
+            background: '#07172E',
+            color: '#F8FAFC',
+            padding: '13px 18px',
             borderRadius: 12,
-            boxShadow: 'var(--shadow-lg)',
-            borderLeft: '4px solid var(--amber)',
+            boxShadow: '0 14px 36px rgba(0, 0, 0, 0.45)',
+            border: '1px solid rgba(245, 158, 11, 0.5)',
+            borderLeft: '4px solid #F59E0B',
             fontWeight: 600,
-            fontSize: '0.9rem'
+            fontSize: '0.9rem',
+            lineHeight: 1.45
           }}
         >
           {toast}

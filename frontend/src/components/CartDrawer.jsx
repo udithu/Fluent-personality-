@@ -235,7 +235,7 @@ export default function CartDrawer({
             </div>
 
             {emailInfo && (
-              <div style={{ background: '#ECFDF5', color: '#065F46', padding: 10, borderRadius: 10, fontSize: '0.82rem', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left' }}>
+              <div style={{ background: 'rgba(16, 185, 129, 0.14)', color: 'var(--emerald)', border: '1px solid rgba(16, 185, 129, 0.35)', padding: 10, borderRadius: 10, fontSize: '0.82rem', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left' }}>
                 <Mail size={16} style={{ flexShrink: 0 }} />
                 <span>
                   Confirmation email triggered to <strong>{emailInfo.to}</strong> ({emailInfo.mode === 'smtp_sent' ? 'Sent via SMTP' : 'Logged'}).
