@@ -526,7 +526,6 @@ export default function App() {
         return (
           <>
             <Hero copy={copy} settings={settings} onNavigate={handleNavigate} />
-            <AnonymousComplaintSection copy={copy} onOpenComplaint={() => handleNavigate('/complaint')} />
             <SpeakingPartnerBanner copy={copy} onOpen={() => handleNavigate('/speaking-partner')} />
             <GhostChatBanner copy={copy} onOpenChat={() => handleNavigate('/chat')} />
             <ChallengesSection leaderboard={challengeLeaderboard} copy={copy} onShowMore={() => handleNavigate('/challenges-leaderboard')} />
@@ -546,6 +545,7 @@ export default function App() {
               paymentGateway={settings.payment_gateway}
               loading={publicLoading}
             />
+            <AnonymousComplaintSection copy={copy} onOpenComplaint={() => handleNavigate('/complaint')} />
             <MentorsSection copy={copy} mentors={mentors} />
             <ShowcaseSection copy={copy} videos={videos} photos={gallery} loading={publicLoading} />
             <ReviewsSection
