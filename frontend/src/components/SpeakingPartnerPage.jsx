@@ -2,17 +2,21 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
+  Calendar,
   CheckCircle2,
+  CreditCard,
   Download,
   Lock,
   Mic,
   MicOff,
-  PlusCircle,
+  RotateCcw,
   Send,
+  Settings,
+  ShieldCheck,
   Sparkles,
   Volume2,
   VolumeX,
-  Wallet
+  X
 } from 'lucide-react';
 import { api } from '../api';
 
@@ -20,7 +24,7 @@ const CATEGORIES = [
   'Daily Routine',
   'Job & Interview',
   'Public & Social',
-  'Topic / Debate',
+  'Topic & Debate',
   'Vocabulary Practice'
 ];
 
@@ -28,25 +32,64 @@ const LEVELS = [
   {
     id: 'Beginner',
     title: 'Beginner',
-    desc: 'Simple short English, gentle correction, slow & clear speaking flow.'
+    desc: 'Simple short English, gentle correction, slow & clear flow.'
   },
   {
     id: 'Intermediate',
     title: 'Intermediate',
-    desc: 'Everyday natural English with clear grammar & phrasing improvements.'
+    desc: 'Everyday natural English with grammar & phrasing polish.'
   },
   {
     id: 'Pro',
     title: 'Pro',
-    desc: 'Fluent, expressive English with idiom & executive phrasing feedback.'
+    desc: 'Fluent, expressive English with idiom & natural phrasing tips.'
   }
 ];
 
-const VOICE_OPTIONS = [
-  { code: 'en-IN', label: 'Indian English (en-IN) — Default' },
-  { code: 'en-US', label: 'US English (en-US)' },
-  { code: 'en-GB', label: 'UK English (en-GB)' }
+const VOICE_PROFILES = [
+  { id: 'in_male', label: 'Male Partner (Indian)', lang: 'en-IN', gender: 'male', rate: 0.95, pitch: 0.93 },
+  { id: 'in_female', label: 'Female Partner (Indian)', lang: 'en-IN', gender: 'female', rate: 0.95, pitch: 1.0 },
+  { id: 'intl_male', label: 'Male Partner (US/UK)', lang: 'en-US', gender: 'male', rate: 0.96, pitch: 0.94 },
+  { id: 'intl_female', label: 'Female Partner (US/UK)', lang: 'en-US', gender: 'female', rate: 0.96, pitch: 1.0 }
 ];
+
+function selectBestVoice(voices = [], profileId = 'in_male') {
+  if (!Array.isArray(voices) || voices.length === 0) return null;
+  const byName = (patterns) =>
+    voices.find((v) => patterns.some((re) => re.test(`${v.name} ${v.lang}`)));
+
+  if (profileId === 'in_male') {
+    return (
+      byName([/prabhat/i, /rishi/i, /ravi/i, /en[-_]in.*male/i, /india.*male/i]) ||
+      byName([/google uk english male/i, /microsoft (guy|ryan|andrew|george|daniel)/i]) ||
+      byName([/en[-_]in/i, /india/i]) ||
+      voices.find((v) => /^en/i.test(v.lang)) ||
+      null
+    );
+  }
+  if (profileId === 'in_female') {
+    return (
+      byName([/neerja/i, /heera/i, /en[-_]in.*female/i, /india.*female/i, /google.*india/i]) ||
+      byName([/en[-_]in/i, /india/i]) ||
+      voices.find((v) => /^en/i.test(v.lang)) ||
+      null
+    );
+  }
+  if (profileId === 'intl_male') {
+    return (
+      byName([/microsoft (guy|ryan|andrew|christopher|george|daniel)/i, /google (us|uk) english male/i, /alex/i, /daniel/i, /male/i]) ||
+      voices.find((v) => /^en[-_](us|gb)/i.test(v.lang)) ||
+      voices.find((v) => /^en/i.test(v.lang)) ||
+      null
+    );
+  }
+  return (
+    byName([/microsoft (aria|jenny|sonia|libby|zira|samantha)/i, /google (us|uk) english female/i, /samantha/i, /victoria/i]) ||
+    voices.find((v) => /^en[-_](us|gb)/i.test(v.lang)) ||
+    voices.find((v) => /^en/i.test(v.lang)) ||
+    null
+  );
+}
 
 export default function SpeakingPartnerPage({
   copy = {},
@@ -55,13 +98,19 @@ export default function SpeakingPartnerPage({
   onNavigate,
   onShowToast
 }) {
-  const [selectedLevel, setSelectedLevel] = useState(null); // null -> prompt on entry
+  // Entry onboarding modal: user chooses Level + Category first
+  const [setupComplete, setSetupComplete] = useState(false);
+  const [selectedLevel, setSelectedLevel] = useState('Intermediate');
   const [category, setCategory] = useState('Daily Routine');
   const [styleMode, setStyleMode] = useState('standard'); // standard | casual
-  const [voiceLang, setVoiceLang] = useState('en-IN'); // Default Indian English (en-IN)
-  const [autoSpeak, setAutoSpeak] = useState(true);
+  const [voiceProfileId, setVoiceProfileId] = useState('in_male'); // Default: Natural Indian Male Partner
+  const [muted, setMuted] = useState(false);
   const [voicesList, setVoicesList] = useState([]);
 
+  // Settings drawer
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  // Backend status & chat
   const [statusData, setStatusData] = useState(null);
   const [messages, setMessages] = useState([]);
   const [loadingStatus, setLoadingStatus] = useState(true);
@@ -74,14 +123,12 @@ export default function SpeakingPartnerPage({
   const [micError, setMicError] = useState('');
   const [sending, setSending] = useState(false);
   const [chatError, setChatError] = useState('');
-  const [paywallPrompt, setPaywallPrompt] = useState(false);
 
-  // Wallet Recharge Modal
-  const [walletModalOpen, setWalletModalOpen] = useState(false);
-  const [walletTransactions, setWalletTransactions] = useState([]);
-  const [rechargeAmount, setRechargeAmount] = useState(199);
-  const [recharging, setRecharging] = useState(false);
-  const [unlocking, setUnlocking] = useState(false);
+  // 6-Month Subscription Popup (Existing Payment Gateway — NO Wallet)
+  const [subPopupOpen, setSubPopupOpen] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [pendingSandboxOrder, setPendingSandboxOrder] = useState(null);
+  const [payError, setPayError] = useState('');
 
   const recognitionRef = useRef(null);
   const silenceTimerRef = useRef(null);
@@ -90,20 +137,26 @@ export default function SpeakingPartnerPage({
   const sendingRef = useRef(false);
   const chatEndRef = useRef(null);
 
-  // Refs for latest settings inside speech callbacks
-  const latestMetaRef = useRef({ category, styleMode, level: selectedLevel || 'Intermediate', voiceLang, autoSpeak, user });
+  const latestMetaRef = useRef({
+    category,
+    styleMode,
+    level: selectedLevel,
+    voiceProfileId,
+    muted,
+    user
+  });
   useEffect(() => {
     latestMetaRef.current = {
       category,
       styleMode,
-      level: selectedLevel || 'Intermediate',
-      voiceLang,
-      autoSpeak,
+      level: selectedLevel,
+      voiceProfileId,
+      muted,
       user
     };
-  }, [category, styleMode, selectedLevel, voiceLang, autoSpeak, user]);
+  }, [category, styleMode, selectedLevel, voiceProfileId, muted, user]);
 
-  // Load speechSynthesis voices (ensuring en-IN is detected when loaded asynchronously)
+  // Load TTS voices reliably (including async onvoiceschanged)
   useEffect(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return undefined;
     const syncVoices = () => {
@@ -145,13 +198,10 @@ export default function SpeakingPartnerPage({
       if (Array.isArray(data.history)) {
         setMessages(data.history);
       }
-      if (data.settings?.unlock_price) {
-        setRechargeAmount(Number(data.settings.unlock_price));
-      }
-      if (data.usage && !data.usage.has_active_access) {
-        setPaywallPrompt(true);
+      if (data.usage && !data.usage.has_active_access && !data.settings?.is_free_enabled) {
+        setSubPopupOpen(true);
       } else {
-        setPaywallPrompt(false);
+        setSubPopupOpen(false);
       }
     } catch (err) {
       setChatError(err.message || 'Failed to load AI Speaking Partner.');
@@ -162,38 +212,29 @@ export default function SpeakingPartnerPage({
 
   useEffect(() => {
     loadStatus();
-    return () => {
-      stopHandsFreeMic();
-    };
+    return () => stopHandsFreeMic();
   }, [user?.id]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [messages.length, sending]);
 
-  const speakText = (text, langOverride = null, onFinished = null) => {
-    if (!text || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+  const speakText = (text, onFinished = null) => {
+    if (!text || latestMetaRef.current.muted || typeof window === 'undefined' || !('speechSynthesis' in window)) {
       if (onFinished) onFinished();
       return;
     }
     try {
       window.speechSynthesis.cancel();
+      const profile = VOICE_PROFILES.find((p) => p.id === latestMetaRef.current.voiceProfileId) || VOICE_PROFILES[0];
       const utter = new SpeechSynthesisUtterance(text);
-      const { voiceLang: curLang, level: curLevel, styleMode: curStyle } = latestMetaRef.current;
-      const targetLang = langOverride || curLang || 'en-IN';
-      utter.lang = targetLang;
-      utter.rate = curLevel === 'Beginner' ? 0.88 : curStyle === 'casual' || curLevel === 'Pro' ? 1.02 : 0.96;
+      utter.lang = profile.lang;
+      utter.rate = latestMetaRef.current.level === 'Beginner' ? 0.88 : profile.rate;
+      utter.pitch = profile.pitch;
 
       const available = window.speechSynthesis.getVoices() || voicesList || [];
-      const exact = available.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase());
-      const indianFallback =
-        targetLang === 'en-IN'
-          ? available.find((v) => /en[-_]in/i.test(v.lang) || /india/i.test(v.name))
-          : null;
-      const englishFallback = available.find((v) => v.lang.toLowerCase().startsWith('en'));
-      if (exact) utter.voice = exact;
-      else if (indianFallback) utter.voice = indianFallback;
-      else if (englishFallback) utter.voice = englishFallback;
+      const chosen = selectBestVoice(available, profile.id);
+      if (chosen) utter.voice = chosen;
 
       utter.onstart = () => setIsAiSpeaking(true);
       utter.onend = () => {
@@ -229,7 +270,8 @@ export default function SpeakingPartnerPage({
       } catch {}
 
       const recognition = new SpeechRecognition();
-      recognition.lang = latestMetaRef.current.voiceLang || 'en-IN';
+      const profile = VOICE_PROFILES.find((p) => p.id === latestMetaRef.current.voiceProfileId) || VOICE_PROFILES[0];
+      recognition.lang = profile.lang || 'en-IN';
       recognition.interimResults = true;
       recognition.continuous = true;
 
@@ -256,7 +298,6 @@ export default function SpeakingPartnerPage({
         setLiveTranscript(combined);
         setInputText(combined);
 
-        // Auto-Send after ~1.5 seconds of silence
         clearSilenceTimer();
         if (combined.length >= 2) {
           silenceTimerRef.current = setTimeout(() => {
@@ -265,7 +306,7 @@ export default function SpeakingPartnerPage({
               try {
                 recognition.stop();
               } catch {}
-              handleSend(toSend, true);
+              handleSend(toSend);
             }
           }, 1500);
         }
@@ -279,7 +320,6 @@ export default function SpeakingPartnerPage({
           setHandsFreeActive(false);
           setMicError('Microphone permission was denied. Allow mic access in browser settings or type below.');
         } else if (event.error === 'no-speech') {
-          // In hands-free mode, quietly restart listening if still active
           if (handsFreeRef.current && !sendingRef.current) {
             setTimeout(() => startRecognitionCycle(), 400);
           }
@@ -290,11 +330,10 @@ export default function SpeakingPartnerPage({
 
       recognition.onend = () => {
         setIsListening(false);
-        // If user stopped speaking naturally and we have text not yet sent, send it; otherwise keep loop alive
         const leftover = capturedSpeechRef.current.trim();
         if (handsFreeRef.current && !sendingRef.current && !silenceTimerRef.current) {
           if (leftover.length >= 2) {
-            handleSend(leftover, true);
+            handleSend(leftover);
           } else {
             setTimeout(() => {
               if (handsFreeRef.current && !sendingRef.current) startRecognitionCycle();
@@ -327,13 +366,11 @@ export default function SpeakingPartnerPage({
     startRecognitionCycle();
   };
 
-  const handleSend = async (textOverride = null, fromHandsFree = false) => {
+  const handleSend = async (textOverride = null) => {
     const clean = String(textOverride !== null ? textOverride : inputText).trim();
     if (!clean || sendingRef.current) return;
 
-    const { user: curUser, category: curCat, styleMode: curStyle, level: curLevel, autoSpeak: curAutoSpeak } =
-      latestMetaRef.current;
-
+    const { user: curUser, category: curCat, styleMode: curStyle, level: curLevel } = latestMetaRef.current;
     if (!curUser) {
       if (onRequireAuth) onRequireAuth();
       return;
@@ -370,16 +407,15 @@ export default function SpeakingPartnerPage({
       setStatusData((prev) => ({
         ...(prev || {}),
         usage: res.usage,
-        settings: res.settings,
-        wallet_balance: res.wallet_balance
+        settings: res.settings
       }));
       setInputText('');
       setLiveTranscript('');
 
-      const lockedNow = Boolean(res.usage && !res.usage.has_active_access);
-      setPaywallPrompt(lockedNow);
+      const lockedNow = Boolean(res.usage && !res.usage.has_active_access && !res.settings?.is_free_enabled);
       if (lockedNow) {
         stopHandsFreeMic();
+        setSubPopupOpen(true);
       }
 
       const restartLoopIfActive = () => {
@@ -390,18 +426,14 @@ export default function SpeakingPartnerPage({
         }
       };
 
-      if (curAutoSpeak || fromHandsFree) {
-        const spoken = res.has_error
-          ? `Say it like this: ${res.say_like_this}. ${res.ai_reply}`
-          : res.ai_reply;
-        speakText(spoken, null, restartLoopIfActive);
-      } else {
-        restartLoopIfActive();
-      }
+      const spoken = res.has_error
+        ? `Say it like this: ${res.say_like_this}. ${res.ai_reply}`
+        : res.ai_reply;
+      speakText(spoken, restartLoopIfActive);
     } catch (err) {
-      if (err.message?.toLowerCase().includes('free trial') || err.message?.toLowerCase().includes('unlock')) {
-        setPaywallPrompt(true);
+      if (err.message?.toLowerCase().includes('free trial') || err.message?.toLowerCase().includes('expired') || err.message?.toLowerCase().includes('6 months')) {
         stopHandsFreeMic();
+        setSubPopupOpen(true);
       }
       setChatError(err.message || 'Could not send message.');
     } finally {
@@ -410,99 +442,122 @@ export default function SpeakingPartnerPage({
     }
   };
 
-  const handleUnlockWithWallet = async () => {
+  // Direct Payment Gateway Checkout for 6-Month Subscription (NO Wallet)
+  const finalizeSubscription = async (verifyPayload) => {
+    const res = await api.verifySpeakingPartnerPayment(verifyPayload);
+    setPendingSandboxOrder(null);
+    setSubPopupOpen(false);
+    setStatusData((prev) => ({ ...(prev || {}), usage: res.usage }));
+    if (onShowToast) onShowToast(res.message || '6-Month Plan Activated!');
+  };
+
+  const handlePaySixMonths = async () => {
     if (!user) {
       if (onRequireAuth) onRequireAuth();
       return;
     }
-    setUnlocking(true);
-    setChatError('');
+    setPayError('');
+    setPaying(true);
     try {
-      const res = await api.unlockSpeakingPartner();
-      setStatusData((prev) => ({
-        ...(prev || {}),
-        usage: res.usage,
-        wallet_balance: res.wallet_balance
-      }));
-      setPaywallPrompt(false);
-      if (onShowToast) onShowToast(res.message || 'Unlocked! Enjoy unlimited AI Speaking Partner access.');
-    } catch (err) {
-      if (err.message?.toLowerCase().includes('insufficient')) {
-        setWalletModalOpen(true);
-        loadWalletHistory();
+      const gwOrder = await api.createSpeakingPartnerOrder();
+
+      if (gwOrder.gatewayMode === 'free') {
+        await finalizeSubscription({ gatewayMode: 'free' });
+        return;
       }
-      setChatError(err.message || 'Unable to unlock.');
-    } finally {
-      setUnlocking(false);
-    }
-  };
 
-  const loadWalletHistory = async () => {
-    if (!user) return;
-    try {
-      const res = await api.getWallet();
-      setWalletTransactions(res.transactions || []);
-      setStatusData((prev) => ({ ...(prev || {}), wallet_balance: res.wallet_balance }));
-    } catch {}
-  };
+      if (gwOrder.gatewayMode === 'razorpay_live') {
+        if (!window.Razorpay) {
+          await new Promise((resolve) => {
+            const script = document.createElement('script');
+            script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+            script.async = true;
+            script.onload = resolve;
+            script.onerror = resolve;
+            document.body.appendChild(script);
+          });
+        }
+        if (!window.Razorpay) {
+          throw new Error('Could not load Razorpay Checkout. Please check your internet connection.');
+        }
 
-  const handleOpenWalletModal = () => {
-    if (!user) {
-      if (onRequireAuth) onRequireAuth();
-      return;
-    }
-    setWalletModalOpen(true);
-    loadWalletHistory();
-  };
+        const rzp = new window.Razorpay({
+          key: gwOrder.keyId,
+          amount: gwOrder.amountPaise,
+          currency: gwOrder.currency || 'INR',
+          name: 'Fluent Personality',
+          description: 'AI English Speaking Partner — 6-Month Plan',
+          order_id: gwOrder.orderId,
+          prefill: { name: user.name, email: user.email, contact: user.phone || '' },
+          theme: { color: '#0B2545' },
+          handler: async (response) => {
+            try {
+              await finalizeSubscription({
+                gatewayMode: 'razorpay_live',
+                gatewayOrderId: response.razorpay_order_id,
+                gatewayPaymentId: response.razorpay_payment_id,
+                gatewaySignature: response.razorpay_signature
+              });
+            } catch (vErr) {
+              setPayError(vErr.message || 'Payment verification failed.');
+            }
+          }
+        });
+        rzp.open();
+        return;
+      }
 
-  const handleRechargeWallet = async (e) => {
-    e.preventDefault();
-    setRecharging(true);
-    try {
-      const res = await api.rechargeWallet(Number(rechargeAmount));
-      setStatusData((prev) => ({ ...(prev || {}), wallet_balance: res.wallet_balance }));
-      if (onShowToast) onShowToast(res.message || `₹${rechargeAmount} added to your Wallet!`);
-      await loadWalletHistory();
+      // Sandbox / Custom Redirect Gateway confirmation step
+      setPendingSandboxOrder(gwOrder);
     } catch (err) {
-      if (onShowToast) onShowToast(err.message || 'Wallet recharge failed.');
+      setPayError(err.message || 'Could not start payment.');
     } finally {
-      setRecharging(false);
+      setPaying(false);
+    }
+  };
+
+  const handleClearSession = async () => {
+    if (!window.confirm('Start a fresh conversation? (Your free trial / subscription status stays unchanged.)')) return;
+    try {
+      if (user) await api.clearSpeakingPartnerHistory();
+      setMessages([]);
+      setSettingsOpen(false);
+      if (onShowToast) onShowToast('Started a fresh speaking session!');
+    } catch (err) {
+      if (onShowToast) onShowToast(err.message || 'Could not clear session.');
     }
   };
 
   const handleExportNotes = () => {
     const today = new Date().toLocaleString('en-IN');
-    const activeLvl = selectedLevel || 'Intermediate';
     const lines = [
       '====================================================',
       'FLUENT PERSONALITY — AI SPEAKING PARTNER PRACTICE NOTES',
       '====================================================',
       `Date: ${today}`,
-      `Level: ${activeLvl}`,
-      `Active Category: ${category}`,
-      `Style Mode: ${styleMode === 'casual' ? 'Casual Spoken & Accent Style' : 'Standard / Normal English'}`,
+      `Level: ${selectedLevel}`,
+      `Category: ${category}`,
+      `Style Mode: ${styleMode === 'casual' ? 'Casual / Accent Style' : 'Normal English'}`,
       `Total Turns: ${messages.length}`,
       '====================================================',
       ''
     ];
-
     if (messages.length === 0) {
-      lines.push('No conversation messages yet. Start practicing to export your notes!');
+      lines.push('No conversation messages yet.');
     } else {
       messages.forEach((m, idx) => {
-        lines.push(`--- Turn #${idx + 1} (${m.level || activeLvl} | ${m.category || category} | ${m.style_mode === 'casual' ? 'Casual' : 'Standard'}) ---`);
+        lines.push(`--- Turn #${idx + 1} (${m.level || selectedLevel} | ${m.category || category}) ---`);
         lines.push(`You Said: ${m.user_text}`);
         if (m.has_error) {
           lines.push(`Say It Like This: ${m.say_like_this}`);
-          if (m.correction_reason) lines.push(`Grammar / Flow Tip: ${m.correction_reason}`);
+          if (m.correction_reason) lines.push(`Tip: ${m.correction_reason}`);
         } else {
-          lines.push('Correction: Great! Your phrasing was natural and accurate.');
+          lines.push('Correction: Natural and accurate!');
         }
         lines.push(`AI Coach Reply: ${m.ai_reply}`);
         lines.push('');
       });
     }
-
     const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -515,211 +570,86 @@ export default function SpeakingPartnerPage({
     if (onShowToast) onShowToast('Practice notes exported (.txt)!');
   };
 
-  const settings = statusData?.settings || {
-    is_free_enabled: false,
-    free_trial_limit: 5,
-    unlock_price: 199
-  };
-  const unlockPrice = Number(settings.unlock_price || settings.session_price || 199);
+  const settings = statusData?.settings || { is_free_enabled: false, free_trial_limit: 5, unlock_price: 199 };
+  const planPrice = Number(settings.unlock_price || 199);
   const usage = statusData?.usage;
-  const walletBalance = Number(statusData?.wallet_balance ?? user?.wallet_balance ?? 0);
-  const needsBalance = walletBalance < unlockPrice;
-  const activeLevel = selectedLevel || 'Intermediate';
 
-  const renderStatusPill = () => {
-    if (settings.is_free_enabled) {
-      return (
-        <span className="badge badge-emerald" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-          <Sparkles size={13} /> Unlimited Free Mode ON
-        </span>
-      );
+  const getSubscriptionSummary = () => {
+    if (settings.is_free_enabled) return 'Unlimited Free Mode (Enabled by Admin)';
+    if (!user) return `Free Trial: ${settings.free_trial_limit} turns included`;
+    if (usage?.subscription_active && usage?.valid_till_label) {
+      return `Active Plan: Valid till ${usage.valid_till_label}`;
     }
-    if (!user) {
-      return (
-        <span className="badge badge-amber">
-          One-Time Free Trial: {settings.free_trial_limit} messages included
-        </span>
-      );
-    }
-    if (usage?.is_unlocked || usage?.access_type === 'unlocked') {
-      return (
-        <span className="badge badge-emerald" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-          <CheckCircle2 size={13} /> Full Unlimited Access Unlocked
-        </span>
-      );
+    if (usage?.subscription_expired && usage?.valid_till_label) {
+      return `Plan Expired on ${usage.valid_till_label} — Renew 6 Months`;
     }
     if (usage?.access_type === 'free_trial') {
-      return (
-        <span className="badge badge-amber">
-          Free Trial: {usage.free_messages_remaining} message{usage.free_messages_remaining === 1 ? '' : 's'} left
-        </span>
-      );
+      return `Free Trial: ${usage.free_messages_remaining} turn${usage.free_messages_remaining === 1 ? '' : 's'} left`;
     }
-    return (
-      <span className="badge" style={{ background: 'rgba(239,68,68,0.14)', color: '#B91C1C' }}>
-        <Lock size={12} /> Free Trial Used — Unlock for ₹{unlockPrice}
-      </span>
-    );
+    return `Free Trial Used — Unlock 6 Months (₹${planPrice})`;
   };
 
   return (
-    <section className="section" id="ai-speaking-partner">
-      <div className="container" style={{ maxWidth: 1020 }}>
-        {/* Top Header */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'flex-start',
-            flexWrap: 'wrap',
-            gap: 14,
-            marginBottom: 20
-          }}
-        >
-          <div>
-            <div className="section-eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Sparkles size={13} color="#F59E0B" /> {copy.spEyebrow || 'AI Spoken English Coach'}
-            </div>
-            <h1 className="section-title" style={{ marginBottom: 6 }}>
-              {copy.spTitle || 'AI English Speaking Partner'}
-            </h1>
-            <p className="section-desc" style={{ marginBottom: 0 }}>
-              {copy.spDesc ||
-                'Speak hands-free with instant "Say It Like This" corrections, Indian English voice output, and level-based coaching.'}
-            </p>
-          </div>
-
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <button type="button" className="btn btn-outline btn-sm" onClick={() => onNavigate('/')}>
-              <ArrowLeft size={15} /> {copy.backToHomeLabel || 'Back to Home'}
-            </button>
-            <button type="button" className="btn btn-outline btn-sm" onClick={handleExportNotes}>
-              <Download size={15} /> Export Practice Notes (.txt)
-            </button>
-          </div>
-        </div>
-
-        {/* Immediate Level Selection Prompt on Entry */}
-        {!selectedLevel && (
-          <div
-            className="card"
-            role="region"
-            aria-label="Choose Your Speaking Level"
-            style={{
-              marginBottom: 22,
-              padding: '24px 22px',
-              border: '2px solid #F59E0B',
-              background: 'var(--white)'
-            }}
-          >
-            <div style={{ textAlign: 'center', marginBottom: 18 }}>
-              <span className="badge badge-amber" style={{ marginBottom: 8 }}>Step 1 — Choose Your Level</span>
-              <h2 style={{ margin: '0 0 6px', fontSize: '1.38rem', color: 'var(--navy)' }}>
-                Select Your English Speaking Level to Begin
-              </h2>
-              <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--slate)' }}>
-                Your AI Speaking Partner instantly adapts its vocabulary, pace, and correction style to your level.
-              </p>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 14 }}>
-              {LEVELS.map((lvl) => (
-                <button
-                  key={lvl.id}
-                  type="button"
-                  onClick={() => setSelectedLevel(lvl.id)}
-                  style={{
-                    textAlign: 'left',
-                    padding: 18,
-                    borderRadius: 14,
-                    border: '1.5px solid var(--border)',
-                    background: 'var(--cream)',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 6
-                  }}
-                >
-                  <strong style={{ fontSize: '1.08rem', color: 'var(--navy)' }}>{lvl.title}</strong>
-                  <span style={{ fontSize: '0.84rem', color: 'var(--slate)', lineHeight: 1.5 }}>{lvl.desc}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Status + Wallet Strip */}
-        <div
-          className="card"
-          style={{
-            padding: '14px 18px',
-            marginBottom: 18,
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: 12,
-            borderLeft: '4px solid #F59E0B'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            {renderStatusPill()}
-            {!settings.is_free_enabled && !usage?.is_unlocked && (
-              <span style={{ fontSize: '0.84rem', color: 'var(--slate)' }}>
-                One-time unlock: <strong>₹{unlockPrice}</strong> (no repeated recharges)
-              </span>
-            )}
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            {user ? (
-              <>
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    fontWeight: 800,
-                    fontSize: '0.9rem',
-                    color: 'var(--navy)'
-                  }}
-                >
-                  <Wallet size={16} color="#F59E0B" /> Wallet: ₹{walletBalance.toFixed(2)}
-                </span>
-                <button type="button" className="btn btn-primary btn-sm" onClick={handleOpenWalletModal}>
-                  <PlusCircle size={14} /> Recharge Wallet
-                </button>
-              </>
-            ) : (
-              <button type="button" className="btn btn-primary btn-sm" onClick={onRequireAuth}>
-                Sign In to Start Free Trial
+    <section className="section" id="ai-speaking-partner" style={{ paddingTop: 20, paddingBottom: 32 }}>
+      <div className="container" style={{ maxWidth: 960 }}>
+        {/* ENTRY ONBOARDING MODAL: Level + Category First */}
+        {!setupComplete ? (
+          <div className="card" style={{ padding: 'clamp(20px, 4vw, 32px)', border: '2px solid #F59E0B' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 16 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <img
+                  src="/favicon.png"
+                  alt="Fluent Personality"
+                  style={{ width: 34, height: 34, borderRadius: 8, objectFit: 'contain' }}
+                />
+                <span className="badge badge-amber">AI English Speaking Partner</span>
+              </div>
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => onNavigate('/')}>
+                <ArrowLeft size={14} /> Home
               </button>
-            )}
-          </div>
-        </div>
+            </div>
 
-        {/* Controls Card: Level, Category, Style Mode, Voice TTS */}
-        <div className="card" style={{ padding: 18, marginBottom: 18, display: 'grid', gap: 14 }}>
-          {/* Level + Category Row */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 14 }}>
-            <div>
-              <div className="label" style={{ marginBottom: 6 }}>1. Speaking Level</div>
-              <div className="filter-pills" style={{ margin: 0 }}>
-                {LEVELS.map((lvl) => (
-                  <button
-                    key={lvl.id}
-                    type="button"
-                    className={`filter-pill ${activeLevel === lvl.id ? 'active' : ''}`}
-                    onClick={() => setSelectedLevel(lvl.id)}
-                  >
-                    {lvl.title}
-                  </button>
-                ))}
+            <h1 style={{ margin: '0 0 6px', fontSize: 'clamp(1.4rem, 3vw, 1.9rem)', color: 'var(--navy)' }}>
+              Choose Your Level & Practice Topic
+            </h1>
+            <p style={{ margin: '0 0 22px', fontSize: '0.92rem', color: 'var(--slate)' }}>
+              Pick your speaking level and category so your AI partner adapts its tone, difficulty, and questions immediately.
+            </p>
+
+            {/* 1. Level Selection */}
+            <div style={{ marginBottom: 22 }}>
+              <div className="label" style={{ marginBottom: 8 }}>1. Your Level</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: 12 }}>
+                {LEVELS.map((lvl) => {
+                  const active = selectedLevel === lvl.id;
+                  return (
+                    <button
+                      key={lvl.id}
+                      type="button"
+                      onClick={() => setSelectedLevel(lvl.id)}
+                      style={{
+                        textAlign: 'left',
+                        padding: 16,
+                        borderRadius: 14,
+                        border: active ? '2px solid #F59E0B' : '1.5px solid var(--border)',
+                        background: active ? 'rgba(245, 158, 11, 0.12)' : 'var(--cream)',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 5
+                      }}
+                    >
+                      <strong style={{ fontSize: '1.05rem', color: 'var(--navy)' }}>{lvl.title}</strong>
+                      <span style={{ fontSize: '0.82rem', color: 'var(--slate)', lineHeight: 1.45 }}>{lvl.desc}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            <div>
-              <div className="label" style={{ marginBottom: 6 }}>2. Practice Category</div>
+            {/* 2. Category Selection */}
+            <div style={{ marginBottom: 24 }}>
+              <div className="label" style={{ marginBottom: 8 }}>2. Practice Category</div>
               <div className="filter-pills" style={{ margin: 0 }}>
                 {CATEGORIES.map((cat) => (
                   <button
@@ -733,393 +663,556 @@ export default function SpeakingPartnerPage({
                 ))}
               </div>
             </div>
-          </div>
 
-          {/* Style Mode + Voice Accent Row */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 14 }}>
-            <div>
-              <div className="label" style={{ marginBottom: 6 }}>3. Style Mode</div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                <button
-                  type="button"
-                  className={`btn btn-sm ${styleMode === 'standard' ? 'btn-primary' : 'btn-outline'}`}
-                  onClick={() => setStyleMode('standard')}
-                  style={{ justifyContent: 'center' }}
-                >
-                  Standard English
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn-sm ${styleMode === 'casual' ? 'btn-primary' : 'btn-outline'}`}
-                  onClick={() => setStyleMode('casual')}
-                  style={{ justifyContent: 'center' }}
-                >
-                  Casual & Accent
-                </button>
-              </div>
-              <div style={{ fontSize: '0.76rem', color: 'var(--slate)', marginTop: 5 }}>
-                {styleMode === 'casual'
-                  ? 'Teaches natural spoken reductions like "gonna", "wanna", "gotta", "kinda", "lemme".'
-                  : 'Teaches clean, grammatically complete, formal & neutral English.'}
-              </div>
-            </div>
-
-            <div>
-              <div className="label" style={{ marginBottom: 6 }}>4. AI Voice Output (Default: Indian English en-IN)</div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                <select
-                  className="input"
-                  style={{ flex: '1 1 180px', padding: '8px 10px', fontSize: '0.86rem' }}
-                  value={voiceLang}
-                  onChange={(e) => setVoiceLang(e.target.value)}
-                  aria-label="Select AI voice accent"
-                >
-                  {VOICE_OPTIONS.map((v) => (
-                    <option key={v.code} value={v.code}>
-                      {v.label}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  className={`btn btn-sm ${autoSpeak ? 'btn-primary' : 'btn-outline'}`}
-                  onClick={() => {
-                    if (autoSpeak) window.speechSynthesis?.cancel();
-                    setAutoSpeak((v) => !v);
-                  }}
-                >
-                  {autoSpeak ? <Volume2 size={15} /> : <VolumeX size={15} />}
-                  <span>{autoSpeak ? 'Auto-Speak ON' : 'Auto-Speak OFF'}</span>
-                </button>
-              </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+              <span style={{ fontSize: '0.82rem', color: 'var(--slate)' }}>
+                {getSubscriptionSummary()}
+              </span>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setSetupComplete(true)}
+              >
+                <Mic size={16} /> Start Practicing ({selectedLevel} • {category})
+              </button>
             </div>
           </div>
-        </div>
-
-        {/* Conversation Chat Area */}
-        <div
-          className="card"
-          style={{
-            padding: 0,
-            overflow: 'hidden',
-            display: 'flex',
-            flexDirection: 'column',
-            minHeight: 420
-          }}
-        >
-          {/* Transcript Feed */}
+        ) : (
+          /* CLEAN, DISTRACTION-FREE MAIN SCREEN */
           <div
+            className="card"
             style={{
-              padding: 20,
-              flex: 1,
-              maxHeight: 500,
-              overflowY: 'auto',
+              padding: 0,
+              overflow: 'hidden',
               display: 'flex',
               flexDirection: 'column',
-              gap: 16,
-              background: 'var(--cream)'
+              minHeight: '72vh',
+              border: '1.5px solid var(--border)'
             }}
           >
-            {loadingStatus ? (
-              <div style={{ textAlign: 'center', color: 'var(--slate)', padding: 36 }}>
-                Loading your AI Speaking Partner...
-              </div>
-            ) : messages.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '36px 16px', color: 'var(--slate)' }}>
-                <Mic size={34} color="#F59E0B" style={{ marginBottom: 10 }} />
-                <h3 style={{ margin: '0 0 6px', color: 'var(--navy)' }}>
-                  Ready to Practice {category} ({activeLevel})!
-                </h3>
-                <p style={{ margin: '0 auto', maxWidth: 500, fontSize: '0.9rem', lineHeight: 1.6 }}>
-                  Turn <strong>Hands-Free Mic ON</strong> to speak naturally — your sentence auto-sends after a 1.5s pause, AI replies in Indian English voice, and listening restarts automatically!
-                </p>
-              </div>
-            ) : (
-              messages.map((m) => (
-                <div key={m.id} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {/* User Bubble */}
-                  <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                    <div
-                      style={{
-                        maxWidth: '82%',
-                        padding: '12px 16px',
-                        borderRadius: '16px 16px 4px 16px',
-                        background: '#0B2545',
-                        color: '#FFFFFF',
-                        fontSize: '0.94rem',
-                        lineHeight: 1.55
-                      }}
-                    >
-                      <div style={{ fontSize: '0.7rem', color: '#FDE68A', fontWeight: 700, marginBottom: 4 }}>
-                        You said • {m.level || activeLevel} • {m.category} ({m.style_mode === 'casual' ? 'Casual' : 'Standard'})
-                      </div>
-                      <div>{m.user_text}</div>
-                    </div>
-                  </div>
-
-                  {/* AI Correction-First Bubble */}
-                  <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
-                    <div
-                      style={{
-                        maxWidth: '88%',
-                        borderRadius: '16px 16px 16px 4px',
-                        background: 'var(--white)',
-                        border: '1px solid var(--border)',
-                        overflow: 'hidden',
-                        boxShadow: 'var(--shadow-sm)'
-                      }}
-                    >
-                      {m.has_error && (
-                        <div
-                          style={{
-                            padding: '12px 16px',
-                            background: 'rgba(245, 158, 11, 0.14)',
-                            borderBottom: '1px solid rgba(245, 158, 11, 0.4)'
-                          }}
-                        >
-                          <div
-                            style={{
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'center',
-                              gap: 8,
-                              marginBottom: 4
-                            }}
-                          >
-                            <span
-                              style={{
-                                fontSize: '0.74rem',
-                                fontWeight: 800,
-                                textTransform: 'uppercase',
-                                letterSpacing: '0.05em',
-                                color: '#B45309'
-                              }}
-                            >
-                              Say it like this
-                            </span>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              style={{ padding: '2px 6px', fontSize: '0.74rem' }}
-                              onClick={() => speakText(m.say_like_this)}
-                              title="Listen to corrected phrase"
-                            >
-                              <Volume2 size={13} /> Listen
-                            </button>
-                          </div>
-                          <div style={{ fontWeight: 800, fontSize: '0.98rem', color: 'var(--navy)', marginBottom: 4 }}>
-                            “{m.say_like_this}”
-                          </div>
-                          {m.correction_reason && (
-                            <div style={{ fontSize: '0.82rem', color: 'var(--slate)', lineHeight: 1.45 }}>
-                              💡 {m.correction_reason}
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      <div style={{ padding: '12px 16px' }}>
-                        <div
-                          style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            gap: 8,
-                            marginBottom: 4
-                          }}
-                        >
-                          <span style={{ fontSize: '0.74rem', fontWeight: 800, color: 'var(--emerald)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                            {!m.has_error && <CheckCircle2 size={13} />} AI Speaking Partner
-                          </span>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            style={{ padding: '2px 6px', fontSize: '0.74rem' }}
-                            onClick={() => speakText(m.ai_reply)}
-                            title="Listen to AI reply"
-                          >
-                            <Volume2 size={13} /> Speak
-                          </button>
-                        </div>
-                        <div style={{ fontSize: '0.94rem', color: 'var(--navy)', lineHeight: 1.6 }}>
-                          {m.ai_reply}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-
-            {sending && (
-              <div style={{ fontSize: '0.86rem', color: 'var(--slate)', fontStyle: 'italic' }}>
-                AI Speaking Partner is reviewing your sentence and replying...
-              </div>
-            )}
-            <div ref={chatEndRef} />
-          </div>
-
-          {/* ₹199 One-Time Unlock Paywall Banner when Strict Free Trial Exhausted */}
-          {user && paywallPrompt && !settings.is_free_enabled && !usage?.is_unlocked && (
+            {/* CLEAN TOP BAR: Style Mode + Voice Output + Mute/Unmute + Settings (⚙️) */}
             <div
               style={{
-                padding: '16px 20px',
-                background: 'linear-gradient(135deg, #0B2545 0%, #163A63 100%)',
+                padding: '12px 16px',
+                background: '#0B2545',
                 color: '#FFFFFF',
-                borderTop: '2px solid #F59E0B',
+                borderBottom: '2px solid #F59E0B',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 flexWrap: 'wrap',
-                gap: 12
+                gap: 10
               }}
             >
-              <div>
-                <div style={{ fontWeight: 800, fontSize: '0.98rem', color: '#FDE68A', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Lock size={16} /> One-Time Free Trial Complete — Unlock Full Access for ₹{unlockPrice}
-                </div>
-                <div style={{ fontSize: '0.84rem', color: '#E2E8F0', marginTop: 3 }}>
-                  Pay ₹{unlockPrice} once from your Website Wallet to unlock unlimited AI Speaking Partner access automatically (no repeated recharges). Wallet Balance: <strong>₹{walletBalance.toFixed(2)}</strong>
+              {/* Left: Brand mini + Style Mode Toggle */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <img
+                  src="/favicon.png"
+                  alt="FP"
+                  style={{ width: 28, height: 28, borderRadius: 6, background: '#FFFFFF', padding: 2 }}
+                />
+                <div
+                  role="group"
+                  aria-label="English Style Mode"
+                  style={{
+                    display: 'inline-flex',
+                    background: 'rgba(255,255,255,0.1)',
+                    borderRadius: 999,
+                    padding: 3,
+                    gap: 2
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setStyleMode('standard')}
+                    style={{
+                      border: 'none',
+                      borderRadius: 999,
+                      padding: '5px 12px',
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      background: styleMode === 'standard' ? '#F59E0B' : 'transparent',
+                      color: styleMode === 'standard' ? '#0B2545' : '#E2E8F0'
+                    }}
+                  >
+                    Normal English
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStyleMode('casual')}
+                    style={{
+                      border: 'none',
+                      borderRadius: 999,
+                      padding: '5px 12px',
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      background: styleMode === 'casual' ? '#F59E0B' : 'transparent',
+                      color: styleMode === 'casual' ? '#0B2545' : '#E2E8F0'
+                    }}
+                  >
+                    Casual / Accent
+                  </button>
                 </div>
               </div>
 
-              {needsBalance ? (
-                <button type="button" className="btn btn-primary btn-sm" onClick={handleOpenWalletModal}>
-                  <Wallet size={15} /> Insufficient Wallet Balance — Recharge ₹{unlockPrice}
-                </button>
-              ) : (
+              {/* Right: Voice Selector + Mute/Unmute + Settings Gear */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <select
+                  value={voiceProfileId}
+                  onChange={(e) => setVoiceProfileId(e.target.value)}
+                  aria-label="AI Voice Output"
+                  style={{
+                    background: 'rgba(255,255,255,0.12)',
+                    color: '#FFFFFF',
+                    border: '1px solid rgba(255,255,255,0.25)',
+                    borderRadius: 8,
+                    padding: '6px 10px',
+                    fontSize: '0.8rem',
+                    fontWeight: 600,
+                    cursor: 'pointer'
+                  }}
+                >
+                  {VOICE_PROFILES.map((vp) => (
+                    <option key={vp.id} value={vp.id} style={{ color: '#0B2545' }}>
+                      {vp.label}
+                    </option>
+                  ))}
+                </select>
+
                 <button
                   type="button"
-                  className="btn btn-primary btn-sm"
-                  disabled={unlocking}
-                  onClick={handleUnlockWithWallet}
+                  onClick={() => {
+                    if (!muted) window.speechSynthesis?.cancel();
+                    setMuted((m) => !m);
+                  }}
+                  aria-label={muted ? 'Unmute AI Voice' : 'Mute AI Voice'}
+                  title={muted ? 'Unmute Voice' : 'Mute Voice'}
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 8,
+                    border: '1px solid rgba(255,255,255,0.25)',
+                    background: muted ? 'rgba(239,68,68,0.25)' : 'rgba(255,255,255,0.12)',
+                    color: '#FFFFFF',
+                    display: 'grid',
+                    placeItems: 'center',
+                    cursor: 'pointer'
+                  }}
                 >
-                  <Wallet size={15} /> {unlocking ? 'Unlocking...' : `Unlock Full Access (₹${unlockPrice})`}
+                  {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
                 </button>
-              )}
-            </div>
-          )}
 
-          {/* Live Hands-Free Status + "You said:" Speech Preview + Errors */}
-          {(handsFreeActive || liveTranscript || isListening || isAiSpeaking || micError || chatError) && (
-            <div style={{ padding: '10px 18px', borderTop: '1px solid var(--border)', background: 'var(--white)', display: 'grid', gap: 6 }}>
-              {handsFreeActive && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '0.82rem', fontWeight: 800, color: isAiSpeaking ? '#0B2545' : '#059669' }}>
-                    {isAiSpeaking
-                      ? '🔊 AI Speaking... Mic will auto-resume right after'
-                      : isListening
-                      ? '🎙️ Hands-Free Listening ON — Pause 1.5s to auto-send'
-                      : '⏳ Hands-Free Loop Active...'}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={stopHandsFreeMic}
-                    style={{ background: '#DC2626', color: '#FFFFFF', border: 'none', padding: '5px 12px' }}
-                  >
-                    <MicOff size={14} /> Stop Mic
-                  </button>
-                </div>
-              )}
-              {(isListening || liveTranscript) && (
-                <div style={{ fontSize: '0.86rem', color: 'var(--navy)' }}>
-                  <strong style={{ color: '#D97706' }}>{isListening ? 'You said (live): ' : 'You said: '}</strong>
-                  <span>{liveTranscript || 'Speak clearly into your microphone...'}</span>
-                </div>
-              )}
-              {micError && (
-                <div style={{ fontSize: '0.82rem', color: '#B91C1C', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <AlertCircle size={14} /> {micError}
-                </div>
-              )}
-              {chatError && (
-                <div style={{ fontSize: '0.82rem', color: '#B91C1C', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <AlertCircle size={14} /> {chatError}
-                </div>
-              )}
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(true)}
+                  aria-label="Open Settings"
+                  title="Settings (Level, Category, Plan Validity, Export)"
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 8,
+                    border: '1px solid rgba(245,158,11,0.55)',
+                    background: 'rgba(245,158,11,0.18)',
+                    color: '#FDE68A',
+                    display: 'grid',
+                    placeItems: 'center',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <Settings size={17} />
+                </button>
+              </div>
             </div>
-          )}
 
-          {/* Dual Input Composer: Hands-Free Mic Button + Text Fallback */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleSend();
-            }}
-            style={{
-              padding: '14px 16px',
-              borderTop: '1px solid var(--border)',
-              background: 'var(--white)',
-              display: 'flex',
-              gap: 10,
-              alignItems: 'center',
-              flexWrap: 'wrap'
-            }}
-          >
-            <button
-              type="button"
-              onClick={handleToggleHandsFree}
-              aria-label={handsFreeActive ? 'Stop Mic' : 'Start Hands-Free Mic'}
-              title={handsFreeActive ? 'Stop Hands-Free Mic' : 'Start Hands-Free Mic (auto-send on pause)'}
+            {/* Subtle Active Context Sub-Bar */}
+            <div
               style={{
-                height: 44,
-                padding: '0 14px',
-                borderRadius: 999,
-                border: handsFreeActive ? '2px solid #EF4444' : '1px solid var(--border)',
-                background: handsFreeActive ? '#DC2626' : '#0B2545',
-                color: '#FFFFFF',
-                display: 'inline-flex',
+                padding: '7px 16px',
+                background: 'var(--white)',
+                borderBottom: '1px solid var(--border)',
+                display: 'flex',
+                justifyContent: 'space-between',
                 alignItems: 'center',
-                gap: 6,
-                fontWeight: 700,
-                fontSize: '0.82rem',
-                cursor: 'pointer',
-                flexShrink: 0
+                flexWrap: 'wrap',
+                gap: 8,
+                fontSize: '0.78rem',
+                color: 'var(--slate)'
               }}
             >
-              {handsFreeActive ? <MicOff size={16} /> : <Mic size={16} color="#F59E0B" />}
-              <span>{handsFreeActive ? 'Stop Mic' : 'Hands-Free Mic'}</span>
-            </button>
+              <span>
+                <strong style={{ color: 'var(--navy)' }}>{selectedLevel}</strong> • {category}
+              </span>
+              <span style={{ fontWeight: 700, color: usage?.subscription_active || settings.is_free_enabled ? 'var(--emerald)' : 'var(--navy)' }}>
+                {getSubscriptionSummary()}
+              </span>
+            </div>
 
-            <input
-              type="text"
-              className="input"
-              style={{ flex: '1 1 200px' }}
-              placeholder={
-                user
-                  ? `Speak hands-free or type in English (${activeLevel})...`
-                  : 'Sign in to start practicing with AI Speaking Partner...'
-              }
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              disabled={sending}
-            />
-
-            <button
-              type="submit"
-              className="btn btn-primary btn-sm"
-              disabled={sending || !inputText.trim()}
-              style={{ height: 42, padding: '0 16px' }}
+            {/* CHAT AREA: Correction-First Bubbles */}
+            <div
+              style={{
+                padding: 18,
+                flex: 1,
+                maxHeight: 500,
+                overflowY: 'auto',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 16,
+                background: 'var(--cream)'
+              }}
             >
-              <Send size={15} /> {sending ? 'Sending...' : 'Send'}
-            </button>
-          </form>
-        </div>
+              {loadingStatus ? (
+                <div style={{ textAlign: 'center', color: 'var(--slate)', padding: 36 }}>
+                  Loading your AI Speaking Partner...
+                </div>
+              ) : messages.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '40px 16px', color: 'var(--slate)' }}>
+                  <Mic size={34} color="#F59E0B" style={{ marginBottom: 10 }} />
+                  <h3 style={{ margin: '0 0 6px', color: 'var(--navy)' }}>
+                    Ready! Speak or Type in English
+                  </h3>
+                  <p style={{ margin: '0 auto 14px', maxWidth: 460, fontSize: '0.9rem', lineHeight: 1.6 }}>
+                    Tap <strong>Hands-Free Mic</strong> to speak naturally (auto-sends after 1.5s pause &amp; auto-resumes after AI replies) or type below.
+                  </p>
+                  {!user && (
+                    <button type="button" className="btn btn-primary btn-sm" onClick={onRequireAuth}>
+                      Sign In to Start Free Trial
+                    </button>
+                  )}
+                </div>
+              ) : (
+                messages.map((m) => (
+                  <div key={m.id} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                      <div
+                        style={{
+                          maxWidth: '82%',
+                          padding: '11px 15px',
+                          borderRadius: '16px 16px 4px 16px',
+                          background: '#0B2545',
+                          color: '#FFFFFF',
+                          fontSize: '0.94rem',
+                          lineHeight: 1.5
+                        }}
+                      >
+                        {m.user_text}
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+                      <div
+                        style={{
+                          maxWidth: '88%',
+                          borderRadius: '16px 16px 16px 4px',
+                          background: 'var(--white)',
+                          border: '1px solid var(--border)',
+                          overflow: 'hidden',
+                          boxShadow: 'var(--shadow-sm)'
+                        }}
+                      >
+                        {m.has_error && (
+                          <div
+                            style={{
+                              padding: '11px 15px',
+                              background: 'rgba(245, 158, 11, 0.14)',
+                              borderBottom: '1px solid rgba(245, 158, 11, 0.4)'
+                            }}
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
+                              <span style={{ fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#B45309' }}>
+                                Say it like this
+                              </span>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                style={{ padding: '2px 6px', fontSize: '0.72rem' }}
+                                onClick={() => speakText(m.say_like_this)}
+                              >
+                                <Volume2 size={13} /> Listen
+                              </button>
+                            </div>
+                            <div style={{ fontWeight: 800, fontSize: '0.97rem', color: 'var(--navy)', marginBottom: 3 }}>
+                              “{m.say_like_this}”
+                            </div>
+                            {m.correction_reason && (
+                              <div style={{ fontSize: '0.82rem', color: 'var(--slate)' }}>
+                                💡 {m.correction_reason}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        <div style={{ padding: '11px 15px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                            <span style={{ fontSize: '0.73rem', fontWeight: 800, color: 'var(--emerald)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                              {!m.has_error && <CheckCircle2 size={13} />} AI Speaking Partner
+                            </span>
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              style={{ padding: '2px 6px', fontSize: '0.72rem' }}
+                              onClick={() => speakText(m.ai_reply)}
+                            >
+                              <Volume2 size={13} /> Speak
+                            </button>
+                          </div>
+                          <div style={{ fontSize: '0.94rem', color: 'var(--navy)', lineHeight: 1.6 }}>
+                            {m.ai_reply}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+
+              {sending && (
+                <div style={{ fontSize: '0.85rem', color: 'var(--slate)', fontStyle: 'italic' }}>
+                  AI Speaking Partner is replying...
+                </div>
+              )}
+              <div ref={chatEndRef} />
+            </div>
+
+            {/* Live Hands-Free Status + Errors */}
+            {(handsFreeActive || liveTranscript || isListening || isAiSpeaking || micError || chatError) && (
+              <div style={{ padding: '9px 16px', borderTop: '1px solid var(--border)', background: 'var(--white)', display: 'grid', gap: 5 }}>
+                {handsFreeActive && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '0.8rem', fontWeight: 800, color: isAiSpeaking ? 'var(--navy)' : '#059669' }}>
+                      {isAiSpeaking
+                        ? '🔊 AI Speaking... Mic will auto-resume'
+                        : isListening
+                        ? '🎙️ Hands-Free ON — Pause 1.5s to auto-send'
+                        : '⏳ Hands-Free Active...'}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={stopHandsFreeMic}
+                      style={{ background: '#DC2626', color: '#FFFFFF', border: 'none', padding: '4px 10px' }}
+                    >
+                      <MicOff size={13} /> Stop Mic
+                    </button>
+                  </div>
+                )}
+                {(isListening || liveTranscript) && (
+                  <div style={{ fontSize: '0.85rem', color: 'var(--navy)' }}>
+                    <strong style={{ color: '#D97706' }}>You said: </strong>
+                    <span>{liveTranscript || 'Listening...'}</span>
+                  </div>
+                )}
+                {micError && (
+                  <div style={{ fontSize: '0.8rem', color: '#B91C1C', display: 'flex', alignItems: 'center', gap: 5 }}>
+                    <AlertCircle size={14} /> {micError}
+                  </div>
+                )}
+                {chatError && (
+                  <div style={{ fontSize: '0.8rem', color: '#B91C1C', display: 'flex', alignItems: 'center', gap: 5 }}>
+                    <AlertCircle size={14} /> {chatError}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* BOTTOM COMPOSER: Hands-Free Mic + Text Fallback */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleSend();
+              }}
+              style={{
+                padding: '12px 14px',
+                borderTop: '1px solid var(--border)',
+                background: 'var(--white)',
+                display: 'flex',
+                gap: 8,
+                alignItems: 'center',
+                flexWrap: 'wrap'
+              }}
+            >
+              <button
+                type="button"
+                onClick={handleToggleHandsFree}
+                aria-label={handsFreeActive ? 'Stop Mic' : 'Start Hands-Free Mic'}
+                style={{
+                  height: 44,
+                  padding: '0 14px',
+                  borderRadius: 999,
+                  border: handsFreeActive ? '2px solid #EF4444' : '1px solid var(--border)',
+                  background: handsFreeActive ? '#DC2626' : '#0B2545',
+                  color: '#FFFFFF',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  fontWeight: 700,
+                  fontSize: '0.82rem',
+                  cursor: 'pointer',
+                  flexShrink: 0
+                }}
+              >
+                {handsFreeActive ? <MicOff size={16} /> : <Mic size={16} color="#F59E0B" />}
+                <span>{handsFreeActive ? 'Stop Mic' : 'Hands-Free Mic'}</span>
+              </button>
+
+              <input
+                type="text"
+                className="input"
+                style={{ flex: '1 1 190px' }}
+                placeholder={user ? 'Speak hands-free or type here...' : 'Sign in to start practicing...'}
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value)}
+                disabled={sending}
+              />
+
+              <button
+                type="submit"
+                className="btn btn-primary btn-sm"
+                disabled={sending || !inputText.trim()}
+                style={{ height: 42, padding: '0 16px' }}
+              >
+                <Send size={15} /> {sending ? '...' : 'Send'}
+              </button>
+            </form>
+          </div>
+        )}
       </div>
 
-      {/* Website Wallet Recharge & History Modal */}
-      {walletModalOpen && (
+      {/* SETTINGS (⚙️) DRAWER / MODAL */}
+      {settingsOpen && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Website Wallet Recharge"
-          onClick={() => setWalletModalOpen(false)}
+          aria-label="AI Speaking Partner Settings"
+          onClick={() => setSettingsOpen(false)}
           style={{
             position: 'fixed',
             inset: 0,
-            zIndex: 2000,
-            background: 'rgba(7, 17, 32, 0.78)',
+            zIndex: 2100,
+            background: 'rgba(7, 17, 32, 0.72)',
+            display: 'flex',
+            justifyContent: 'flex-end'
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: 380,
+              height: '100%',
+              background: 'var(--white)',
+              padding: 22,
+              overflowY: 'auto',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 18,
+              boxShadow: '-8px 0 32px rgba(0,0,0,0.35)'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Settings size={18} color="#F59E0B" /> Practice Settings
+              </h3>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSettingsOpen(false)}>
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Subscription Status & Expiry Date */}
+            <div
+              style={{
+                padding: 14,
+                borderRadius: 12,
+                background: 'var(--cream)',
+                border: '1px solid var(--border)',
+                display: 'grid',
+                gap: 6
+              }}
+            >
+              <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--slate)', textTransform: 'uppercase' }}>
+                Subscription Status
+              </div>
+              <div style={{ fontWeight: 800, color: 'var(--navy)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Calendar size={15} color="#F59E0B" /> {getSubscriptionSummary()}
+              </div>
+              {!settings.is_free_enabled && !usage?.subscription_active && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  style={{ marginTop: 6 }}
+                  onClick={() => {
+                    setSettingsOpen(false);
+                    setSubPopupOpen(true);
+                  }}
+                >
+                  <CreditCard size={14} /> Unlock 6 Months (₹{planPrice})
+                </button>
+              )}
+            </div>
+
+            {/* Change Level */}
+            <div>
+              <div className="label" style={{ marginBottom: 8 }}>Change Level</div>
+              <div className="filter-pills" style={{ margin: 0 }}>
+                {LEVELS.map((lvl) => (
+                  <button
+                    key={lvl.id}
+                    type="button"
+                    className={`filter-pill ${selectedLevel === lvl.id ? 'active' : ''}`}
+                    onClick={() => setSelectedLevel(lvl.id)}
+                  >
+                    {lvl.title}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Change Category */}
+            <div>
+              <div className="label" style={{ marginBottom: 8 }}>Change Category</div>
+              <div className="filter-pills" style={{ margin: 0 }}>
+                {CATEGORIES.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    className={`filter-pill ${category === cat ? 'active' : ''}`}
+                    onClick={() => setCategory(cat)}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Actions: Export + Clear/New Session + Back Home */}
+            <div style={{ display: 'grid', gap: 10, marginTop: 'auto', paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+              <button type="button" className="btn btn-outline btn-sm" onClick={handleExportNotes}>
+                <Download size={15} /> Export Practice Notes (.txt)
+              </button>
+              <button type="button" className="btn btn-outline btn-sm" onClick={handleClearSession}>
+                <RotateCcw size={15} /> Clear / New Session
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => onNavigate('/')}>
+                <ArrowLeft size={15} /> Back to Home
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 6-MONTH SUBSCRIPTION POPUP (EXISTING PAYMENT GATEWAY — NO WALLET) */}
+      {subPopupOpen && !settings.is_free_enabled && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="6-Month AI Speaking Partner Plan"
+          onClick={() => setSubPopupOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 2200,
+            background: 'rgba(7, 17, 32, 0.82)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -1129,93 +1222,95 @@ export default function SpeakingPartnerPage({
           <div
             className="card"
             onClick={(e) => e.stopPropagation()}
-            style={{ width: '100%', maxWidth: 480, maxHeight: '90vh', overflowY: 'auto' }}
+            style={{ width: '100%', maxWidth: 460, border: '2px solid #F59E0B' }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Wallet size={19} color="#F59E0B" /> Website Wallet
-              </h3>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setWalletModalOpen(false)}>
-                Close
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <span className="badge badge-amber" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <Lock size={12} /> 6-Month Unlimited Plan
+              </span>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSubPopupOpen(false)}>
+                <X size={16} />
               </button>
             </div>
+
+            <h3 style={{ margin: '0 0 6px', fontSize: '1.35rem', color: 'var(--navy)' }}>
+              {usage?.subscription_expired
+                ? 'Renew Your 6-Month AI Speaking Partner'
+                : 'Unlock 6 Months of Unlimited Speaking'}
+            </h3>
+            <p style={{ margin: '0 0 16px', fontSize: '0.88rem', color: 'var(--slate)', lineHeight: 1.55 }}>
+              {usage?.subscription_expired
+                ? `Your previous 6-month plan expired on ${usage.valid_till_label}. Renew now for 6 more months of unlimited hands-free practice.`
+                : 'Your free trial turns are complete. Unlock unlimited hands-free English practice, instant corrections, and natural Indian Male & Female voices for 6 full months!'}
+            </p>
 
             <div
               style={{
                 padding: 16,
-                borderRadius: 12,
+                borderRadius: 14,
                 background: 'linear-gradient(135deg, #0B2545 0%, #163A63 100%)',
                 color: '#FFFFFF',
-                marginBottom: 16
+                marginBottom: 16,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center'
               }}
             >
-              <div style={{ fontSize: '0.78rem', color: '#CBD5E1' }}>Available Wallet Balance</div>
-              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#FDE68A' }}>₹{walletBalance.toFixed(2)}</div>
+              <div>
+                <div style={{ fontSize: '0.78rem', color: '#CBD5E1' }}>6-Month AI Speaking Partner Plan</div>
+                <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#FDE68A' }}>₹{planPrice}</div>
+              </div>
+              <span className="badge badge-emerald">Valid 180 Days</span>
             </div>
 
-            <form onSubmit={handleRechargeWallet} style={{ display: 'grid', gap: 12, marginBottom: 18 }}>
-              <div className="label">Quick Recharge Amount (INR ₹)</div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {[unlockPrice, 299, 499, 999].map((amt) => (
-                  <button
-                    key={amt}
-                    type="button"
-                    className={`btn btn-sm ${Number(rechargeAmount) === amt ? 'btn-primary' : 'btn-outline'}`}
-                    onClick={() => setRechargeAmount(amt)}
-                  >
-                    ₹{amt}
-                  </button>
-                ))}
+            {payError && (
+              <div style={{ padding: '10px 12px', borderRadius: 10, background: 'rgba(239,68,68,0.12)', color: '#B91C1C', fontSize: '0.84rem', marginBottom: 12 }}>
+                {payError}
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input
-                  type="number"
-                  min={10}
-                  max={10000}
-                  className="input"
-                  value={rechargeAmount}
-                  onChange={(e) => setRechargeAmount(e.target.value)}
-                  required
-                />
-                <button type="submit" className="btn btn-primary btn-sm" disabled={recharging}>
-                  {recharging ? 'Adding...' : `Add ₹${rechargeAmount}`}
+            )}
+
+            {pendingSandboxOrder ? (
+              <div style={{ padding: 14, borderRadius: 12, background: 'var(--cream)', border: '1px solid var(--border)', display: 'grid', gap: 10 }}>
+                <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--navy)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <ShieldCheck size={16} color="var(--emerald)" /> Payment Gateway Ready ({pendingSandboxOrder.provider || 'Sandbox'})
+                </div>
+                <div style={{ fontSize: '0.8rem', color: 'var(--slate)' }}>
+                  Order ID: <strong>{pendingSandboxOrder.orderId}</strong> • Amount: <strong>₹{planPrice}</strong>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={async () => {
+                    setPaying(true);
+                    try {
+                      await finalizeSubscription({
+                        gatewayMode: pendingSandboxOrder.gatewayMode || 'sandbox',
+                        gatewayOrderId: pendingSandboxOrder.orderId,
+                        gatewayPaymentId: `pay_${Date.now()}`,
+                        gatewaySignature: 'sandbox_verified'
+                      });
+                    } catch (err) {
+                      setPayError(err.message || 'Verification failed.');
+                    } finally {
+                      setPaying(false);
+                    }
+                  }}
+                  disabled={paying}
+                >
+                  {paying ? 'Activating 6-Month Plan...' : `Confirm ₹${planPrice} Payment & Unlock 6 Months`}
                 </button>
               </div>
-            </form>
-
-            <div>
-              <div className="label" style={{ marginBottom: 8 }}>Recent Wallet Transactions</div>
-              {walletTransactions.length === 0 ? (
-                <div style={{ fontSize: '0.84rem', color: 'var(--slate)' }}>No wallet transactions yet.</div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {walletTransactions.slice(0, 8).map((tx) => (
-                    <div
-                      key={tx.id}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        padding: '8px 10px',
-                        borderRadius: 10,
-                        background: 'var(--cream)',
-                        fontSize: '0.82rem'
-                      }}
-                    >
-                      <div>
-                        <div style={{ fontWeight: 700, color: 'var(--navy)' }}>{tx.description}</div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--slate)' }}>
-                          {new Date(tx.created_at).toLocaleString('en-IN')}
-                        </div>
-                      </div>
-                      <strong style={{ color: tx.type === 'credit' ? 'var(--emerald)' : '#DC2626' }}>
-                        {tx.type === 'credit' ? '+' : '-'}₹{Number(tx.amount).toFixed(2)}
-                      </strong>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ width: '100%', justifyContent: 'center' }}
+                disabled={paying}
+                onClick={handlePaySixMonths}
+              >
+                <CreditCard size={16} /> {paying ? 'Connecting Payment Gateway...' : `Pay ₹${planPrice} & Unlock 6 Months`}
+              </button>
+            )}
           </div>
         </div>
       )}

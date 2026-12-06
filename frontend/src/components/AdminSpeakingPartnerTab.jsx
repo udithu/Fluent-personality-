@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Activity, Eye, EyeOff, IndianRupee, KeyRound, Mic, Save, Sparkles, Users, Wallet } from 'lucide-react';
+import { Activity, Eye, EyeOff, IndianRupee, KeyRound, Mic, Save, Sparkles, Users, Volume2 } from 'lucide-react';
 import { api } from '../api';
 
 export default function AdminSpeakingPartnerTab({ notify, onRefreshAll }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showKey, setShowKey] = useState(false);
+  const [showTtsKey, setShowTtsKey] = useState(false);
 
   const [form, setForm] = useState({
     is_free_enabled: false,
@@ -13,23 +14,18 @@ export default function AdminSpeakingPartnerTab({ notify, onRefreshAll }) {
     unlock_price: 199,
     ai_provider: 'gemini',
     ai_model: 'gemini-2.0-flash',
-    ai_api_key: ''
+    ai_api_key: '',
+    tts_api_key: ''
   });
 
   const [analytics, setAnalytics] = useState({
     total_sessions: 0,
     total_messages: 0,
-    unlocked_users: 0,
+    active_subscribers: 0,
     active_learners_today: 0,
-    total_wallet_revenue: 0,
-    paid_unlocks: 0,
-    recent_transactions: []
+    total_subscription_revenue: 0,
+    paid_subscriptions: 0
   });
-
-  const [creditEmail, setCreditEmail] = useState('');
-  const [creditAmount, setCreditAmount] = useState(50);
-  const [creditNote, setCreditNote] = useState('Admin Wallet Top-Up');
-  const [crediting, setCrediting] = useState(false);
 
   const loadData = async () => {
     try {
@@ -38,10 +34,11 @@ export default function AdminSpeakingPartnerTab({ notify, onRefreshAll }) {
         setForm({
           is_free_enabled: Boolean(res.settings.is_free_enabled),
           free_trial_limit: Number(res.settings.free_trial_limit ?? 5),
-          unlock_price: Number(res.settings.unlock_price ?? res.settings.session_price ?? 199),
+          unlock_price: Number(res.settings.unlock_price ?? 199),
           ai_provider: res.settings.ai_provider || 'gemini',
           ai_model: res.settings.ai_model || 'gemini-2.0-flash',
-          ai_api_key: res.settings.ai_api_key || ''
+          ai_api_key: res.settings.ai_api_key || '',
+          tts_api_key: res.settings.tts_api_key || ''
         });
       }
       if (res.analytics) {
@@ -73,38 +70,19 @@ export default function AdminSpeakingPartnerTab({ notify, onRefreshAll }) {
     }
   };
 
-  const handleCreditWallet = async (e) => {
-    e.preventDefault();
-    setCrediting(true);
-    try {
-      const res = await api.adminCreditWallet({
-        email: creditEmail.trim(),
-        amount: Number(creditAmount),
-        note: creditNote.trim()
-      });
-      if (notify) notify(res.message || 'Wallet credited successfully!');
-      setCreditEmail('');
-      await loadData();
-    } catch (err) {
-      if (notify) notify(err.message || 'Failed to credit wallet.');
-    } finally {
-      setCrediting(false);
-    }
-  };
-
   if (loading) {
-    return <div className="card" style={{ padding: 28, textAlign: 'center', color: 'var(--slate)' }}>Loading AI Speaking Partner studio...</div>;
+    return <div className="card" style={{ padding: 28, textAlign: 'center', color: 'var(--slate)' }}>Loading AI Speaking Partner settings...</div>;
   }
 
   return (
     <div style={{ display: 'grid', gap: 20 }}>
       {/* Analytics KPI Strip */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 14 }}>
         <div className="card" style={{ padding: 16, borderTop: '3px solid #F59E0B' }}>
           <div style={{ fontSize: '0.78rem', color: 'var(--slate)', display: 'flex', alignItems: 'center', gap: 6 }}>
             <Activity size={14} color="#F59E0B" /> Total Sessions
           </div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--navy)', marginTop: 4 }}>
+          <div style={{ fontSize: '1.7rem', fontWeight: 800, color: 'var(--navy)', marginTop: 4 }}>
             {analytics.total_sessions}
           </div>
           <div style={{ fontSize: '0.75rem', color: 'var(--slate)' }}>{analytics.total_messages} total turns</div>
@@ -114,24 +92,24 @@ export default function AdminSpeakingPartnerTab({ notify, onRefreshAll }) {
           <div style={{ fontSize: '0.78rem', color: 'var(--slate)', display: 'flex', alignItems: 'center', gap: 6 }}>
             <Users size={14} color="var(--emerald)" /> Active Learners Today
           </div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--navy)', marginTop: 4 }}>
+          <div style={{ fontSize: '1.7rem', fontWeight: 800, color: 'var(--navy)', marginTop: 4 }}>
             {analytics.active_learners_today}
           </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--slate)' }}>Practiced today</div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--slate)' }}>{analytics.active_subscribers} active 6-month plans</div>
         </div>
 
         <div className="card" style={{ padding: 16, borderTop: '3px solid #0B2545' }}>
           <div style={{ fontSize: '0.78rem', color: 'var(--slate)', display: 'flex', alignItems: 'center', gap: 6 }}>
-            <IndianRupee size={14} color="#F59E0B" /> Total Wallet Revenue
+            <IndianRupee size={14} color="#F59E0B" /> 6-Month Plan Revenue
           </div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--navy)', marginTop: 4 }}>
-            ₹{Number(analytics.total_wallet_revenue || 0).toFixed(2)}
+          <div style={{ fontSize: '1.7rem', fontWeight: 800, color: 'var(--navy)', marginTop: 4 }}>
+            ₹{Number(analytics.total_subscription_revenue || 0).toFixed(2)}
           </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--slate)' }}>{analytics.paid_unlocks} paid unlocks</div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--slate)' }}>{analytics.paid_subscriptions} paid subscriptions</div>
         </div>
       </div>
 
-      {/* Settings Form */}
+      {/* Main Settings Form */}
       <form className="card" onSubmit={handleSave} style={{ display: 'grid', gap: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
           <div>
@@ -139,7 +117,7 @@ export default function AdminSpeakingPartnerTab({ notify, onRefreshAll }) {
               <Mic size={18} color="#F59E0B" /> AI Speaking Partner Settings
             </h3>
             <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--slate)' }}>
-              Control Master Free Mode, Free Trial limits, Wallet pricing, and AI LLM API credentials live in MySQL.
+              Connected directly to your existing website Payment Gateway (no separate wallet).
             </p>
           </div>
           <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
@@ -147,7 +125,7 @@ export default function AdminSpeakingPartnerTab({ notify, onRefreshAll }) {
           </button>
         </div>
 
-        {/* 1. Master Free Mode Toggle */}
+        {/* 1. Free Enable Toggle */}
         <div
           style={{
             padding: 16,
@@ -163,10 +141,10 @@ export default function AdminSpeakingPartnerTab({ notify, onRefreshAll }) {
         >
           <div>
             <div style={{ fontWeight: 800, color: 'var(--navy)', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Sparkles size={16} color="#F59E0B" /> Master Free Mode ({form.is_free_enabled ? 'ON — Unlimited Free' : 'OFF — Trial + Wallet Active'})
+              <Sparkles size={16} color="#F59E0B" /> Free Enable Toggle ({form.is_free_enabled ? 'ON — Unlimited Free' : 'OFF — Free Trial + 6-Month Plan'})
             </div>
             <div style={{ fontSize: '0.82rem', color: 'var(--slate)', marginTop: 3 }}>
-              When ON, all users get 100% unlimited free access without deducting Wallet balance. When OFF, Free Trial + Wallet rules apply automatically.
+              When ON, everyone gets unlimited access without any payment popup. When OFF, strict one-time free trial + 6-month plan applies.
             </div>
           </div>
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 800, cursor: 'pointer' }}>
@@ -179,22 +157,10 @@ export default function AdminSpeakingPartnerTab({ notify, onRefreshAll }) {
           </label>
         </div>
 
-        {/* 2. One-Time Free Trial & ₹199 Unlock Price */}
+        {/* 2. 6-Month Plan Price & Free Trial Limit */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
           <div>
-            <label className="label">One-Time Free Trial Allowance (Messages)</label>
-            <input
-              type="number"
-              min={0}
-              max={500}
-              className="input"
-              value={form.free_trial_limit}
-              onChange={(e) => setForm((f) => ({ ...f, free_trial_limit: Number(e.target.value) }))}
-            />
-          </div>
-
-          <div>
-            <label className="label">One-Time Full Unlock Price (INR ₹)</label>
+            <label className="label">6-Month Plan Price (INR ₹)</label>
             <input
               type="number"
               min={1}
@@ -205,10 +171,22 @@ export default function AdminSpeakingPartnerTab({ notify, onRefreshAll }) {
               onChange={(e) => setForm((f) => ({ ...f, unlock_price: Number(e.target.value) }))}
             />
           </div>
+
+          <div>
+            <label className="label">Free Trial Turns Limit (One-Time)</label>
+            <input
+              type="number"
+              min={0}
+              max={500}
+              className="input"
+              value={form.free_trial_limit}
+              onChange={(e) => setForm((f) => ({ ...f, free_trial_limit: Number(e.target.value) }))}
+            />
+          </div>
         </div>
 
         {/* 3. AI API Key & Model Config */}
-        <div style={{ padding: 14, borderRadius: 12, background: 'var(--cream)', border: '1px solid var(--border)', display: 'grid', gap: 10 }}>
+        <div style={{ padding: 14, borderRadius: 12, background: 'var(--cream)', border: '1px solid var(--border)', display: 'grid', gap: 12 }}>
           <div style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--navy)', display: 'flex', alignItems: 'center', gap: 6 }}>
             <KeyRound size={15} color="#F59E0B" /> AI Model & API Key Config (.env fallback supported)
           </div>
@@ -240,102 +218,42 @@ export default function AdminSpeakingPartnerTab({ notify, onRefreshAll }) {
               />
             </div>
             <div>
-              <label className="label">API Key (Stored in MySQL)</label>
+              <label className="label">AI API Key</label>
               <div style={{ display: 'flex', gap: 6 }}>
                 <input
                   type={showKey ? 'text' : 'password'}
                   className="input"
                   value={form.ai_api_key}
                   onChange={(e) => setForm((f) => ({ ...f, ai_api_key: e.target.value }))}
-                  placeholder="Paste Gemini / OpenAI API Key (optional)"
+                  placeholder="Paste Gemini / OpenAI API Key"
                 />
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
-                  onClick={() => setShowKey((v) => !v)}
-                  title={showKey ? 'Hide key' : 'Show key'}
-                >
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => setShowKey((v) => !v)}>
                   {showKey ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
               </div>
             </div>
           </div>
+
+          {/* Optional Cloud TTS Hook for future studio-grade voices */}
+          <div>
+            <label className="label" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <Volume2 size={13} color="#F59E0B" /> Optional Cloud TTS API Key (Google Cloud / OpenAI TTS Hook)
+            </label>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <input
+                type={showTtsKey ? 'text' : 'password'}
+                className="input"
+                value={form.tts_api_key}
+                onChange={(e) => setForm((f) => ({ ...f, tts_api_key: e.target.value }))}
+                placeholder="Optional — leave blank to use built-in natural browser voices"
+              />
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => setShowTtsKey((v) => !v)}>
+                {showTtsKey ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
+            </div>
+          </div>
         </div>
       </form>
-
-      {/* Admin Quick Wallet Credit + Recent Wallet Transactions */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 20 }}>
-        <form className="card" onSubmit={handleCreditWallet} style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
-          <h4 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Wallet size={17} color="#F59E0B" /> Credit Learner Wallet
-          </h4>
-          <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--slate)' }}>
-            Manually top-up a student&apos;s Website Wallet balance by email (recorded in wallet transaction logs).
-          </p>
-          <input
-            type="email"
-            className="input"
-            required
-            placeholder="Student email address"
-            value={creditEmail}
-            onChange={(e) => setCreditEmail(e.target.value)}
-          />
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            <input
-              type="number"
-              min={1}
-              max={50000}
-              className="input"
-              required
-              placeholder="Amount ₹"
-              value={creditAmount}
-              onChange={(e) => setCreditAmount(e.target.value)}
-            />
-            <input
-              className="input"
-              placeholder="Note / Reference"
-              value={creditNote}
-              onChange={(e) => setCreditNote(e.target.value)}
-            />
-          </div>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={crediting}>
-            {crediting ? 'Crediting...' : `Credit ₹${creditAmount} to Wallet`}
-          </button>
-        </form>
-
-        <div className="card">
-          <h4 style={{ marginTop: 0, marginBottom: 10 }}>Recent Wallet Activity ({analytics.recent_transactions.length})</h4>
-          {analytics.recent_transactions.length === 0 ? (
-            <div style={{ fontSize: '0.84rem', color: 'var(--slate)' }}>No wallet transactions recorded yet.</div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 280, overflowY: 'auto' }}>
-              {analytics.recent_transactions.map((tx) => (
-                <div
-                  key={tx.id}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: 8,
-                    padding: '8px 10px',
-                    borderRadius: 10,
-                    background: 'var(--cream)',
-                    fontSize: '0.82rem'
-                  }}
-                >
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, color: 'var(--navy)' }}>{tx.user_name || tx.user_email || `User #${tx.user_id}`}</div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--slate)' }}>{tx.description}</div>
-                  </div>
-                  <strong style={{ color: tx.type === 'credit' ? 'var(--emerald)' : '#DC2626', flexShrink: 0 }}>
-                    {tx.type === 'credit' ? '+' : '-'}₹{Number(tx.amount).toFixed(2)}
-                  </strong>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
     </div>
   );
 }

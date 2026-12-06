@@ -220,14 +220,13 @@ export const api = {
   getSpeakingPartnerStatus: () => request('/speaking-partner/status'),
   sendSpeakingPartnerMessage: (payload) =>
     request('/speaking-partner/chat', { method: 'POST', body: JSON.stringify(payload) }),
-  unlockSpeakingPartner: () =>
-    request('/speaking-partner/unlock', { method: 'POST' }),
-  getWallet: () => request('/speaking-partner/wallet'),
-  rechargeWallet: (amount) =>
-    request('/speaking-partner/wallet/recharge', { method: 'POST', body: JSON.stringify({ amount }) }),
+  clearSpeakingPartnerHistory: () =>
+    request('/speaking-partner/history', { method: 'DELETE' }),
+  createSpeakingPartnerOrder: () =>
+    request('/speaking-partner/subscribe/create-order', { method: 'POST' }),
+  verifySpeakingPartnerPayment: (payload) =>
+    request('/speaking-partner/subscribe/verify', { method: 'POST', body: JSON.stringify(payload) }),
   getAdminSpeakingPartnerSettings: () => request('/admin/speaking-partner/admin/settings'),
   updateAdminSpeakingPartnerSettings: (payload) =>
-    request('/admin/speaking-partner/admin/settings', { method: 'PUT', body: JSON.stringify(payload) }),
-  adminCreditWallet: (payload) =>
-    request('/admin/speaking-partner/admin/wallet-credit', { method: 'POST', body: JSON.stringify(payload) })
+    request('/admin/speaking-partner/admin/settings', { method: 'PUT', body: JSON.stringify(payload) })
 };
