@@ -406,6 +406,7 @@ export default function App() {
           activeSlug={activeSlug}
           onOpenArticle={(post) => handleNavigate(`/blog/${encodeURIComponent(post.slug || post.id)}`)}
           onBackToBlog={() => handleNavigate('/blog')}
+          onBack={() => handleNavigate('/')}
           onActiveArticleChange={setActiveBlogArticle}
           standalone={true}
         />
