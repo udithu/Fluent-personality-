@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import * as XLSX from 'xlsx';
 import {
   Trophy, Plus, Edit3, Trash2, Upload, Download, Check, X, Calendar,
   Users, Eye, EyeOff, Save, Image as ImageIcon, CheckSquare, Square
@@ -288,6 +287,7 @@ export default function AdminChallengesTab({ onRefreshAll, notify }) {
     if (!file) return;
     setImporting(true);
     try {
+      const XLSX = await import('xlsx');
       const buffer = await file.arrayBuffer();
       const wb = XLSX.read(buffer, { type: 'array' });
       const firstSheet = wb.Sheets[wb.SheetNames[0]];

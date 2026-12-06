@@ -905,7 +905,7 @@ a,
   font-weight: 600;
   font-size: 0.88rem;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .filter-pill.active, .filter-pill:hover {
@@ -4464,6 +4464,7 @@ a,
   #mentors,
   #showcase,
   #reviews-preview,
+  #lab,
   #blog,
   #quiz,
   #contact {
@@ -4560,5 +4561,14 @@ a,
   .pl-mode-card:hover,
   .floating-whatsapp-btn:hover {
     transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
