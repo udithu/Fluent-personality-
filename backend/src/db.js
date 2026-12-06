@@ -490,7 +490,8 @@ export async function initDb() {
     ['speaking_partner_usage', 'trial_started_at', 'DATETIME NULL'],
     ['speaking_partner_logs', 'level', "VARCHAR(32) NOT NULL DEFAULT 'Intermediate'"],
     ['speaking_partner_logs', 'suggestion_text', 'TEXT'],
-    ['speaking_materials', 'pdf_data', 'LONGTEXT']
+    ['speaking_materials', 'pdf_data', 'LONGTEXT'],
+    ['speaking_materials', 'category', "VARCHAR(128) NOT NULL DEFAULT 'General'"]
   ];
 
   for (const [tableName, colName, colDef] of columnMigrations) {

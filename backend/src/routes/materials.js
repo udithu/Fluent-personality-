@@ -1,6 +1,7 @@
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
+import zlib from 'zlib';
 import { queryAll, queryOne, runSql } from '../db.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
 
@@ -13,43 +14,81 @@ function ensureMaterialsDir() {
   }
 }
 
-function saveBase64Pdf(base64Str, originalName = 'material.pdf') {
+function cleanBase64Pdf(base64Str) {
+  return String(base64Str || '').replace(/^data:application\/pdf;base64,/i, '').trim();
+}
+
+// Losslessly compress uploaded PDF bytes with gzip level 9 before storing in MySQL
+function compressPdfBase64(base64Str) {
+  const cleaned = cleanBase64Pdf(base64Str);
+  const rawBuf = Buffer.from(cleaned, 'base64');
+  const gzBuf = zlib.gzipSync(rawBuf, { level: 9 });
+  const useGz = gzBuf.length < rawBuf.length;
+  const storedData = useGz ? `gz:${gzBuf.toString('base64')}` : cleaned;
+  const storedBytes = useGz ? gzBuf.length : rawBuf.length;
+  const savedPercent = rawBuf.length > 0 ? Math.max(0, Math.round(((rawBuf.length - storedBytes) / rawBuf.length) * 100)) : 0;
+  return {
+    storedData,
+    rawBuf,
+    originalBytes: rawBuf.length,
+    storedBytes,
+    savedPercent
+  };
+}
+
+function saveBase64Pdf(rawBuf, originalName = 'material.pdf') {
   ensureMaterialsDir();
-  const cleaned = String(base64Str).replace(/^data:application\/pdf;base64,/i, '');
   const safeName = String(originalName || 'material.pdf')
     .replace(/[^a-zA-Z0-9._-]/g, '_')
     .replace(/\.pdf$/i, '');
   const fileName = `${safeName}-${Date.now()}.pdf`;
   const fullPath = path.join(MATERIALS_DIR, fileName);
-  fs.writeFileSync(fullPath, Buffer.from(cleaned, 'base64'));
+  fs.writeFileSync(fullPath, rawBuf);
   return {
     pdfUrl: `/uploads/materials/${fileName}`,
     filePath: fullPath
   };
 }
 
-function cleanBase64Pdf(base64Str) {
-  return String(base64Str || '').replace(/^data:application\/pdf;base64,/i, '').trim();
-}
-
 router.get('/', async (req, res) => {
   try {
     const allMaterials = await queryAll(
-      'SELECT id, heading, description, pdf_url, file_path, created_at FROM speaking_materials ORDER BY id DESC'
+      'SELECT id, heading, description, category, pdf_url, file_path, created_at FROM speaking_materials ORDER BY id DESC'
     );
+    const categories = Array.from(
+      new Set(allMaterials.map((m) => String(m.category || 'General').trim() || 'General'))
+    ).sort((a, b) => a.localeCompare(b));
+
+    const search = String(req.query.search || '').trim().toLowerCase();
+    const category = String(req.query.category || '').trim();
+
+    let filtered = allMaterials;
+    if (category && category !== 'All') {
+      filtered = filtered.filter((m) => String(m.category || 'General').toLowerCase() === category.toLowerCase());
+    }
+    if (search) {
+      filtered = filtered.filter((m) => {
+        const hay = `${m.heading || ''} ${m.description || ''} ${m.category || ''}`.toLowerCase();
+        return hay.includes(search);
+      });
+    }
+
     const page = Math.max(1, Number(req.query.page || 1));
-    const limit = Math.max(1, Math.min(50, Number(req.query.limit || 5)));
-    const total = allMaterials.length;
+    const limit = Math.max(1, Math.min(50, Number(req.query.limit || 10)));
+    const total = filtered.length;
     const totalPages = Math.max(1, Math.ceil(total / limit));
-    const start = (page - 1) * limit;
-    const items = allMaterials.slice(start, start + limit);
+    const safePage = Math.min(page, totalPages);
+    const start = (safePage - 1) * limit;
+    const items = filtered.slice(start, start + limit);
 
     res.json({
       materials: allMaterials,
       paginated: items,
-      page,
+      categories,
+      page: safePage,
       limit,
       total,
+      totalAll: allMaterials.length,
       totalPages
     });
   } catch (err) {
@@ -58,7 +97,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-// Stream uploaded PDF directly from MySQL (survives Hostinger redeploys!)
+// Stream uploaded PDF directly from MySQL (auto-decompresses gzip, survives Hostinger redeploys!)
 router.get('/:id/file', async (req, res) => {
   try {
     const id = Number(req.params.id);
@@ -69,9 +108,13 @@ router.get('/:id/file', async (req, res) => {
     const disposition = req.query.download === '1' ? 'attachment' : 'inline';
 
     if (row.pdf_data) {
-      const buf = Buffer.from(row.pdf_data, 'base64');
+      const rawStr = String(row.pdf_data);
+      const buf = rawStr.startsWith('gz:')
+        ? zlib.gunzipSync(Buffer.from(rawStr.slice(3), 'base64'))
+        : Buffer.from(rawStr, 'base64');
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `${disposition}; filename="${safeFileName}"`);
+      res.setHeader('Cache-Control', 'public, max-age=86400');
       return res.send(buf);
     }
 
@@ -90,19 +133,27 @@ router.get('/:id/file', async (req, res) => {
 
 router.post('/', requireAuth, requireAdmin, async (req, res) => {
   try {
-    const { heading, description = '', pdf_url = '', pdf_base64 = '', file_name = '' } = req.body || {};
+    const { heading, description = '', category = 'General', pdf_url = '', pdf_base64 = '', file_name = '' } = req.body || {};
     if (!heading || !String(heading).trim()) {
       return res.status(400).json({ error: 'Heading is required.' });
     }
 
+    const cleanCategory = String(category || 'General').trim().slice(0, 120) || 'General';
     let finalUrl = String(pdf_url || '').trim();
     let finalFilePath = '';
     let pdfData = null;
+    let compression = null;
 
     if (pdf_base64 && String(pdf_base64).trim()) {
-      pdfData = cleanBase64Pdf(pdf_base64);
+      const comp = compressPdfBase64(pdf_base64);
+      pdfData = comp.storedData;
+      compression = {
+        originalBytes: comp.originalBytes,
+        storedBytes: comp.storedBytes,
+        savedPercent: comp.savedPercent
+      };
       try {
-        const saved = saveBase64Pdf(pdf_base64, file_name || heading);
+        const saved = saveBase64Pdf(comp.rawBuf, file_name || heading);
         finalFilePath = saved.filePath;
       } catch {}
     }
@@ -112,18 +163,18 @@ router.post('/', requireAuth, requireAdmin, async (req, res) => {
     }
 
     const { lastInsertRowid } = await runSql(
-      `INSERT INTO speaking_materials (heading, description, pdf_url, file_path, pdf_data)
-       VALUES (?, ?, ?, ?, ?)`,
-      [String(heading).trim(), String(description || '').trim(), finalUrl || 'pending', finalFilePath, pdfData]
+      `INSERT INTO speaking_materials (heading, description, category, pdf_url, file_path, pdf_data)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [String(heading).trim(), String(description || '').trim(), cleanCategory, finalUrl || 'pending', finalFilePath, pdfData]
     );
     if (pdfData) {
       await runSql('UPDATE speaking_materials SET pdf_url = ? WHERE id = ?', [`/api/materials/${lastInsertRowid}/file`, lastInsertRowid]);
     }
     const created = await queryOne(
-      'SELECT id, heading, description, pdf_url, file_path, created_at FROM speaking_materials WHERE id = ?',
+      'SELECT id, heading, description, category, pdf_url, file_path, created_at FROM speaking_materials WHERE id = ?',
       [lastInsertRowid]
     );
-    res.status(201).json({ material: created });
+    res.status(201).json({ material: created, compression });
   } catch (err) {
     console.error('Create speaking material error:', err);
     res.status(500).json({ error: 'Failed to create speaking material.' });
@@ -137,25 +188,35 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res) => {
     if (!existing) {
       return res.status(404).json({ error: 'Material not found.' });
     }
-    const { heading, description, pdf_url, pdf_base64, file_name } = req.body || {};
+    const { heading, description, category, pdf_url, pdf_base64, file_name } = req.body || {};
+    const nextCategory =
+      category !== undefined ? String(category || 'General').trim().slice(0, 120) || 'General' : existing.category || 'General';
     let nextUrl = pdf_url !== undefined ? String(pdf_url).trim() : existing.pdf_url;
     let nextFilePath = existing.file_path || '';
     let nextPdfData = existing.pdf_data || null;
+    let compression = null;
 
     if (pdf_base64 && String(pdf_base64).trim()) {
-      nextPdfData = cleanBase64Pdf(pdf_base64);
+      const comp = compressPdfBase64(pdf_base64);
+      nextPdfData = comp.storedData;
       nextUrl = `/api/materials/${id}/file`;
+      compression = {
+        originalBytes: comp.originalBytes,
+        storedBytes: comp.storedBytes,
+        savedPercent: comp.savedPercent
+      };
       try {
-        const saved = saveBase64Pdf(pdf_base64, file_name || heading || existing.heading);
+        const saved = saveBase64Pdf(comp.rawBuf, file_name || heading || existing.heading);
         nextFilePath = saved.filePath;
       } catch {}
     }
 
     await runSql(
-      'UPDATE speaking_materials SET heading = ?, description = ?, pdf_url = ?, file_path = ?, pdf_data = ? WHERE id = ?',
+      'UPDATE speaking_materials SET heading = ?, description = ?, category = ?, pdf_url = ?, file_path = ?, pdf_data = ? WHERE id = ?',
       [
         heading !== undefined ? String(heading).trim() : existing.heading,
         description !== undefined ? String(description).trim() : existing.description,
+        nextCategory,
         nextUrl,
         nextFilePath,
         nextPdfData,
@@ -163,10 +224,10 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res) => {
       ]
     );
     const updated = await queryOne(
-      'SELECT id, heading, description, pdf_url, file_path, created_at FROM speaking_materials WHERE id = ?',
+      'SELECT id, heading, description, category, pdf_url, file_path, created_at FROM speaking_materials WHERE id = ?',
       [id]
     );
-    res.json({ material: updated });
+    res.json({ material: updated, compression });
   } catch (err) {
     console.error('Update speaking material error:', err);
     res.status(500).json({ error: 'Failed to update speaking material.' });

@@ -46,6 +46,7 @@ export default function AdminExtraTabs({ tab, onRefreshAll, notify }) {
   const [materials, setMaterials] = useState([]);
   const [editingMatId, setEditingMatId] = useState(null);
   const [matHeading, setMatHeading] = useState('');
+  const [matCategory, setMatCategory] = useState('Daily Vocabulary');
   const [matDesc, setMatDesc] = useState('');
   const [matPdfUrl, setMatPdfUrl] = useState('');
   const [matPdfBase64, setMatPdfBase64] = useState('');
@@ -249,20 +250,26 @@ export default function AdminExtraTabs({ tab, onRefreshAll, notify }) {
     try {
       const payload = {
         heading: matHeading,
+        category: matCategory || 'General',
         description: matDesc,
         pdf_url: matPdfUrl,
         pdf_base64: matPdfBase64,
         file_name: matFileName
       };
+      let res;
       if (editingMatId) {
-        await api.updateMaterial(editingMatId, payload);
-        notify('Speaking material PDF updated.');
+        res = await api.updateMaterial(editingMatId, payload);
       } else {
-        await api.addMaterial(payload);
-        notify('Speaking material PDF added.');
+        res = await api.addMaterial(payload);
       }
+      const comp = res?.compression;
+      const compMsg = comp
+        ? ` (Compressed: ${(comp.originalBytes / 1024).toFixed(0)} KB → ${(comp.storedBytes / 1024).toFixed(0)} KB, ${comp.savedPercent}% saved)`
+        : '';
+      notify(`${editingMatId ? 'Speaking material PDF updated' : 'Speaking material PDF added'}${compMsg}.`);
       setEditingMatId(null);
       setMatHeading('');
+      setMatCategory('Daily Vocabulary');
       setMatDesc('');
       setMatPdfUrl('');
       setMatPdfBase64('');
@@ -661,13 +668,35 @@ export default function AdminExtraTabs({ tab, onRefreshAll, notify }) {
               <input className="input" required value={matHeading} onChange={(e) => setMatHeading(e.target.value)} placeholder="e.g. 50 Daily Office Conversation Phrases" />
             </div>
             <div>
+              <label className="label">Category</label>
+              <input
+                className="input"
+                value={matCategory}
+                onChange={(e) => setMatCategory(e.target.value)}
+                placeholder="e.g. Daily Vocabulary, Grammar, Interview..."
+              />
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                {['Daily Vocabulary', 'Grammar & Tenses', 'Conversation Scripts', 'Interview & Career', 'Public Speaking', 'General'].map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    className={`filter-pill ${matCategory === cat ? 'active' : ''}`}
+                    style={{ padding: '3px 9px', fontSize: '0.72rem' }}
+                    onClick={() => setMatCategory(cat)}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
               <label className="label">Description</label>
               <textarea className="input" rows={2} value={matDesc} onChange={(e) => setMatDesc(e.target.value)} placeholder="Short description of this PDF..." />
             </div>
             <div>
-              <label className="label">Upload PDF File (stored on server)</label>
+              <label className="label">Upload PDF File (auto-compressed &amp; saved in MySQL)</label>
               <input type="file" accept="application/pdf" className="input" onChange={handlePdfPick} />
-              {matFileName && <div style={{ fontSize: '0.8rem', color: 'var(--emerald)', marginTop: 4 }}>Selected: {matFileName}</div>}
+              {matFileName && <div style={{ fontSize: '0.8rem', color: 'var(--emerald)', marginTop: 4 }}>Selected: {matFileName} (will compress automatically on upload)</div>}
             </div>
             <div>
               <label className="label">Or External PDF URL</label>
@@ -684,6 +713,7 @@ export default function AdminExtraTabs({ tab, onRefreshAll, notify }) {
                   onClick={() => {
                     setEditingMatId(null);
                     setMatHeading('');
+                    setMatCategory('Daily Vocabulary');
                     setMatDesc('');
                     setMatPdfUrl('');
                     setMatPdfBase64('');
@@ -703,7 +733,10 @@ export default function AdminExtraTabs({ tab, onRefreshAll, notify }) {
             {materials.map((m) => (
               <div key={m.id} style={{ padding: 12, borderRadius: 10, border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
                 <div>
-                  <div style={{ fontWeight: 700 }}>{m.heading}</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 3 }}>
+                    <span className="badge badge-navy" style={{ fontSize: '0.7rem' }}>{m.category || 'General'}</span>
+                    <span style={{ fontWeight: 700 }}>{m.heading}</span>
+                  </div>
                   {m.description && <div style={{ fontSize: '0.84rem', color: 'var(--slate)' }}>{m.description}</div>}
                   <a href={m.pdf_url} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.8rem', color: 'var(--amber-hover)' }}>
                     {m.pdf_url}
@@ -716,6 +749,7 @@ export default function AdminExtraTabs({ tab, onRefreshAll, notify }) {
                     onClick={() => {
                       setEditingMatId(m.id);
                       setMatHeading(m.heading);
+                      setMatCategory(m.category || 'General');
                       setMatDesc(m.description || '');
                       setMatPdfUrl(m.pdf_url);
                       setMatPdfBase64('');

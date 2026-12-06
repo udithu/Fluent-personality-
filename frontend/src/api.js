@@ -146,7 +146,12 @@ export const api = {
   updateCategory: (id, payload) => request(`/admin/categories/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteCategory: (id) => request(`/admin/categories/${id}`, { method: 'DELETE' }),
 
-  getMaterials: (page = 1, limit = 5) => request(`/materials?page=${page}&limit=${limit}`),
+  getMaterials: (page = 1, limit = 10, filters = {}) => {
+    const qs = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (filters.search && String(filters.search).trim()) qs.set('search', String(filters.search).trim());
+    if (filters.category && filters.category !== 'All') qs.set('category', filters.category);
+    return request(`/materials?${qs.toString()}`);
+  },
   addMaterial: (payload) => request('/admin/materials', { method: 'POST', body: JSON.stringify(payload) }),
   updateMaterial: (id, payload) => request(`/admin/materials/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteMaterial: (id) => request(`/admin/materials/${id}`, { method: 'DELETE' }),
