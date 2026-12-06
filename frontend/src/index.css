@@ -3938,3 +3938,214 @@ a,
     font-size: 0.94rem;
   }
 }
+
+/* Leadership & Faculty — Royal Academy Executive Portrait Cards */
+.mf-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FDF8EE 100%);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  box-shadow: 0 12px 30px rgba(11, 37, 69, 0.08);
+  transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
+}
+
+[data-theme="dark"] .mf-card {
+  background: linear-gradient(180deg, #10233E 0%, #0B192C 100%);
+  border-color: rgba(245, 158, 11, 0.28);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.36);
+}
+
+.mf-card:hover {
+  transform: translateY(-5px);
+  border-color: rgba(245, 158, 11, 0.72);
+  box-shadow: 0 22px 42px rgba(11, 37, 69, 0.16);
+}
+
+.mf-banner {
+  position: relative;
+  height: 108px;
+  padding: 14px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  background: radial-gradient(circle at top center, rgba(245, 158, 11, 0.24), transparent 62%),
+    linear-gradient(135deg, #07172E 0%, #0B2545 58%, #13315C 100%);
+  border-bottom: 2px solid rgba(245, 158, 11, 0.5);
+}
+
+.mf-exp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #FEF08A 0%, #F59E0B 100%);
+  color: #07172E;
+  font-size: 0.71rem;
+  font-weight: 800;
+  box-shadow: 0 3px 10px rgba(7, 23, 46, 0.3);
+}
+
+.mf-verified-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(7, 23, 46, 0.72);
+  border: 1px solid rgba(253, 230, 138, 0.38);
+  color: #FDE68A;
+  font-size: 0.71rem;
+  font-weight: 700;
+}
+
+.mf-portrait-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: -62px;
+  position: relative;
+  z-index: 2;
+}
+
+.mf-portrait-ring {
+  width: 126px;
+  height: 126px;
+  border-radius: 50%;
+  padding: 4px;
+  background: conic-gradient(from 40deg, #FEF08A, #F59E0B, #B45309, #FDE68A, #F59E0B);
+  box-shadow: 0 10px 26px rgba(11, 37, 69, 0.28);
+  transition: transform 260ms ease;
+}
+
+.mf-card:hover .mf-portrait-ring {
+  transform: scale(1.04);
+}
+
+.mf-portrait-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  padding: 3px;
+  background: var(--white);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+[data-theme="dark"] .mf-portrait-inner {
+  background: #0F1E33;
+}
+
+.mf-portrait-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+}
+
+.mf-portrait-initials {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #07172E 0%, #13315C 100%);
+  color: #FDE68A;
+  display: grid;
+  place-items: center;
+  font-size: 2rem;
+  font-weight: 800;
+}
+
+.mf-body {
+  padding: 16px 22px 20px;
+  text-align: center;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.mf-name {
+  margin: 0 0 5px;
+  font-size: 1.35rem;
+  color: var(--navy);
+  line-height: 1.24;
+}
+
+.mf-role {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.13);
+  border: 1px solid rgba(245, 158, 11, 0.34);
+  color: #B45309;
+  font-size: 0.79rem;
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+
+[data-theme="dark"] .mf-role {
+  background: rgba(245, 158, 11, 0.18);
+  color: #FDE68A;
+}
+
+.mf-bio-box {
+  position: relative;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(11, 37, 69, 0.04);
+  border: 1px solid rgba(11, 37, 69, 0.08);
+  text-align: left;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+[data-theme="dark"] .mf-bio-box {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(148, 163, 184, 0.14);
+}
+
+.mf-quote-icon {
+  color: #F59E0B;
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+.mf-bio {
+  margin: 0;
+  font-size: 0.89rem;
+  color: var(--slate);
+  line-height: 1.6;
+}
+
+.mf-sig-footer {
+  padding: 11px 20px;
+  background: linear-gradient(135deg, #07172E 0%, #0B2545 100%);
+  border-top: 2px solid rgba(245, 158, 11, 0.45);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.mf-sig-label {
+  font-size: 0.7rem;
+  color: #CBD5E1;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.mf-sig-text {
+  color: #FDE68A !important;
+  font-size: 1.8rem !important;
+}
