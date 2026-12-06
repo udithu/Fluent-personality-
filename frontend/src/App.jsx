@@ -157,7 +157,17 @@ export default function App() {
   const [orders, setOrders] = useState([]);
   const [toast, setToast] = useState('');
   const [activeBlogArticle, setActiveBlogArticle] = useState(null);
-  const [practiceTab, setPracticeTab] = useState('speaking');
+  const [practiceTab, setPracticeTab] = useState(() => {
+    try {
+      const qTab = new URLSearchParams(window.location.search).get('tab');
+      if (['speaking', 'writing', 'vocab', 'idioms', 'phrases'].includes(qTab)) {
+        return qTab;
+      }
+    } catch {
+      // ignore
+    }
+    return '';
+  });
 
   const showToast = (msg) => {
     setToast(msg);
