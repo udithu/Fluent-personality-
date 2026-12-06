@@ -457,7 +457,7 @@ async function generateAiCoachReply({ userText, category, styleMode, level, hist
     '2. "say_like_this" (string): Exact right/natural English sentence for what the user tried to say.',
     '3. "correction_reason" (string): Short 1-line friendly explanation of why.',
     '4. "how_to_say_suggestion" (string): Brief 1-line speaking tip relevant to their sentence (empty string if not needed).',
-    '5. "ai_reply" (string): Direct, natural answer to what the user actually said + 1 short follow-up question on the SAME topic.'
+    '5. "ai_reply" (string): Direct, natural conversational answer to what the user actually said or asked + 1 short follow-up question on the SAME topic. NEVER repeat the correction or say "Your corrected sentence is..." here — talk like a real friend responding to their meaning.'
   ].join('\n');
 
   const recentTurns = (history || []).slice(-6).map((h) => `User: ${h.user_text}\nCoach: ${h.ai_reply}`).join('\n');
@@ -472,21 +472,27 @@ async function generateAiCoachReply({ userText, category, styleMode, level, hist
       const endpoint = isGroq
         ? 'https://api.groq.com/openai/v1/chat/completions'
         : 'https://api.openai.com/v1/chat/completions';
+      const rawModel = String(settings.ai_model || '').trim();
       const model = isGroq
-        ? (/^llama|^mixtral|^gemma/i.test(settings.ai_model || '') ? settings.ai_model : 'llama-3.3-70b-versatile')
-        : (/^gpt|^o1|^o3/i.test(settings.ai_model || '') ? settings.ai_model : 'gpt-4o-mini');
+        ? (/^(openai\/gpt-oss-|qwen\/|allam-)/i.test(rawModel) ? rawModel : 'openai/gpt-oss-120b')
+        : (/^gpt|^o1|^o3/i.test(rawModel) ? rawModel : 'gpt-4o-mini');
+      const payload = {
+        model,
+        temperature: 0.5,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt }
+        ]
+      };
+      if (isGroq && /gpt-oss/i.test(model)) {
+        payload.reasoning_effort = 'low';
+        payload.max_completion_tokens = 1000;
+      }
       const resp = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-        body: JSON.stringify({
-          model,
-          temperature: 0.5,
-          response_format: { type: 'json_object' },
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt }
-          ]
-        }),
+        body: JSON.stringify(payload),
         signal: AbortSignal.timeout(20000)
       });
       if (resp.status === 402 || resp.status === 429) {
@@ -559,9 +565,13 @@ async function generateAiCoachReply({ userText, category, styleMode, level, hist
     throw err;
   }
 
+  const sayLikeThis = String(parsed.say_like_this || userText).trim();
+  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const hasError = Boolean(parsed.has_error) || (Boolean(sayLikeThis) && norm(sayLikeThis) !== norm(userText));
+
   return {
-    has_error: Boolean(parsed.has_error),
-    say_like_this: String(parsed.say_like_this || userText).trim(),
+    has_error: hasError,
+    say_like_this: sayLikeThis,
     correction_reason: String(parsed.correction_reason || '').trim(),
     how_to_say_suggestion: String(
       parsed.how_to_say_suggestion || 'Speak calmly in complete thoughts and add one example to make your point clear.'
