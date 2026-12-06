@@ -24,8 +24,26 @@ const CATEGORIES = [
   'Vocabulary Practice'
 ];
 
+const LEVELS = [
+  {
+    id: 'Beginner',
+    title: 'Beginner',
+    desc: 'Simple short English, gentle correction, slow & clear speaking flow.'
+  },
+  {
+    id: 'Intermediate',
+    title: 'Intermediate',
+    desc: 'Everyday natural English with clear grammar & phrasing improvements.'
+  },
+  {
+    id: 'Pro',
+    title: 'Pro',
+    desc: 'Fluent, expressive English with idiom & executive phrasing feedback.'
+  }
+];
+
 const VOICE_OPTIONS = [
-  { code: 'en-IN', label: 'Indian English (en-IN)' },
+  { code: 'en-IN', label: 'Indian English (en-IN) — Default' },
   { code: 'en-US', label: 'US English (en-US)' },
   { code: 'en-GB', label: 'UK English (en-GB)' }
 ];
@@ -37,10 +55,12 @@ export default function SpeakingPartnerPage({
   onNavigate,
   onShowToast
 }) {
+  const [selectedLevel, setSelectedLevel] = useState(null); // null -> prompt on entry
   const [category, setCategory] = useState('Daily Routine');
   const [styleMode, setStyleMode] = useState('standard'); // standard | casual
-  const [voiceLang, setVoiceLang] = useState('en-IN');
+  const [voiceLang, setVoiceLang] = useState('en-IN'); // Default Indian English (en-IN)
   const [autoSpeak, setAutoSpeak] = useState(true);
+  const [voicesList, setVoicesList] = useState([]);
 
   const [statusData, setStatusData] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -48,7 +68,9 @@ export default function SpeakingPartnerPage({
 
   const [inputText, setInputText] = useState('');
   const [liveTranscript, setLiveTranscript] = useState('');
+  const [handsFreeActive, setHandsFreeActive] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [isAiSpeaking, setIsAiSpeaking] = useState(false);
   const [micError, setMicError] = useState('');
   const [sending, setSending] = useState(false);
   const [chatError, setChatError] = useState('');
@@ -57,12 +79,64 @@ export default function SpeakingPartnerPage({
   // Wallet Recharge Modal
   const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [walletTransactions, setWalletTransactions] = useState([]);
-  const [rechargeAmount, setRechargeAmount] = useState(49);
+  const [rechargeAmount, setRechargeAmount] = useState(199);
   const [recharging, setRecharging] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
 
   const recognitionRef = useRef(null);
+  const silenceTimerRef = useRef(null);
+  const handsFreeRef = useRef(false);
+  const capturedSpeechRef = useRef('');
+  const sendingRef = useRef(false);
   const chatEndRef = useRef(null);
+
+  // Refs for latest settings inside speech callbacks
+  const latestMetaRef = useRef({ category, styleMode, level: selectedLevel || 'Intermediate', voiceLang, autoSpeak, user });
+  useEffect(() => {
+    latestMetaRef.current = {
+      category,
+      styleMode,
+      level: selectedLevel || 'Intermediate',
+      voiceLang,
+      autoSpeak,
+      user
+    };
+  }, [category, styleMode, selectedLevel, voiceLang, autoSpeak, user]);
+
+  // Load speechSynthesis voices (ensuring en-IN is detected when loaded asynchronously)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return undefined;
+    const syncVoices = () => {
+      const list = window.speechSynthesis.getVoices() || [];
+      if (list.length > 0) setVoicesList(list);
+    };
+    syncVoices();
+    window.speechSynthesis.onvoiceschanged = syncVoices;
+    return () => {
+      window.speechSynthesis.onvoiceschanged = null;
+    };
+  }, []);
+
+  const clearSilenceTimer = () => {
+    if (silenceTimerRef.current) {
+      clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
+  };
+
+  const stopHandsFreeMic = () => {
+    handsFreeRef.current = false;
+    setHandsFreeActive(false);
+    setIsListening(false);
+    clearSilenceTimer();
+    try {
+      recognitionRef.current?.stop();
+    } catch {}
+    try {
+      window.speechSynthesis?.cancel();
+      setIsAiSpeaking(false);
+    } catch {}
+  };
 
   const loadStatus = async () => {
     try {
@@ -70,6 +144,9 @@ export default function SpeakingPartnerPage({
       setStatusData(data);
       if (Array.isArray(data.history)) {
         setMessages(data.history);
+      }
+      if (data.settings?.unlock_price) {
+        setRechargeAmount(Number(data.settings.unlock_price));
       }
       if (data.usage && !data.usage.has_active_access) {
         setPaywallPrompt(true);
@@ -86,10 +163,7 @@ export default function SpeakingPartnerPage({
   useEffect(() => {
     loadStatus();
     return () => {
-      try {
-        recognitionRef.current?.stop();
-        window.speechSynthesis?.cancel();
-      } catch {}
+      stopHandsFreeMic();
     };
   }, [user?.id]);
 
@@ -97,41 +171,186 @@ export default function SpeakingPartnerPage({
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [messages.length, sending]);
 
-  const speakText = (text, langOverride = null) => {
-    if (!text || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  const speakText = (text, langOverride = null, onFinished = null) => {
+    if (!text || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      if (onFinished) onFinished();
+      return;
+    }
     try {
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
-      const targetLang = langOverride || voiceLang;
+      const { voiceLang: curLang, level: curLevel, styleMode: curStyle } = latestMetaRef.current;
+      const targetLang = langOverride || curLang || 'en-IN';
       utter.lang = targetLang;
-      utter.rate = styleMode === 'casual' ? 1.03 : 0.96;
-      const voices = window.speechSynthesis.getVoices() || [];
-      const exact = voices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase());
-      const prefix = voices.find((v) => v.lang.toLowerCase().startsWith(targetLang.split('-')[0].toLowerCase()));
+      utter.rate = curLevel === 'Beginner' ? 0.88 : curStyle === 'casual' || curLevel === 'Pro' ? 1.02 : 0.96;
+
+      const available = window.speechSynthesis.getVoices() || voicesList || [];
+      const exact = available.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase());
+      const indianFallback =
+        targetLang === 'en-IN'
+          ? available.find((v) => /en[-_]in/i.test(v.lang) || /india/i.test(v.name))
+          : null;
+      const englishFallback = available.find((v) => v.lang.toLowerCase().startsWith('en'));
       if (exact) utter.voice = exact;
-      else if (prefix) utter.voice = prefix;
+      else if (indianFallback) utter.voice = indianFallback;
+      else if (englishFallback) utter.voice = englishFallback;
+
+      utter.onstart = () => setIsAiSpeaking(true);
+      utter.onend = () => {
+        setIsAiSpeaking(false);
+        if (onFinished) onFinished();
+      };
+      utter.onerror = () => {
+        setIsAiSpeaking(false);
+        if (onFinished) onFinished();
+      };
       window.speechSynthesis.speak(utter);
     } catch {
-      // ignore speech synthesis issues on unsupported browsers
+      setIsAiSpeaking(false);
+      if (onFinished) onFinished();
     }
   };
 
-  const handleSend = async (textOverride = null) => {
-    const clean = String(textOverride !== null ? textOverride : inputText).trim();
-    if (!clean || sending) return;
+  const startRecognitionCycle = () => {
+    if (!handsFreeRef.current || sendingRef.current) return;
+    setMicError('');
 
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      handsFreeRef.current = false;
+      setHandsFreeActive(false);
+      setMicError('Voice recognition is not supported in this browser. Please use Chrome/Edge or type below.');
+      return;
+    }
+
+    try {
+      try {
+        recognitionRef.current?.stop();
+      } catch {}
+
+      const recognition = new SpeechRecognition();
+      recognition.lang = latestMetaRef.current.voiceLang || 'en-IN';
+      recognition.interimResults = true;
+      recognition.continuous = true;
+
+      capturedSpeechRef.current = '';
+      let finalSoFar = '';
+
+      recognition.onstart = () => {
+        setIsListening(true);
+        setLiveTranscript('');
+      };
+
+      recognition.onresult = (event) => {
+        let interim = '';
+        for (let i = event.resultIndex; i < event.results.length; i += 1) {
+          const chunk = event.results[i][0]?.transcript || '';
+          if (event.results[i].isFinal) {
+            finalSoFar += (finalSoFar ? ' ' : '') + chunk;
+          } else {
+            interim += chunk;
+          }
+        }
+        const combined = (finalSoFar + (interim ? ' ' + interim : '')).trim();
+        capturedSpeechRef.current = combined;
+        setLiveTranscript(combined);
+        setInputText(combined);
+
+        // Auto-Send after ~1.5 seconds of silence
+        clearSilenceTimer();
+        if (combined.length >= 2) {
+          silenceTimerRef.current = setTimeout(() => {
+            const toSend = capturedSpeechRef.current.trim();
+            if (toSend.length >= 2 && handsFreeRef.current && !sendingRef.current) {
+              try {
+                recognition.stop();
+              } catch {}
+              handleSend(toSend, true);
+            }
+          }, 1500);
+        }
+      };
+
+      recognition.onerror = (event) => {
+        clearSilenceTimer();
+        setIsListening(false);
+        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+          handsFreeRef.current = false;
+          setHandsFreeActive(false);
+          setMicError('Microphone permission was denied. Allow mic access in browser settings or type below.');
+        } else if (event.error === 'no-speech') {
+          // In hands-free mode, quietly restart listening if still active
+          if (handsFreeRef.current && !sendingRef.current) {
+            setTimeout(() => startRecognitionCycle(), 400);
+          }
+        } else if (event.error !== 'aborted') {
+          setMicError(`Microphone note: ${event.error}. You can also type below.`);
+        }
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+        // If user stopped speaking naturally and we have text not yet sent, send it; otherwise keep loop alive
+        const leftover = capturedSpeechRef.current.trim();
+        if (handsFreeRef.current && !sendingRef.current && !silenceTimerRef.current) {
+          if (leftover.length >= 2) {
+            handleSend(leftover, true);
+          } else {
+            setTimeout(() => {
+              if (handsFreeRef.current && !sendingRef.current) startRecognitionCycle();
+            }, 400);
+          }
+        }
+      };
+
+      recognitionRef.current = recognition;
+      recognition.start();
+    } catch {
+      handsFreeRef.current = false;
+      setHandsFreeActive(false);
+      setIsListening(false);
+      setMicError('Unable to start microphone. Please check browser permissions or type below.');
+    }
+  };
+
+  const handleToggleHandsFree = () => {
+    if (handsFreeActive) {
+      stopHandsFreeMic();
+      return;
+    }
     if (!user) {
       if (onRequireAuth) onRequireAuth();
       return;
     }
+    handsFreeRef.current = true;
+    setHandsFreeActive(true);
+    startRecognitionCycle();
+  };
 
-    setChatError('');
+  const handleSend = async (textOverride = null, fromHandsFree = false) => {
+    const clean = String(textOverride !== null ? textOverride : inputText).trim();
+    if (!clean || sendingRef.current) return;
+
+    const { user: curUser, category: curCat, styleMode: curStyle, level: curLevel, autoSpeak: curAutoSpeak } =
+      latestMetaRef.current;
+
+    if (!curUser) {
+      if (onRequireAuth) onRequireAuth();
+      return;
+    }
+
+    clearSilenceTimer();
+    capturedSpeechRef.current = '';
+    sendingRef.current = true;
     setSending(true);
+    setChatError('');
+
     try {
       const res = await api.sendSpeakingPartnerMessage({
         message: clean,
-        category,
-        style_mode: styleMode
+        category: curCat,
+        style_mode: curStyle,
+        level: curLevel
       });
       setMessages((prev) => [
         ...prev,
@@ -139,6 +358,7 @@ export default function SpeakingPartnerPage({
           id: res.id,
           category: res.category,
           style_mode: res.style_mode,
+          level: res.level || curLevel,
           user_text: res.user_text,
           has_error: Boolean(res.has_error),
           say_like_this: res.say_like_this,
@@ -155,84 +375,38 @@ export default function SpeakingPartnerPage({
       }));
       setInputText('');
       setLiveTranscript('');
-      setPaywallPrompt(Boolean(res.usage && !res.usage.has_active_access));
 
-      if (autoSpeak) {
+      const lockedNow = Boolean(res.usage && !res.usage.has_active_access);
+      setPaywallPrompt(lockedNow);
+      if (lockedNow) {
+        stopHandsFreeMic();
+      }
+
+      const restartLoopIfActive = () => {
+        if (handsFreeRef.current && !lockedNow) {
+          setTimeout(() => {
+            if (handsFreeRef.current && !sendingRef.current) startRecognitionCycle();
+          }, 350);
+        }
+      };
+
+      if (curAutoSpeak || fromHandsFree) {
         const spoken = res.has_error
           ? `Say it like this: ${res.say_like_this}. ${res.ai_reply}`
           : res.ai_reply;
-        speakText(spoken);
+        speakText(spoken, null, restartLoopIfActive);
+      } else {
+        restartLoopIfActive();
       }
     } catch (err) {
       if (err.message?.toLowerCase().includes('free trial') || err.message?.toLowerCase().includes('unlock')) {
         setPaywallPrompt(true);
+        stopHandsFreeMic();
       }
       setChatError(err.message || 'Could not send message.');
     } finally {
+      sendingRef.current = false;
       setSending(false);
-    }
-  };
-
-  const toggleMic = () => {
-    setMicError('');
-    if (isListening) {
-      try {
-        recognitionRef.current?.stop();
-      } catch {}
-      setIsListening(false);
-      return;
-    }
-
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      setMicError('Voice recognition is not supported in this browser. Please use Chrome/Edge or type below.');
-      return;
-    }
-
-    try {
-      const recognition = new SpeechRecognition();
-      recognition.lang = voiceLang;
-      recognition.interimResults = true;
-      recognition.continuous = false;
-
-      let finalCaptured = '';
-      recognition.onstart = () => {
-        setIsListening(true);
-        setLiveTranscript('');
-      };
-      recognition.onresult = (event) => {
-        let interim = '';
-        for (let i = event.resultIndex; i < event.results.length; i += 1) {
-          const chunk = event.results[i][0]?.transcript || '';
-          if (event.results[i].isFinal) {
-            finalCaptured += (finalCaptured ? ' ' : '') + chunk;
-          } else {
-            interim += chunk;
-          }
-        }
-        const combined = (finalCaptured + (interim ? ' ' + interim : '')).trim();
-        setLiveTranscript(combined);
-        setInputText(combined);
-      };
-      recognition.onerror = (event) => {
-        setIsListening(false);
-        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-          setMicError('Microphone permission was denied. Please allow mic access in your browser settings or type below.');
-        } else if (event.error === 'no-speech') {
-          setMicError('No speech detected. Tap the mic and speak clearly.');
-        } else {
-          setMicError(`Microphone error: ${event.error}. You can continue typing below.`);
-        }
-      };
-      recognition.onend = () => {
-        setIsListening(false);
-      };
-
-      recognitionRef.current = recognition;
-      recognition.start();
-    } catch (err) {
-      setIsListening(false);
-      setMicError('Unable to start microphone. Please check browser permissions or type below.');
     }
   };
 
@@ -251,7 +425,7 @@ export default function SpeakingPartnerPage({
         wallet_balance: res.wallet_balance
       }));
       setPaywallPrompt(false);
-      if (onShowToast) onShowToast(res.message || 'Unlocked! Start speaking now.');
+      if (onShowToast) onShowToast(res.message || 'Unlocked! Enjoy unlimited AI Speaking Partner access.');
     } catch (err) {
       if (err.message?.toLowerCase().includes('insufficient')) {
         setWalletModalOpen(true);
@@ -298,11 +472,13 @@ export default function SpeakingPartnerPage({
 
   const handleExportNotes = () => {
     const today = new Date().toLocaleString('en-IN');
+    const activeLvl = selectedLevel || 'Intermediate';
     const lines = [
       '====================================================',
       'FLUENT PERSONALITY — AI SPEAKING PARTNER PRACTICE NOTES',
       '====================================================',
       `Date: ${today}`,
+      `Level: ${activeLvl}`,
       `Active Category: ${category}`,
       `Style Mode: ${styleMode === 'casual' ? 'Casual Spoken & Accent Style' : 'Standard / Normal English'}`,
       `Total Turns: ${messages.length}`,
@@ -314,7 +490,7 @@ export default function SpeakingPartnerPage({
       lines.push('No conversation messages yet. Start practicing to export your notes!');
     } else {
       messages.forEach((m, idx) => {
-        lines.push(`--- Turn #${idx + 1} (${m.category || category} | ${m.style_mode === 'casual' ? 'Casual' : 'Standard'}) ---`);
+        lines.push(`--- Turn #${idx + 1} (${m.level || activeLvl} | ${m.category || category} | ${m.style_mode === 'casual' ? 'Casual' : 'Standard'}) ---`);
         lines.push(`You Said: ${m.user_text}`);
         if (m.has_error) {
           lines.push(`Say It Like This: ${m.say_like_this}`);
@@ -342,14 +518,13 @@ export default function SpeakingPartnerPage({
   const settings = statusData?.settings || {
     is_free_enabled: false,
     free_trial_limit: 5,
-    pricing_mode: 'session_pass',
-    session_price: 19,
-    session_duration_mins: 30,
-    pack_messages: 25
+    unlock_price: 199
   };
+  const unlockPrice = Number(settings.unlock_price || settings.session_price || 199);
   const usage = statusData?.usage;
   const walletBalance = Number(statusData?.wallet_balance ?? user?.wallet_balance ?? 0);
-  const needsBalance = walletBalance < Number(settings.session_price || 19);
+  const needsBalance = walletBalance < unlockPrice;
+  const activeLevel = selectedLevel || 'Intermediate';
 
   const renderStatusPill = () => {
     if (settings.is_free_enabled) {
@@ -362,21 +537,14 @@ export default function SpeakingPartnerPage({
     if (!user) {
       return (
         <span className="badge badge-amber">
-          Free Trial: {settings.free_trial_limit} messages included
+          One-Time Free Trial: {settings.free_trial_limit} messages included
         </span>
       );
     }
-    if (usage?.access_type === 'active_pass') {
+    if (usage?.is_unlocked || usage?.access_type === 'unlocked') {
       return (
-        <span className="badge badge-emerald">
-          Active Pass: {usage.pass_minutes_left} min left
-        </span>
-      );
-    }
-    if (usage?.access_type === 'message_pack') {
-      return (
-        <span className="badge badge-emerald">
-          Message Pack: {usage.paid_messages_remaining} msgs left
+        <span className="badge badge-emerald" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+          <CheckCircle2 size={13} /> Full Unlimited Access Unlocked
         </span>
       );
     }
@@ -389,7 +557,7 @@ export default function SpeakingPartnerPage({
     }
     return (
       <span className="badge" style={{ background: 'rgba(239,68,68,0.14)', color: '#B91C1C' }}>
-        <Lock size={12} /> Trial Used — Unlock with Wallet
+        <Lock size={12} /> Free Trial Used — Unlock for ₹{unlockPrice}
       </span>
     );
   };
@@ -417,7 +585,7 @@ export default function SpeakingPartnerPage({
             </h1>
             <p className="section-desc" style={{ marginBottom: 0 }}>
               {copy.spDesc ||
-                'Practice real English conversations with instant "Say It Like This" corrections, voice output, and exportable study notes.'}
+                'Speak hands-free with instant "Say It Like This" corrections, Indian English voice output, and level-based coaching.'}
             </p>
           </div>
 
@@ -430,6 +598,55 @@ export default function SpeakingPartnerPage({
             </button>
           </div>
         </div>
+
+        {/* Immediate Level Selection Prompt on Entry */}
+        {!selectedLevel && (
+          <div
+            className="card"
+            role="region"
+            aria-label="Choose Your Speaking Level"
+            style={{
+              marginBottom: 22,
+              padding: '24px 22px',
+              border: '2px solid #F59E0B',
+              background: 'var(--white)'
+            }}
+          >
+            <div style={{ textAlign: 'center', marginBottom: 18 }}>
+              <span className="badge badge-amber" style={{ marginBottom: 8 }}>Step 1 — Choose Your Level</span>
+              <h2 style={{ margin: '0 0 6px', fontSize: '1.38rem', color: 'var(--navy)' }}>
+                Select Your English Speaking Level to Begin
+              </h2>
+              <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--slate)' }}>
+                Your AI Speaking Partner instantly adapts its vocabulary, pace, and correction style to your level.
+              </p>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 14 }}>
+              {LEVELS.map((lvl) => (
+                <button
+                  key={lvl.id}
+                  type="button"
+                  onClick={() => setSelectedLevel(lvl.id)}
+                  style={{
+                    textAlign: 'left',
+                    padding: 18,
+                    borderRadius: 14,
+                    border: '1.5px solid var(--border)',
+                    background: 'var(--cream)',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6
+                  }}
+                >
+                  <strong style={{ fontSize: '1.08rem', color: 'var(--navy)' }}>{lvl.title}</strong>
+                  <span style={{ fontSize: '0.84rem', color: 'var(--slate)', lineHeight: 1.5 }}>{lvl.desc}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Status + Wallet Strip */}
         <div
@@ -447,11 +664,9 @@ export default function SpeakingPartnerPage({
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             {renderStatusPill()}
-            {!settings.is_free_enabled && (
+            {!settings.is_free_enabled && !usage?.is_unlocked && (
               <span style={{ fontSize: '0.84rem', color: 'var(--slate)' }}>
-                {settings.pricing_mode === 'message_pack'
-                  ? `₹${settings.session_price} / ${settings.pack_messages} messages`
-                  : `₹${settings.session_price} / ${settings.session_duration_mins} min pass`}
+                One-time unlock: <strong>₹{unlockPrice}</strong> (no repeated recharges)
               </span>
             )}
           </div>
@@ -483,29 +698,47 @@ export default function SpeakingPartnerPage({
           </div>
         </div>
 
-        {/* Controls Card: Category, Style Mode, Voice TTS */}
+        {/* Controls Card: Level, Category, Style Mode, Voice TTS */}
         <div className="card" style={{ padding: 18, marginBottom: 18, display: 'grid', gap: 14 }}>
-          {/* Category Selector */}
-          <div>
-            <div className="label" style={{ marginBottom: 6 }}>1. Choose Practice Category</div>
-            <div className="filter-pills" style={{ margin: 0 }}>
-              {CATEGORIES.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  className={`filter-pill ${category === cat ? 'active' : ''}`}
-                  onClick={() => setCategory(cat)}
-                >
-                  {cat}
-                </button>
-              ))}
+          {/* Level + Category Row */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 14 }}>
+            <div>
+              <div className="label" style={{ marginBottom: 6 }}>1. Speaking Level</div>
+              <div className="filter-pills" style={{ margin: 0 }}>
+                {LEVELS.map((lvl) => (
+                  <button
+                    key={lvl.id}
+                    type="button"
+                    className={`filter-pill ${activeLevel === lvl.id ? 'active' : ''}`}
+                    onClick={() => setSelectedLevel(lvl.id)}
+                  >
+                    {lvl.title}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="label" style={{ marginBottom: 6 }}>2. Practice Category</div>
+              <div className="filter-pills" style={{ margin: 0 }}>
+                {CATEGORIES.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    className={`filter-pill ${category === cat ? 'active' : ''}`}
+                    onClick={() => setCategory(cat)}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
           {/* Style Mode + Voice Accent Row */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 14 }}>
             <div>
-              <div className="label" style={{ marginBottom: 6 }}>2. Style Mode</div>
+              <div className="label" style={{ marginBottom: 6 }}>3. Style Mode</div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <button
                   type="button"
@@ -532,11 +765,11 @@ export default function SpeakingPartnerPage({
             </div>
 
             <div>
-              <div className="label" style={{ marginBottom: 6 }}>3. AI Voice Output (TTS)</div>
+              <div className="label" style={{ marginBottom: 6 }}>4. AI Voice Output (Default: Indian English en-IN)</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                 <select
                   className="input"
-                  style={{ flex: '1 1 170px', padding: '8px 10px', fontSize: '0.86rem' }}
+                  style={{ flex: '1 1 180px', padding: '8px 10px', fontSize: '0.86rem' }}
                   value={voiceLang}
                   onChange={(e) => setVoiceLang(e.target.value)}
                   aria-label="Select AI voice accent"
@@ -594,9 +827,11 @@ export default function SpeakingPartnerPage({
             ) : messages.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '36px 16px', color: 'var(--slate)' }}>
                 <Mic size={34} color="#F59E0B" style={{ marginBottom: 10 }} />
-                <h3 style={{ margin: '0 0 6px', color: 'var(--navy)' }}>Ready to Practice {category}!</h3>
-                <p style={{ margin: '0 auto', maxWidth: 480, fontSize: '0.9rem', lineHeight: 1.6 }}>
-                  Tap the <strong>Mic button</strong> or type any English sentence below. I&apos;ll polish how you say it first, explain why in one line, and keep the conversation going!
+                <h3 style={{ margin: '0 0 6px', color: 'var(--navy)' }}>
+                  Ready to Practice {category} ({activeLevel})!
+                </h3>
+                <p style={{ margin: '0 auto', maxWidth: 500, fontSize: '0.9rem', lineHeight: 1.6 }}>
+                  Turn <strong>Hands-Free Mic ON</strong> to speak naturally — your sentence auto-sends after a 1.5s pause, AI replies in Indian English voice, and listening restarts automatically!
                 </p>
               </div>
             ) : (
@@ -616,7 +851,7 @@ export default function SpeakingPartnerPage({
                       }}
                     >
                       <div style={{ fontSize: '0.7rem', color: '#FDE68A', fontWeight: 700, marginBottom: 4 }}>
-                        You said • {m.category} ({m.style_mode === 'casual' ? 'Casual' : 'Standard'})
+                        You said • {m.level || activeLevel} • {m.category} ({m.style_mode === 'casual' ? 'Casual' : 'Standard'})
                       </div>
                       <div>{m.user_text}</div>
                     </div>
@@ -634,7 +869,6 @@ export default function SpeakingPartnerPage({
                         boxShadow: 'var(--shadow-sm)'
                       }}
                     >
-                      {/* 1. STRICT CORRECTION-FIRST BOX AT TOP */}
                       {m.has_error && (
                         <div
                           style={{
@@ -684,7 +918,6 @@ export default function SpeakingPartnerPage({
                         </div>
                       )}
 
-                      {/* 2. AI CONVERSATIONAL REPLY BELOW */}
                       <div style={{ padding: '12px 16px' }}>
                         <div
                           style={{
@@ -726,8 +959,8 @@ export default function SpeakingPartnerPage({
             <div ref={chatEndRef} />
           </div>
 
-          {/* Paywall / Wallet Unlock Banner when Free Trial Exhausted */}
-          {user && paywallPrompt && !settings.is_free_enabled && (
+          {/* ₹199 One-Time Unlock Paywall Banner when Strict Free Trial Exhausted */}
+          {user && paywallPrompt && !settings.is_free_enabled && !usage?.is_unlocked && (
             <div
               style={{
                 padding: '16px 20px',
@@ -743,19 +976,16 @@ export default function SpeakingPartnerPage({
             >
               <div>
                 <div style={{ fontWeight: 800, fontSize: '0.98rem', color: '#FDE68A', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Lock size={16} /> Free Trial Complete — Unlock with Website Wallet
+                  <Lock size={16} /> One-Time Free Trial Complete — Unlock Full Access for ₹{unlockPrice}
                 </div>
                 <div style={{ fontSize: '0.84rem', color: '#E2E8F0', marginTop: 3 }}>
-                  {settings.pricing_mode === 'message_pack'
-                    ? `Unlock ${settings.pack_messages} AI coaching messages for ₹${settings.session_price}.`
-                    : `Unlock ${settings.session_duration_mins} minutes of unlimited AI speaking practice for ₹${settings.session_price}.`}{' '}
-                  Your Wallet Balance: <strong>₹{walletBalance.toFixed(2)}</strong>
+                  Pay ₹{unlockPrice} once from your Website Wallet to unlock unlimited AI Speaking Partner access automatically (no repeated recharges). Wallet Balance: <strong>₹{walletBalance.toFixed(2)}</strong>
                 </div>
               </div>
 
               {needsBalance ? (
                 <button type="button" className="btn btn-primary btn-sm" onClick={handleOpenWalletModal}>
-                  <Wallet size={15} /> Insufficient Wallet Balance — Recharge Wallet
+                  <Wallet size={15} /> Insufficient Wallet Balance — Recharge ₹{unlockPrice}
                 </button>
               ) : (
                 <button
@@ -764,18 +994,37 @@ export default function SpeakingPartnerPage({
                   disabled={unlocking}
                   onClick={handleUnlockWithWallet}
                 >
-                  <Wallet size={15} /> {unlocking ? 'Unlocking...' : `Pay ₹${settings.session_price} from Wallet`}
+                  <Wallet size={15} /> {unlocking ? 'Unlocking...' : `Unlock Full Access (₹${unlockPrice})`}
                 </button>
               )}
             </div>
           )}
 
-          {/* Live "You said:" Speech Preview + Errors */}
-          {(liveTranscript || isListening || micError || chatError) && (
+          {/* Live Hands-Free Status + "You said:" Speech Preview + Errors */}
+          {(handsFreeActive || liveTranscript || isListening || isAiSpeaking || micError || chatError) && (
             <div style={{ padding: '10px 18px', borderTop: '1px solid var(--border)', background: 'var(--white)', display: 'grid', gap: 6 }}>
+              {handsFreeActive && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '0.82rem', fontWeight: 800, color: isAiSpeaking ? '#0B2545' : '#059669' }}>
+                    {isAiSpeaking
+                      ? '🔊 AI Speaking... Mic will auto-resume right after'
+                      : isListening
+                      ? '🎙️ Hands-Free Listening ON — Pause 1.5s to auto-send'
+                      : '⏳ Hands-Free Loop Active...'}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={stopHandsFreeMic}
+                    style={{ background: '#DC2626', color: '#FFFFFF', border: 'none', padding: '5px 12px' }}
+                  >
+                    <MicOff size={14} /> Stop Mic
+                  </button>
+                </div>
+              )}
               {(isListening || liveTranscript) && (
                 <div style={{ fontSize: '0.86rem', color: 'var(--navy)' }}>
-                  <strong style={{ color: '#D97706' }}>{isListening ? 'Listening... You said: ' : 'You said: '}</strong>
+                  <strong style={{ color: '#D97706' }}>{isListening ? 'You said (live): ' : 'You said: '}</strong>
                   <span>{liveTranscript || 'Speak clearly into your microphone...'}</span>
                 </div>
               )}
@@ -792,7 +1041,7 @@ export default function SpeakingPartnerPage({
             </div>
           )}
 
-          {/* Dual Input Composer: Mic Button + Text Input */}
+          {/* Dual Input Composer: Hands-Free Mic Button + Text Fallback */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -804,37 +1053,42 @@ export default function SpeakingPartnerPage({
               background: 'var(--white)',
               display: 'flex',
               gap: 10,
-              alignItems: 'center'
+              alignItems: 'center',
+              flexWrap: 'wrap'
             }}
           >
             <button
               type="button"
-              onClick={toggleMic}
-              aria-label={isListening ? 'Stop microphone' : 'Start speaking with microphone'}
-              title={isListening ? 'Stop listening' : 'Tap to speak'}
+              onClick={handleToggleHandsFree}
+              aria-label={handsFreeActive ? 'Stop Mic' : 'Start Hands-Free Mic'}
+              title={handsFreeActive ? 'Stop Hands-Free Mic' : 'Start Hands-Free Mic (auto-send on pause)'}
               style={{
-                width: 44,
                 height: 44,
-                borderRadius: '50%',
-                border: isListening ? '2px solid #EF4444' : '1px solid var(--border)',
-                background: isListening ? '#EF4444' : '#0B2545',
+                padding: '0 14px',
+                borderRadius: 999,
+                border: handsFreeActive ? '2px solid #EF4444' : '1px solid var(--border)',
+                background: handsFreeActive ? '#DC2626' : '#0B2545',
                 color: '#FFFFFF',
-                display: 'grid',
-                placeItems: 'center',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                fontWeight: 700,
+                fontSize: '0.82rem',
                 cursor: 'pointer',
                 flexShrink: 0
               }}
             >
-              {isListening ? <MicOff size={18} /> : <Mic size={18} color="#F59E0B" />}
+              {handsFreeActive ? <MicOff size={16} /> : <Mic size={16} color="#F59E0B" />}
+              <span>{handsFreeActive ? 'Stop Mic' : 'Hands-Free Mic'}</span>
             </button>
 
             <input
               type="text"
               className="input"
-              style={{ flex: 1 }}
+              style={{ flex: '1 1 200px' }}
               placeholder={
                 user
-                  ? `Speak or type in English (${category})...`
+                  ? `Speak hands-free or type in English (${activeLevel})...`
                   : 'Sign in to start practicing with AI Speaking Partner...'
               }
               value={inputText}
@@ -902,7 +1156,7 @@ export default function SpeakingPartnerPage({
             <form onSubmit={handleRechargeWallet} style={{ display: 'grid', gap: 12, marginBottom: 18 }}>
               <div className="label">Quick Recharge Amount (INR ₹)</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {[19, 49, 99, 199, 499].map((amt) => (
+                {[unlockPrice, 299, 499, 999].map((amt) => (
                   <button
                     key={amt}
                     type="button"

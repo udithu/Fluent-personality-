@@ -16,6 +16,7 @@ import CartDrawer from './components/CartDrawer';
 import AuthModal from './components/AuthModal';
 import Footer from './components/Footer';
 import GhostChatBanner from './components/GhostChatBanner';
+import SpeakingPartnerBanner from './components/SpeakingPartnerBanner';
 import ChallengesSection from './components/ChallengesSection';
 import AnonymousComplaintSection from './components/AnonymousComplaintSection';
 import ReviewsSection from './components/ReviewsSection';
@@ -526,6 +527,7 @@ export default function App() {
           <>
             <Hero copy={copy} settings={settings} onNavigate={handleNavigate} />
             <AnonymousComplaintSection copy={copy} onOpenComplaint={() => handleNavigate('/complaint')} />
+            <SpeakingPartnerBanner copy={copy} onOpen={() => handleNavigate('/speaking-partner')} />
             <GhostChatBanner copy={copy} onOpenChat={() => handleNavigate('/chat')} />
             <ChallengesSection leaderboard={challengeLeaderboard} copy={copy} onShowMore={() => handleNavigate('/challenges-leaderboard')} />
             <CourseCatalog

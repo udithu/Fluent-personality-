@@ -410,8 +410,9 @@ export async function initDb() {
       id INT PRIMARY KEY DEFAULT 1,
       is_free_enabled TINYINT(1) NOT NULL DEFAULT 0,
       free_trial_limit INT NOT NULL DEFAULT 5,
-      pricing_mode VARCHAR(32) NOT NULL DEFAULT 'session_pass',
-      session_price DECIMAL(10,2) NOT NULL DEFAULT 19.00,
+      pricing_mode VARCHAR(32) NOT NULL DEFAULT 'one_time_unlock',
+      session_price DECIMAL(10,2) NOT NULL DEFAULT 199.00,
+      unlock_price DECIMAL(10,2) NOT NULL DEFAULT 199.00,
       session_duration_mins INT NOT NULL DEFAULT 30,
       pack_messages INT NOT NULL DEFAULT 25,
       ai_provider VARCHAR(32) NOT NULL DEFAULT 'gemini',
@@ -425,6 +426,8 @@ export async function initDb() {
       user_id INT NOT NULL UNIQUE,
       free_messages_used INT NOT NULL DEFAULT 0,
       paid_messages_remaining INT NOT NULL DEFAULT 0,
+      is_unlocked TINYINT(1) NOT NULL DEFAULT 0,
+      unlocked_at DATETIME NULL,
       active_pass_expires_at DATETIME NULL,
       total_sessions INT NOT NULL DEFAULT 0,
       total_messages INT NOT NULL DEFAULT 0,
@@ -436,6 +439,7 @@ export async function initDb() {
       user_id INT NOT NULL,
       category VARCHAR(64) NOT NULL DEFAULT 'Daily Routine',
       style_mode VARCHAR(32) NOT NULL DEFAULT 'standard',
+      level VARCHAR(32) NOT NULL DEFAULT 'Intermediate',
       user_text TEXT NOT NULL,
       has_error TINYINT(1) NOT NULL DEFAULT 0,
       corrected_text TEXT,
@@ -475,7 +479,11 @@ export async function initDb() {
     ['blogs', 'title_hi', "VARCHAR(255) DEFAULT ''"],
     ['blogs', 'excerpt_hi', 'TEXT'],
     ['blogs', 'content_hi', 'LONGTEXT'],
-    ['users', 'wallet_balance', 'DECIMAL(10,2) NOT NULL DEFAULT 0.00']
+    ['users', 'wallet_balance', 'DECIMAL(10,2) NOT NULL DEFAULT 0.00'],
+    ['speaking_partner_settings', 'unlock_price', 'DECIMAL(10,2) NOT NULL DEFAULT 199.00'],
+    ['speaking_partner_usage', 'is_unlocked', 'TINYINT(1) NOT NULL DEFAULT 0'],
+    ['speaking_partner_usage', 'unlocked_at', 'DATETIME NULL'],
+    ['speaking_partner_logs', 'level', "VARCHAR(32) NOT NULL DEFAULT 'Intermediate'"]
   ];
 
   for (const [tableName, colName, colDef] of columnMigrations) {

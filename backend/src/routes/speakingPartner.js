@@ -13,6 +13,7 @@ const VALID_CATEGORIES = [
 ];
 
 const VALID_STYLE_MODES = ['standard', 'casual'];
+const VALID_LEVELS = ['Beginner', 'Intermediate', 'Pro'];
 
 // Per-user rate limit: max 25 speaking turns per minute
 const chatRateMap = new Map();
@@ -42,17 +43,19 @@ async function getOrCreateSettings() {
   if (!row) {
     await runSql(
       `INSERT IGNORE INTO speaking_partner_settings
-        (id, is_free_enabled, free_trial_limit, pricing_mode, session_price, session_duration_mins, pack_messages, ai_provider, ai_model, ai_api_key)
-       VALUES (1, 0, 5, 'session_pass', 19.00, 30, 25, 'gemini', 'gemini-2.0-flash', '')`
+        (id, is_free_enabled, free_trial_limit, pricing_mode, session_price, unlock_price, session_duration_mins, pack_messages, ai_provider, ai_model, ai_api_key)
+       VALUES (1, 0, 5, 'one_time_unlock', 199.00, 199.00, 30, 25, 'gemini', 'gemini-2.0-flash', '')`
     );
     row = await queryOne('SELECT * FROM speaking_partner_settings WHERE id = 1');
   }
+  const unlockPrice = Number(row?.unlock_price ?? row?.session_price ?? 199);
   return {
     id: 1,
     is_free_enabled: Boolean(row?.is_free_enabled),
     free_trial_limit: Math.max(0, Number(row?.free_trial_limit ?? 5)),
-    pricing_mode: row?.pricing_mode === 'message_pack' ? 'message_pack' : 'session_pass',
-    session_price: Number(row?.session_price ?? 19),
+    pricing_mode: row?.pricing_mode || 'one_time_unlock',
+    unlock_price: unlockPrice,
+    session_price: unlockPrice,
     session_duration_mins: Math.max(5, Number(row?.session_duration_mins ?? 30)),
     pack_messages: Math.max(1, Number(row?.pack_messages ?? 25)),
     ai_provider: row?.ai_provider === 'openai' ? 'openai' : 'gemini',
@@ -67,9 +70,8 @@ function toPublicSettings(s) {
     is_free_enabled: s.is_free_enabled,
     free_trial_limit: s.free_trial_limit,
     pricing_mode: s.pricing_mode,
-    session_price: s.session_price,
-    session_duration_mins: s.session_duration_mins,
-    pack_messages: s.pack_messages,
+    unlock_price: s.unlock_price,
+    session_price: s.unlock_price,
     ai_configured: Boolean(s.ai_api_key || process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY)
   };
 }
@@ -79,8 +81,8 @@ async function getOrCreateUsage(userId) {
   if (!row) {
     await runSql(
       `INSERT IGNORE INTO speaking_partner_usage
-        (user_id, free_messages_used, paid_messages_remaining, active_pass_expires_at, total_sessions, total_messages)
-       VALUES (?, 0, 0, NULL, 0, 0)`,
+        (user_id, free_messages_used, paid_messages_remaining, is_unlocked, unlocked_at, active_pass_expires_at, total_sessions, total_messages)
+       VALUES (?, 0, 0, 0, NULL, NULL, 0, 0)`,
       [userId]
     );
     row = await queryOne('SELECT * FROM speaking_partner_usage WHERE user_id = ?', [userId]);
@@ -91,24 +93,22 @@ async function getOrCreateUsage(userId) {
 function computeUsageState(usageRow, settings) {
   const freeUsed = Math.max(0, Number(usageRow?.free_messages_used || 0));
   const freeRemaining = Math.max(0, settings.free_trial_limit - freeUsed);
-  const paidMessagesRemaining = Math.max(0, Number(usageRow?.paid_messages_remaining || 0));
+  const isUnlocked = Boolean(usageRow?.is_unlocked);
   const passExpires = usageRow?.active_pass_expires_at ? new Date(usageRow.active_pass_expires_at) : null;
-  const now = new Date();
-  const hasActivePass = Boolean(passExpires && !Number.isNaN(passExpires.getTime()) && passExpires.getTime() > now.getTime());
-  const passMinutesLeft = hasActivePass ? Math.max(1, Math.ceil((passExpires.getTime() - now.getTime()) / 60000)) : 0;
+  const hasLegacyActivePass = Boolean(
+    passExpires && !Number.isNaN(passExpires.getTime()) && passExpires.getTime() > Date.now()
+  );
 
   let accessType = 'locked';
   if (settings.is_free_enabled) accessType = 'global_free';
-  else if (hasActivePass) accessType = 'active_pass';
-  else if (paidMessagesRemaining > 0) accessType = 'message_pack';
+  else if (isUnlocked || hasLegacyActivePass) accessType = 'unlocked';
   else if (freeRemaining > 0) accessType = 'free_trial';
 
   return {
     free_messages_used: freeUsed,
     free_messages_remaining: freeRemaining,
-    paid_messages_remaining: paidMessagesRemaining,
-    active_pass_expires_at: hasActivePass ? passExpires.toISOString() : null,
-    pass_minutes_left: passMinutesLeft,
+    is_unlocked: isUnlocked || hasLegacyActivePass,
+    unlocked_at: usageRow?.unlocked_at || null,
     total_sessions: Number(usageRow?.total_sessions || 0),
     total_messages: Number(usageRow?.total_messages || 0),
     has_active_access: accessType !== 'locked',
@@ -116,8 +116,8 @@ function computeUsageState(usageRow, settings) {
   };
 }
 
-// Built-in smart English coach fallback when no external LLM key is configured or API is unreachable
-function buildLocalCoachResponse(userText, category, styleMode) {
+// Level-aware built-in English coach fallback when no external LLM key is configured or API is unreachable
+function buildLocalCoachResponse(userText, category, styleMode, level = 'Intermediate') {
   const original = userText.trim();
   let corrected = original;
   const reasons = [];
@@ -144,7 +144,6 @@ function buildLocalCoachResponse(userText, category, styleMode) {
     }
   }
 
-  // Capitalize standalone "i" and first letter
   if (/\bi\b/.test(corrected)) {
     corrected = corrected.replace(/\bi\b/g, 'I');
     if (reasons.length === 0) reasons.push('Always capitalize the pronoun "I".');
@@ -156,7 +155,6 @@ function buildLocalCoachResponse(userText, category, styleMode) {
     corrected += '.';
   }
 
-  // Apply Casual Spoken & Accent Style reductions
   if (styleMode === 'casual') {
     const casualBefore = corrected;
     const casualRules = [
@@ -185,38 +183,44 @@ function buildLocalCoachResponse(userText, category, styleMode) {
   const normalizedCorr = corrected.replace(/[.!?]+$/, '').trim().toLowerCase();
   const hasError = normalizedOrig !== normalizedCorr;
 
-  const followUps = {
-    'Daily Routine': [
-      "That sounds like a productive part of your day! What's one habit you'd love to add to your morning routine?",
-      'Nice! How do you usually unwind in the evening after a busy day?'
-    ],
-    'Job & Interview': [
-      'Great point! If an interviewer asked you to share a real example of that skill, how would you describe it?',
-      'That shows strong clarity. What role or career milestone are you aiming for over the next 12 months?'
-    ],
-    'Public & Social': [
-      'Well expressed! How do you usually break the ice when meeting someone new at an event?',
-      'Love that energy! Have you had to speak in front of a group recently—how did it feel?'
-    ],
-    'Topic / Debate': [
-      'Interesting perspective! What would you say to someone who holds the opposite view?',
-      'Strong argument! Can you think of one real-world example that supports your point?'
-    ],
-    'Vocabulary Practice': [
-      'Awesome effort! Try using the word "articulate" or "consistent" in your next sentence—how would you frame it?',
-      'Well done! Can you rephrase that idea using one stronger verb or adjective?'
-    ]
+  const levelFollowUps = {
+    Beginner: {
+      'Daily Routine': 'Very good! What do you do after that?',
+      'Job & Interview': 'Nice job! What work do you like to do?',
+      'Public & Social': 'Good! Do you enjoy meeting new people?',
+      'Topic / Debate': 'Clear answer! Why do you feel that way?',
+      'Vocabulary Practice': 'Well done! Can you make one more short sentence?'
+    },
+    Intermediate: {
+      'Daily Routine': 'That sounds like a solid routine! What is one habit you want to build this month?',
+      'Job & Interview': 'Great point! Can you share a real example of how you used that skill?',
+      'Public & Social': 'Well expressed! How do you usually start a conversation with someone new?',
+      'Topic / Debate': 'Interesting view! How would you reply to someone who disagrees with you?',
+      'Vocabulary Practice': 'Nice work! Try using "consistent" or "confident" in your next sentence.'
+    },
+    Pro: {
+      'Daily Routine': 'Sharp and articulate! How do you protect your peak-focus hours when your schedule gets hectic?',
+      'Job & Interview': 'Compelling framing! If pressed on measurable impact, which concrete outcome would you highlight first?',
+      'Public & Social': 'Effortless poise! What storytelling technique helps you hold a room\'s attention right away?',
+      'Topic / Debate': 'Nuanced argument! What is the strongest counter-argument to your stance, and how would you dismantle it?',
+      'Vocabulary Practice': 'Polished delivery! Try weaving an idiom like "hit the ground running" or "silver lining" into your next reply.'
+    }
   };
 
-  const prompts = followUps[category] || followUps['Daily Routine'];
-  const followUp = prompts[original.length % prompts.length];
+  const followUp =
+    levelFollowUps[level]?.[category] || levelFollowUps.Intermediate[category] || levelFollowUps.Intermediate['Daily Routine'];
+
   const toneLead =
-    styleMode === 'casual'
+    level === 'Beginner'
       ? hasError
-        ? "Nice try! You're getting really natural with your flow."
-        : 'Awesome—that sounded super smooth and natural!'
+        ? 'Good try! That small fix makes it easy and clear.'
+        : 'Great job! Your sentence is clear and correct.'
+      : level === 'Pro'
+      ? hasError
+        ? 'Strong thought—this tighter phrasing elevates your executive polish.'
+        : 'Impressive fluency—your phrasing sounds natural and expressive!'
       : hasError
-      ? 'Good effort! That small polish makes your sentence much clearer.'
+      ? 'Good effort! That polish makes your English sound much more natural.'
       : 'Spot on! Your grammar and phrasing are clean and confident.';
 
   return {
@@ -229,7 +233,7 @@ function buildLocalCoachResponse(userText, category, styleMode) {
   };
 }
 
-async function generateAiCoachReply({ userText, category, styleMode, history, settings }) {
+async function generateAiCoachReply({ userText, category, styleMode, level, history, settings }) {
   const apiKey = (settings.ai_api_key || '').trim() ||
     (settings.ai_provider === 'openai' ? process.env.OPENAI_API_KEY : process.env.GEMINI_API_KEY) ||
     process.env.GEMINI_API_KEY ||
@@ -237,8 +241,15 @@ async function generateAiCoachReply({ userText, category, styleMode, history, se
     '';
 
   if (!apiKey) {
-    return buildLocalCoachResponse(userText, category, styleMode);
+    return buildLocalCoachResponse(userText, category, styleMode, level);
   }
+
+  const levelInstruction =
+    level === 'Beginner'
+      ? 'Learner Level: Beginner. Use very simple, short English sentences, gentle encouraging corrections, and slow, easy-to-follow questions.'
+      : level === 'Pro'
+      ? 'Learner Level: Pro. Use fluent, expressive, articulate English and give idiom, nuance, and executive-level phrasing feedback.'
+      : 'Learner Level: Intermediate. Use everyday natural English with clear grammar and phrasing improvements.';
 
   const styleInstruction =
     styleMode === 'casual'
@@ -248,12 +259,13 @@ async function generateAiCoachReply({ userText, category, styleMode, history, se
   const systemPrompt = [
     'You are the Fluent Personality AI English Speaking Coach.',
     `Active Category: ${category}.`,
+    levelInstruction,
     styleInstruction,
     'Always respond with STRICT valid JSON (no markdown fences, no extra text) with EXACTLY these 4 keys:',
-    '1. "has_error" (boolean): true if the user sentence has any grammar mistake, awkward Indian-English literal translation, or can be phrased more naturally for the selected Style Mode; false if already natural and accurate.',
+    '1. "has_error" (boolean): true if the user sentence has any grammar mistake, awkward phrasing, or can be improved for the chosen Level & Style Mode; false if already natural and accurate.',
     '2. "say_like_this" (string): the corrected or more natural version of what the user tried to say.',
-    '3. "correction_reason" (string): a brief, friendly 1-line explanation of why the change sounds better (or positive praise if has_error is false).',
-    '4. "ai_reply" (string): a warm, natural conversational reply to the user plus ONE engaging follow-up question related to the selected Category.'
+    '3. "correction_reason" (string): a brief, friendly 1-line explanation of why the change sounds better.',
+    '4. "ai_reply" (string): a warm, natural conversational reply tailored to the learner Level plus ONE engaging follow-up question related to the selected Category.'
   ].join('\n');
 
   const recentTurns = (history || []).slice(-6).map((h) => `User: ${h.user_text}\nCoach: ${h.ai_reply}`).join('\n');
@@ -320,10 +332,10 @@ async function generateAiCoachReply({ userText, category, styleMode, history, se
     console.warn('AI Speaking Partner LLM fallback triggered:', err.message);
   }
 
-  return buildLocalCoachResponse(userText, category, styleMode);
+  return buildLocalCoachResponse(userText, category, styleMode, level);
 }
 
-// GET /api/speaking-partner/status — Public settings + User trial/pass/wallet + recent history
+// GET /api/speaking-partner/status — Public settings + User trial/unlock/wallet + recent history
 router.get('/status', optionalAuth, async (req, res) => {
   try {
     const settings = await getOrCreateSettings();
@@ -342,7 +354,7 @@ router.get('/status', optionalAuth, async (req, res) => {
     const usageRow = await getOrCreateUsage(req.user.id);
     const usage = computeUsageState(usageRow, settings);
     const history = await queryAll(
-      `SELECT id, category, style_mode, user_text, has_error, corrected_text, correction_reason, ai_reply, created_at
+      `SELECT id, category, style_mode, level, user_text, has_error, corrected_text, correction_reason, ai_reply, created_at
        FROM speaking_partner_logs
        WHERE user_id = ?
        ORDER BY id DESC
@@ -357,6 +369,7 @@ router.get('/status', optionalAuth, async (req, res) => {
       wallet_balance: Number(req.user.wallet_balance || 0),
       history: history.reverse().map((h) => ({
         ...h,
+        level: h.level || 'Intermediate',
         has_error: Boolean(h.has_error),
         say_like_this: h.corrected_text || h.user_text
       }))
@@ -381,6 +394,7 @@ router.post('/chat', requireAuth, async (req, res) => {
 
     const category = VALID_CATEGORIES.includes(req.body?.category) ? req.body.category : 'Daily Routine';
     const styleMode = VALID_STYLE_MODES.includes(req.body?.style_mode) ? req.body.style_mode : 'standard';
+    const level = VALID_LEVELS.includes(req.body?.level) ? req.body.level : 'Intermediate';
 
     const settings = await getOrCreateSettings();
     const usageRow = await getOrCreateUsage(req.user.id);
@@ -389,7 +403,7 @@ router.post('/chat', requireAuth, async (req, res) => {
     if (!usageState.has_active_access) {
       return res.status(402).json({
         code: 'TRIAL_EXHAUSTED',
-        error: 'Your free trial messages are complete. Unlock access using your Website Wallet to continue practicing!',
+        error: `Your one-time free trial is complete. Unlock AI Speaking Partner for ₹${settings.unlock_price} using your Website Wallet for automatic unlimited access!`,
         settings: toPublicSettings(settings),
         usage: usageState,
         wallet_balance: Number(req.user.wallet_balance || 0)
@@ -405,26 +419,18 @@ router.post('/chat', requireAuth, async (req, res) => {
       userText,
       category,
       styleMode,
+      level,
       history: recentHistory.reverse(),
       settings
     });
 
-    // Record usage & conversation log
+    // Strict one-time free trial tracking per user_id in MySQL
     if (usageState.access_type === 'free_trial') {
       await runSql(
         `UPDATE speaking_partner_usage
          SET free_messages_used = free_messages_used + 1,
              total_messages = total_messages + 1,
              total_sessions = CASE WHEN total_sessions = 0 THEN 1 ELSE total_sessions END,
-             last_active_at = NOW()
-         WHERE user_id = ?`,
-        [req.user.id]
-      );
-    } else if (usageState.access_type === 'message_pack') {
-      await runSql(
-        `UPDATE speaking_partner_usage
-         SET paid_messages_remaining = GREATEST(0, paid_messages_remaining - 1),
-             total_messages = total_messages + 1,
              last_active_at = NOW()
          WHERE user_id = ?`,
         [req.user.id]
@@ -442,12 +448,13 @@ router.post('/chat', requireAuth, async (req, res) => {
 
     const { lastInsertRowid } = await runSql(
       `INSERT INTO speaking_partner_logs
-        (user_id, category, style_mode, user_text, has_error, corrected_text, correction_reason, ai_reply)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        (user_id, category, style_mode, level, user_text, has_error, corrected_text, correction_reason, ai_reply)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         req.user.id,
         category,
         styleMode,
+        level,
         userText,
         coach.has_error ? 1 : 0,
         coach.say_like_this,
@@ -463,6 +470,7 @@ router.post('/chat', requireAuth, async (req, res) => {
       id: lastInsertRowid,
       category,
       style_mode: styleMode,
+      level,
       user_text: userText,
       has_error: coach.has_error,
       say_like_this: coach.say_like_this,
@@ -479,28 +487,39 @@ router.post('/chat', requireAuth, async (req, res) => {
   }
 });
 
-// POST /api/speaking-partner/unlock — Deduct from Website Wallet & unlock pass/pack
+// POST /api/speaking-partner/unlock — One-Time ₹199 Unlock via Website Wallet (is_unlocked = 1)
 router.post('/unlock', requireAuth, async (req, res) => {
   try {
     const settings = await getOrCreateSettings();
+    const existingUsage = await getOrCreateUsage(req.user.id);
+
     if (settings.is_free_enabled) {
-      const usageRow = await getOrCreateUsage(req.user.id);
       return res.json({
         unlocked: true,
         freeMode: true,
         message: 'AI Speaking Partner is currently Free for all learners!',
-        usage: computeUsageState(usageRow, settings),
+        usage: computeUsageState(existingUsage, settings),
         wallet_balance: Number(req.user.wallet_balance || 0)
       });
     }
 
-    const price = Number(settings.session_price || 19);
+    if (existingUsage.is_unlocked) {
+      return res.json({
+        unlocked: true,
+        alreadyUnlocked: true,
+        message: 'Your AI Speaking Partner is already unlocked!',
+        usage: computeUsageState(existingUsage, settings),
+        wallet_balance: Number(req.user.wallet_balance || 0)
+      });
+    }
+
+    const price = Number(settings.unlock_price || 199);
     const result = await withTransaction(async (tx) => {
       const userRow = await tx.queryOne('SELECT id, wallet_balance FROM users WHERE id = ? FOR UPDATE', [req.user.id]);
       const currentBalance = Number(userRow?.wallet_balance || 0);
 
       if (currentBalance < price) {
-        const err = new Error('Insufficient Wallet Balance. Please recharge your wallet to continue.');
+        const err = new Error(`Insufficient Wallet Balance. Please recharge ₹${(price - currentBalance).toFixed(2)} more to unlock.`);
         err.statusCode = 402;
         err.payload = {
           code: 'INSUFFICIENT_WALLET',
@@ -514,42 +533,28 @@ router.post('/unlock', requireAuth, async (req, res) => {
       const nextBalance = Number((currentBalance - price).toFixed(2));
       await tx.runSql('UPDATE users SET wallet_balance = ? WHERE id = ?', [nextBalance, req.user.id]);
 
-      const desc =
-        settings.pricing_mode === 'message_pack'
-          ? `AI Speaking Partner — ${settings.pack_messages} Messages Pack`
-          : `AI Speaking Partner — ${settings.session_duration_mins} Min Pass`;
-
+      const desc = `AI Speaking Partner — Full Unlimited Unlock (₹${price})`;
       await tx.runSql(
         `INSERT INTO wallet_transactions (user_id, type, amount, balance_after, source, description, reference_id)
          VALUES (?, 'debit', ?, ?, 'speaking_partner', ?, ?)`,
-        [req.user.id, price, nextBalance, desc, `SP-${Date.now()}`]
+        [req.user.id, price, nextBalance, desc, `SP-UNLOCK-${Date.now()}`]
       );
 
       await tx.runSql(
-        `INSERT IGNORE INTO speaking_partner_usage (user_id, free_messages_used, paid_messages_remaining, active_pass_expires_at, total_sessions, total_messages)
-         VALUES (?, 0, 0, NULL, 0, 0)`,
+        `INSERT IGNORE INTO speaking_partner_usage (user_id, free_messages_used, paid_messages_remaining, is_unlocked, unlocked_at, total_sessions, total_messages)
+         VALUES (?, 0, 0, 0, NULL, 0, 0)`,
         [req.user.id]
       );
 
-      if (settings.pricing_mode === 'message_pack') {
-        await tx.runSql(
-          `UPDATE speaking_partner_usage
-           SET paid_messages_remaining = paid_messages_remaining + ?,
-               total_sessions = total_sessions + 1,
-               last_active_at = NOW()
-           WHERE user_id = ?`,
-          [settings.pack_messages, req.user.id]
-        );
-      } else {
-        await tx.runSql(
-          `UPDATE speaking_partner_usage
-           SET active_pass_expires_at = DATE_ADD(GREATEST(COALESCE(active_pass_expires_at, NOW()), NOW()), INTERVAL ? MINUTE),
-               total_sessions = total_sessions + 1,
-               last_active_at = NOW()
-           WHERE user_id = ?`,
-          [settings.session_duration_mins, req.user.id]
-        );
-      }
+      await tx.runSql(
+        `UPDATE speaking_partner_usage
+         SET is_unlocked = 1,
+             unlocked_at = NOW(),
+             total_sessions = total_sessions + 1,
+             last_active_at = NOW()
+         WHERE user_id = ?`,
+        [req.user.id]
+      );
 
       const updatedUsageRow = await tx.queryOne('SELECT * FROM speaking_partner_usage WHERE user_id = ?', [req.user.id]);
       return { nextBalance, updatedUsageRow, desc };
@@ -557,7 +562,7 @@ router.post('/unlock', requireAuth, async (req, res) => {
 
     res.json({
       unlocked: true,
-      message: `Unlocked! ₹${price} deducted from your Wallet (${result.desc}).`,
+      message: `Unlocked! ₹${price} deducted from your Wallet. Enjoy automatic unlimited access!`,
       wallet_balance: result.nextBalance,
       usage: computeUsageState(result.updatedUsageRow, settings)
     });
@@ -635,7 +640,9 @@ router.get('/admin/settings', requireAuth, requireAdmin, async (req, res) => {
   try {
     const settings = await getOrCreateSettings();
 
-    const sessionsRow = await queryOne('SELECT COALESCE(SUM(total_sessions), 0) AS total_sessions, COALESCE(SUM(total_messages), 0) AS total_messages FROM speaking_partner_usage');
+    const sessionsRow = await queryOne(
+      'SELECT COALESCE(SUM(total_sessions), 0) AS total_sessions, COALESCE(SUM(total_messages), 0) AS total_messages, COALESCE(SUM(CASE WHEN is_unlocked = 1 THEN 1 ELSE 0 END), 0) AS unlocked_users FROM speaking_partner_usage'
+    );
     const activeTodayRow = await queryOne(
       'SELECT COUNT(DISTINCT user_id) AS active_today FROM speaking_partner_logs WHERE DATE(created_at) = CURDATE()'
     );
@@ -656,6 +663,7 @@ router.get('/admin/settings', requireAuth, requireAdmin, async (req, res) => {
       analytics: {
         total_sessions: Number(sessionsRow?.total_sessions || 0),
         total_messages: Number(sessionsRow?.total_messages || 0),
+        unlocked_users: Number(sessionsRow?.unlocked_users || 0),
         active_learners_today: Number(activeTodayRow?.active_today || 0),
         total_wallet_revenue: Number(revenueRow?.total_revenue || 0),
         paid_unlocks: Number(revenueRow?.paid_unlocks || 0),
@@ -680,26 +688,18 @@ router.put('/admin/settings', requireAuth, requireAdmin, async (req, res) => {
     const nextFree = body.is_free_enabled !== undefined ? (body.is_free_enabled ? 1 : 0) : (current.is_free_enabled ? 1 : 0);
     const nextTrial =
       body.free_trial_limit !== undefined ? Math.max(0, Math.min(500, Math.round(Number(body.free_trial_limit)))) : current.free_trial_limit;
-    const nextPricingMode =
-      body.pricing_mode === 'message_pack' || body.pricing_mode === 'session_pass' ? body.pricing_mode : current.pricing_mode;
-    const nextPrice =
-      body.session_price !== undefined ? Math.max(1, Math.min(5000, Number(body.session_price))) : current.session_price;
-    const nextDuration =
-      body.session_duration_mins !== undefined
-        ? Math.max(5, Math.min(1440, Math.round(Number(body.session_duration_mins))))
-        : current.session_duration_mins;
-    const nextPack =
-      body.pack_messages !== undefined ? Math.max(1, Math.min(1000, Math.round(Number(body.pack_messages)))) : current.pack_messages;
+    const rawPrice = body.unlock_price !== undefined ? body.unlock_price : body.session_price;
+    const nextPrice = rawPrice !== undefined ? Math.max(1, Math.min(10000, Number(rawPrice))) : current.unlock_price;
     const nextProvider = body.ai_provider === 'openai' ? 'openai' : body.ai_provider === 'gemini' ? 'gemini' : current.ai_provider;
     const nextModel = body.ai_model !== undefined ? sanitizeText(body.ai_model, 120) || 'gemini-2.0-flash' : current.ai_model;
     const nextKey = body.ai_api_key !== undefined ? String(body.ai_api_key || '').trim() : current.ai_api_key;
 
     await runSql(
       `UPDATE speaking_partner_settings
-       SET is_free_enabled = ?, free_trial_limit = ?, pricing_mode = ?, session_price = ?,
-           session_duration_mins = ?, pack_messages = ?, ai_provider = ?, ai_model = ?, ai_api_key = ?
+       SET is_free_enabled = ?, free_trial_limit = ?, pricing_mode = 'one_time_unlock',
+           unlock_price = ?, session_price = ?, ai_provider = ?, ai_model = ?, ai_api_key = ?
        WHERE id = 1`,
-      [nextFree, nextTrial, nextPricingMode, nextPrice, nextDuration, nextPack, nextProvider, nextModel, nextKey]
+      [nextFree, nextTrial, nextPrice, nextPrice, nextProvider, nextModel, nextKey]
     );
 
     const updated = await getOrCreateSettings();

@@ -10,10 +10,7 @@ export default function AdminSpeakingPartnerTab({ notify, onRefreshAll }) {
   const [form, setForm] = useState({
     is_free_enabled: false,
     free_trial_limit: 5,
-    pricing_mode: 'session_pass',
-    session_price: 19,
-    session_duration_mins: 30,
-    pack_messages: 25,
+    unlock_price: 199,
     ai_provider: 'gemini',
     ai_model: 'gemini-2.0-flash',
     ai_api_key: ''
@@ -22,6 +19,7 @@ export default function AdminSpeakingPartnerTab({ notify, onRefreshAll }) {
   const [analytics, setAnalytics] = useState({
     total_sessions: 0,
     total_messages: 0,
+    unlocked_users: 0,
     active_learners_today: 0,
     total_wallet_revenue: 0,
     paid_unlocks: 0,
@@ -40,10 +38,7 @@ export default function AdminSpeakingPartnerTab({ notify, onRefreshAll }) {
         setForm({
           is_free_enabled: Boolean(res.settings.is_free_enabled),
           free_trial_limit: Number(res.settings.free_trial_limit ?? 5),
-          pricing_mode: res.settings.pricing_mode || 'session_pass',
-          session_price: Number(res.settings.session_price ?? 19),
-          session_duration_mins: Number(res.settings.session_duration_mins ?? 30),
-          pack_messages: Number(res.settings.pack_messages ?? 25),
+          unlock_price: Number(res.settings.unlock_price ?? res.settings.session_price ?? 199),
           ai_provider: res.settings.ai_provider || 'gemini',
           ai_model: res.settings.ai_model || 'gemini-2.0-flash',
           ai_api_key: res.settings.ai_api_key || ''
@@ -184,10 +179,10 @@ export default function AdminSpeakingPartnerTab({ notify, onRefreshAll }) {
           </label>
         </div>
 
-        {/* 2. Free Trial & Custom Pricing */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+        {/* 2. One-Time Free Trial & ₹199 Unlock Price */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
           <div>
-            <label className="label">Free Trial Allowance (Messages)</label>
+            <label className="label">One-Time Free Trial Allowance (Messages)</label>
             <input
               type="number"
               min={0}
@@ -199,55 +194,17 @@ export default function AdminSpeakingPartnerTab({ notify, onRefreshAll }) {
           </div>
 
           <div>
-            <label className="label">Pricing Mode</label>
-            <select
-              className="input"
-              value={form.pricing_mode}
-              onChange={(e) => setForm((f) => ({ ...f, pricing_mode: e.target.value }))}
-            >
-              <option value="session_pass">Time Pass (Per Session / Daily Pass)</option>
-              <option value="message_pack">Message Pack (Pay-Per-Pack)</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="label">Unlock Price (INR ₹)</label>
+            <label className="label">One-Time Full Unlock Price (INR ₹)</label>
             <input
               type="number"
               min={1}
-              max={5000}
+              max={10000}
               step="1"
               className="input"
-              value={form.session_price}
-              onChange={(e) => setForm((f) => ({ ...f, session_price: Number(e.target.value) }))}
+              value={form.unlock_price}
+              onChange={(e) => setForm((f) => ({ ...f, unlock_price: Number(e.target.value) }))}
             />
           </div>
-
-          {form.pricing_mode === 'session_pass' ? (
-            <div>
-              <label className="label">Pass Duration (Minutes)</label>
-              <input
-                type="number"
-                min={5}
-                max={1440}
-                className="input"
-                value={form.session_duration_mins}
-                onChange={(e) => setForm((f) => ({ ...f, session_duration_mins: Number(e.target.value) }))}
-              />
-            </div>
-          ) : (
-            <div>
-              <label className="label">Messages Per Pack</label>
-              <input
-                type="number"
-                min={1}
-                max={1000}
-                className="input"
-                value={form.pack_messages}
-                onChange={(e) => setForm((f) => ({ ...f, pack_messages: Number(e.target.value) }))}
-              />
-            </div>
-          )}
         </div>
 
         {/* 3. AI API Key & Model Config */}
