@@ -27,12 +27,20 @@ export default function ContactSection({ copy, courses = [], standalone = false 
     e.preventDefault();
     setQuickError('');
     setQuickSuccess('');
+    if (!quickName.trim()) {
+      setQuickError('Please enter your name.');
+      return;
+    }
+    if (!quickPhone.trim()) {
+      setQuickError('Please enter your phone number.');
+      return;
+    }
     setQuickLoading(true);
     try {
       const res = await api.submitInquiry({
         inquiry_type: 'quick_join',
-        name: quickName,
-        phone: quickPhone,
+        name: quickName.trim(),
+        phone: quickPhone.trim(),
         course_interest: quickCourse || 'General Batch Counseling'
       });
       setQuickSuccess(res.message);
@@ -111,9 +119,10 @@ export default function ContactSection({ copy, courses = [], standalone = false 
                   />
                 </div>
                 <div>
-                  <label className="label" style={{ color: '#E2E8F0' }}>Your Name (Optional)</label>
+                  <label className="label" style={{ color: '#E2E8F0' }}>Your Name *</label>
                   <input
                     className="input"
+                    required
                     value={quickName}
                     onChange={(e) => setQuickName(e.target.value)}
                     placeholder="e.g. Rohan Verma"

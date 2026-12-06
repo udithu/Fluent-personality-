@@ -17,6 +17,9 @@ router.post('/', async (req, res) => {
       message = ''
     } = req.body || {};
 
+    if (!name || !String(name).trim()) {
+      return res.status(400).json({ error: 'Name is required.' });
+    }
     if (!phone || !String(phone).trim()) {
       return res.status(400).json({ error: 'Phone number is required.' });
     }
