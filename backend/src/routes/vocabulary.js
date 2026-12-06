@@ -4,10 +4,110 @@ import { requireAuth, requireAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
 
+async function ensureDefaultVocabCategories() {
+  const existing = await queryAll('SELECT id FROM vocabulary_categories LIMIT 1');
+  if (existing.length === 0) {
+    const defaults = [
+      'Word Power Made Easy',
+      'Daily Use',
+      'Interview & Corporate',
+      'Personality & Communication',
+      'General'
+    ];
+    for (let i = 0; i < defaults.length; i += 1) {
+      await runSql('INSERT IGNORE INTO vocabulary_categories (name, display_order) VALUES (?, ?)', [
+        defaults[i],
+        i + 1
+      ]);
+    }
+  }
+}
+
+router.get('/categories', async (req, res) => {
+  try {
+    await ensureDefaultVocabCategories();
+    const rows = await queryAll(
+      'SELECT id, name, display_order FROM vocabulary_categories ORDER BY display_order ASC, name ASC'
+    );
+    res.json({ categories: rows });
+  } catch (err) {
+    console.error('Get vocabulary categories error:', err);
+    res.status(500).json({ error: 'Failed to load vocabulary categories.' });
+  }
+});
+
+router.post('/categories', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    await ensureDefaultVocabCategories();
+    const name = String(req.body?.name || '').trim().slice(0, 120);
+    if (!name) return res.status(400).json({ error: 'Category name is required.' });
+    const dup = await queryOne('SELECT id FROM vocabulary_categories WHERE LOWER(name) = LOWER(?)', [name]);
+    if (dup) return res.status(409).json({ error: `Category "${name}" already exists.` });
+    const { lastInsertRowid } = await runSql(
+      'INSERT INTO vocabulary_categories (name, display_order) VALUES (?, ?)',
+      [name, Number(req.body?.display_order || 10)]
+    );
+    const created = await queryOne('SELECT id, name, display_order FROM vocabulary_categories WHERE id = ?', [
+      lastInsertRowid
+    ]);
+    res.status(201).json({ category: created });
+  } catch (err) {
+    console.error('Create vocabulary category error:', err);
+    res.status(500).json({ error: 'Failed to create vocabulary category.' });
+  }
+});
+
+router.put('/categories/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = await queryOne('SELECT id, name, display_order FROM vocabulary_categories WHERE id = ?', [id]);
+    if (!existing) return res.status(404).json({ error: 'Category not found.' });
+    const nextName = String(req.body?.name ?? existing.name).trim().slice(0, 120);
+    if (!nextName) return res.status(400).json({ error: 'Category name cannot be empty.' });
+    const dup = await queryOne('SELECT id FROM vocabulary_categories WHERE LOWER(name) = LOWER(?) AND id != ?', [
+      nextName,
+      id
+    ]);
+    if (dup) return res.status(409).json({ error: `Category "${nextName}" already exists.` });
+
+    await runSql('UPDATE vocabulary_categories SET name = ?, display_order = ? WHERE id = ?', [
+      nextName,
+      Number(req.body?.display_order ?? existing.display_order),
+      id
+    ]);
+    if (existing.name !== nextName) {
+      await runSql('UPDATE vocabulary SET category = ? WHERE category = ?', [nextName, existing.name]);
+    }
+    const updated = await queryOne('SELECT id, name, display_order FROM vocabulary_categories WHERE id = ?', [id]);
+    res.json({ category: updated });
+  } catch (err) {
+    console.error('Update vocabulary category error:', err);
+    res.status(500).json({ error: 'Failed to update vocabulary category.' });
+  }
+});
+
+router.delete('/categories/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const existing = await queryOne('SELECT id, name FROM vocabulary_categories WHERE id = ?', [id]);
+    if (!existing) return res.status(404).json({ error: 'Category not found.' });
+    await runSql("UPDATE vocabulary SET category = 'General' WHERE category = ?", [existing.name]);
+    await runSql('DELETE FROM vocabulary_categories WHERE id = ?', [id]);
+    res.json({ deleted: true, id });
+  } catch (err) {
+    console.error('Delete vocabulary category error:', err);
+    res.status(500).json({ error: 'Failed to delete vocabulary category.' });
+  }
+});
+
 router.get('/', async (req, res) => {
   try {
+    await ensureDefaultVocabCategories();
     const words = await queryAll('SELECT * FROM vocabulary ORDER BY LOWER(word) ASC, id ASC');
-    res.json({ words });
+    const categories = await queryAll(
+      'SELECT id, name, display_order FROM vocabulary_categories ORDER BY display_order ASC, name ASC'
+    );
+    res.json({ words, categories });
   } catch (err) {
     console.error('Get vocabulary error:', err);
     res.status(500).json({ error: 'Failed to load vocabulary cards.' });
@@ -16,13 +116,34 @@ router.get('/', async (req, res) => {
 
 router.post('/', requireAuth, requireAdmin, async (req, res) => {
   try {
-    const { word, pos, phonetic = '', meaning, example = '' } = req.body || {};
-    if (!word || !pos || !meaning) {
+    const {
+      word,
+      pos,
+      phonetic = '',
+      meaning,
+      meaning_hi = '',
+      example = '',
+      example_hi = '',
+      category = 'General'
+    } = req.body || {};
+    if (!word || !pos || (!meaning && !meaning_hi)) {
       return res.status(400).json({ error: 'word, part of speech (pos), and meaning are required.' });
     }
+    const cleanCat = String(category || 'General').trim() || 'General';
+    await runSql('INSERT IGNORE INTO vocabulary_categories (name, display_order) VALUES (?, 20)', [cleanCat]);
+
     const { lastInsertRowid } = await runSql(
-      'INSERT INTO vocabulary (word, pos, phonetic, meaning, example) VALUES (?, ?, ?, ?, ?)',
-      [String(word).trim(), String(pos).trim(), String(phonetic).trim(), String(meaning).trim(), String(example).trim()]
+      'INSERT INTO vocabulary (word, pos, phonetic, meaning, meaning_hi, example, example_hi, category) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        String(word).trim(),
+        String(pos).trim(),
+        String(phonetic).trim(),
+        String(meaning || '').trim(),
+        String(meaning_hi || '').trim(),
+        String(example || '').trim(),
+        String(example_hi || '').trim(),
+        cleanCat
+      ]
     );
     const created = await queryOne('SELECT * FROM vocabulary WHERE id = ?', [lastInsertRowid]);
     res.status(201).json({ word: created });
@@ -32,10 +153,12 @@ router.post('/', requireAuth, requireAdmin, async (req, res) => {
   }
 });
 
-// Bulk import vocabulary words from Excel / CSV upload
+// Bulk import vocabulary words from Excel / CSV upload (inserts new & enriches existing with Hindi/Category!)
 router.post('/bulk', requireAuth, requireAdmin, async (req, res) => {
   try {
+    await ensureDefaultVocabCategories();
     const rawList = Array.isArray(req.body?.words) ? req.body.words : [];
+    const defaultCategory = String(req.body?.defaultCategory || 'General').trim() || 'General';
     if (rawList.length === 0) {
       return res.status(400).json({ error: 'No vocabulary rows found in uploaded file.' });
     }
@@ -43,47 +166,80 @@ router.post('/bulk', requireAuth, requireAdmin, async (req, res) => {
       return res.status(400).json({ error: 'Please upload up to 1,000 words per file.' });
     }
 
-    const existingRows = await queryAll('SELECT LOWER(TRIM(word)) AS lw FROM vocabulary');
-    const seen = new Set(existingRows.map((r) => r.lw).filter(Boolean));
+    await runSql('INSERT IGNORE INTO vocabulary_categories (name, display_order) VALUES (?, 20)', [defaultCategory]);
+
+    const existingRows = await queryAll('SELECT id, LOWER(TRIM(word)) AS lw FROM vocabulary');
+    const existingMap = new Map(existingRows.map((r) => [r.lw, r.id]));
 
     let inserted = 0;
-    let skipped = 0;
+    let updated = 0;
     let invalid = 0;
 
     for (const item of rawList) {
       const word = String(item?.word || '').trim();
       const meaning = String(item?.meaning || '').trim();
+      const meaningHi = String(item?.meaning_hi || '').trim();
       const pos = String(item?.pos || 'General').trim() || 'General';
       const phonetic = String(item?.phonetic || '').trim();
       const example = String(item?.example || '').trim();
+      const exampleHi = String(item?.example_hi || '').trim();
+      const cat = String(item?.category || defaultCategory).trim() || defaultCategory;
 
-      if (!word || !meaning) {
+      if (!word || (!meaning && !meaningHi)) {
         invalid += 1;
         continue;
       }
 
-      const key = word.toLowerCase();
-      if (seen.has(key)) {
-        skipped += 1;
-        continue;
+      if (cat !== defaultCategory) {
+        await runSql('INSERT IGNORE INTO vocabulary_categories (name, display_order) VALUES (?, 20)', [cat]);
       }
 
-      try {
+      const key = word.toLowerCase();
+      const existingId = existingMap.get(key);
+
+      if (existingId) {
         await runSql(
-          'INSERT INTO vocabulary (word, pos, phonetic, meaning, example) VALUES (?, ?, ?, ?, ?)',
-          [word.slice(0, 120), pos.slice(0, 60), phonetic.slice(0, 120), meaning, example]
+          'UPDATE vocabulary SET pos = ?, phonetic = ?, meaning = ?, meaning_hi = ?, example = ?, example_hi = ?, category = ? WHERE id = ?',
+          [
+            pos.slice(0, 64),
+            phonetic.slice(0, 128),
+            meaning || meaningHi,
+            meaningHi,
+            example,
+            exampleHi,
+            cat.slice(0, 128),
+            existingId
+          ]
         );
-        seen.add(key);
-        inserted += 1;
-      } catch {
-        skipped += 1;
+        updated += 1;
+      } else {
+        try {
+          const { lastInsertRowid } = await runSql(
+            'INSERT INTO vocabulary (word, pos, phonetic, meaning, meaning_hi, example, example_hi, category) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            [
+              word.slice(0, 128),
+              pos.slice(0, 64),
+              phonetic.slice(0, 128),
+              meaning || meaningHi,
+              meaningHi,
+              example,
+              exampleHi,
+              cat.slice(0, 128)
+            ]
+          );
+          existingMap.set(key, lastInsertRowid);
+          inserted += 1;
+        } catch {
+          invalid += 1;
+        }
       }
     }
 
     res.status(201).json({
       ok: true,
       inserted,
-      skipped,
+      updated,
+      skipped: 0,
       invalid,
       totalReceived: rawList.length
     });
@@ -101,14 +257,20 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res) => {
       return res.status(404).json({ error: 'Vocabulary word not found.' });
     }
     const body = req.body || {};
+    const nextCat = String(body.category ?? existing.category ?? 'General').trim() || 'General';
+    await runSql('INSERT IGNORE INTO vocabulary_categories (name, display_order) VALUES (?, 20)', [nextCat]);
+
     await runSql(
-      'UPDATE vocabulary SET word = ?, pos = ?, phonetic = ?, meaning = ?, example = ? WHERE id = ?',
+      'UPDATE vocabulary SET word = ?, pos = ?, phonetic = ?, meaning = ?, meaning_hi = ?, example = ?, example_hi = ?, category = ? WHERE id = ?',
       [
         body.word ?? existing.word,
         body.pos ?? existing.pos,
         body.phonetic ?? existing.phonetic,
         body.meaning ?? existing.meaning,
-        body.example ?? existing.example,
+        body.meaning_hi ?? existing.meaning_hi ?? '',
+        body.example ?? existing.example ?? '',
+        body.example_hi ?? existing.example_hi ?? '',
+        nextCat,
         id
       ]
     );

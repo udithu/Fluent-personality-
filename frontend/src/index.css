@@ -1036,7 +1036,7 @@ a,
 .flip-card {
   position: relative;
   perspective: 1000px;
-  height: 268px;
+  height: 320px;
   cursor: pointer;
   isolation: isolate;
 }

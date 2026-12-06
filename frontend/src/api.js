@@ -50,8 +50,13 @@ export const api = {
   deleteStudentVideo: (id) => request(`/admin/student-videos/${id}`, { method: 'DELETE' }),
 
   getVocabulary: () => request('/vocabulary'),
+  getVocabCategories: () => request('/vocabulary/categories'),
+  addVocabCategory: (name) => request('/admin/vocabulary/categories', { method: 'POST', body: JSON.stringify({ name }) }),
+  updateVocabCategory: (id, name) => request(`/admin/vocabulary/categories/${id}`, { method: 'PUT', body: JSON.stringify({ name }) }),
+  deleteVocabCategory: (id) => request(`/admin/vocabulary/categories/${id}`, { method: 'DELETE' }),
   addVocabulary: (payload) => request('/admin/vocabulary', { method: 'POST', body: JSON.stringify(payload) }),
-  bulkAddVocabulary: (words) => request('/admin/vocabulary/bulk', { method: 'POST', body: JSON.stringify({ words }) }),
+  bulkAddVocabulary: (words, defaultCategory = 'General') =>
+    request('/admin/vocabulary/bulk', { method: 'POST', body: JSON.stringify({ words, defaultCategory }) }),
   updateVocabulary: (id, payload) => request(`/admin/vocabulary/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteVocabulary: (id) => request(`/admin/vocabulary/${id}`, { method: 'DELETE' }),
 

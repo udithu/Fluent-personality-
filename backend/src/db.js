@@ -318,6 +318,13 @@ export async function initDb() {
       created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
+    `CREATE TABLE IF NOT EXISTS vocabulary_categories (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      name VARCHAR(128) NOT NULL UNIQUE,
+      display_order INT NOT NULL DEFAULT 1,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
     `CREATE TABLE IF NOT EXISTS bin_items (
       id INT AUTO_INCREMENT PRIMARY KEY,
       item_type VARCHAR(64) NOT NULL,
@@ -505,7 +512,10 @@ export async function initDb() {
     ['speaking_partner_logs', 'level', "VARCHAR(32) NOT NULL DEFAULT 'Intermediate'"],
     ['speaking_partner_logs', 'suggestion_text', 'TEXT'],
     ['speaking_materials', 'pdf_data', 'LONGTEXT'],
-    ['speaking_materials', 'category', "VARCHAR(128) NOT NULL DEFAULT 'General'"]
+    ['speaking_materials', 'category', "VARCHAR(128) NOT NULL DEFAULT 'General'"],
+    ['vocabulary', 'category', "VARCHAR(128) NOT NULL DEFAULT 'General'"],
+    ['vocabulary', 'meaning_hi', 'TEXT'],
+    ['vocabulary', 'example_hi', 'TEXT']
   ];
 
   for (const [tableName, colName, colDef] of columnMigrations) {

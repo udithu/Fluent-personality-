@@ -228,9 +228,10 @@ export default function PracticeLab({
   const [writingText, setWritingText] = useState(WRITING_TEMPLATES[0].starter);
   const [writeStatus, setWriteStatus] = useState('');
 
-  // Vocab state (alphabetical A-Z sorting + letter filter + search + 10 items per page)
+  // Vocab state (alphabetical A-Z sorting + category filter + letter filter + search + 10 items per page)
   const [flipped, setFlipped] = useState({});
   const [vocabSearch, setVocabSearch] = useState('');
+  const [vocabCategory, setVocabCategory] = useState('All');
   const [vocabLetter, setVocabLetter] = useState('All');
   const [vocabPage, setVocabPage] = useState(1);
   const VOCAB_PER_PAGE = 10;
@@ -240,11 +241,20 @@ export default function PracticeLab({
     String(a.word || '').trim().localeCompare(String(b.word || '').trim(), 'en', { sensitivity: 'base' })
   );
 
-  const availableLetters = new Set(
-    sortedVocabList.map((v) => String(v.word || '').trim().charAt(0).toUpperCase()).filter(Boolean)
+  const vocabCategories = Array.from(
+    new Set(sortedVocabList.map((v) => String(v.category || 'General').trim()).filter(Boolean))
   );
 
-  const filteredVocab = sortedVocabList.filter((v) => {
+  const categoryFilteredVocab =
+    vocabCategory === 'All'
+      ? sortedVocabList
+      : sortedVocabList.filter((v) => String(v.category || 'General').trim() === vocabCategory);
+
+  const availableLetters = new Set(
+    categoryFilteredVocab.map((v) => String(v.word || '').trim().charAt(0).toUpperCase()).filter(Boolean)
+  );
+
+  const filteredVocab = categoryFilteredVocab.filter((v) => {
     if (vocabLetter !== 'All') {
       const firstChar = String(v.word || '').trim().charAt(0).toUpperCase();
       if (firstChar !== vocabLetter) return false;
@@ -254,8 +264,11 @@ export default function PracticeLab({
     return (
       String(v.word || '').toLowerCase().includes(q) ||
       String(v.pos || '').toLowerCase().includes(q) ||
+      String(v.category || '').toLowerCase().includes(q) ||
       String(v.meaning || '').toLowerCase().includes(q) ||
-      String(v.example || '').toLowerCase().includes(q)
+      String(v.meaning_hi || '').toLowerCase().includes(q) ||
+      String(v.example || '').toLowerCase().includes(q) ||
+      String(v.example_hi || '').toLowerCase().includes(q)
     );
   });
   const totalVocabPages = Math.max(1, Math.ceil(filteredVocab.length / VOCAB_PER_PAGE));
@@ -828,8 +841,11 @@ export default function PracticeLab({
                     >
                       <div className="flip-card-inner">
                         <div className="flip-card-front">
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <span className="badge badge-navy">{v.pos}</span>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                              <span className="badge badge-navy">{v.pos}</span>
+                              {v.category && <span className="badge badge-amber">{v.category}</span>}
+                            </div>
                             {isMastered && (
                               <span className="badge badge-emerald">
                                 <CheckCircle2 size={12} /> Mastered
@@ -837,21 +853,31 @@ export default function PracticeLab({
                             )}
                           </div>
                           <div>
-                            <h3 style={{ margin: '0 0 4px', fontSize: '1.6rem' }}>{v.word}</h3>
-                            <div style={{ color: 'var(--amber-hover)', fontWeight: 600, fontSize: '0.9rem' }}>{v.phonetic}</div>
+                            <h3 style={{ margin: '0 0 4px', fontSize: '1.5rem' }}>{v.word}</h3>
+                            <div style={{ color: 'var(--amber-hover)', fontWeight: 600, fontSize: '0.88rem' }}>{v.phonetic}</div>
                           </div>
-                          <div style={{ fontSize: '0.8rem', color: 'var(--slate)' }}>Tap card to reveal meaning →</div>
+                          <div style={{ fontSize: '0.8rem', color: 'var(--slate)' }}>Tap card to reveal English &amp; Hindi meaning →</div>
                         </div>
 
                         <div className="flip-card-back">
                           <div>
-                            <div style={{ fontSize: '0.82rem', color: 'var(--amber)', fontWeight: 700, marginBottom: 6 }}>
+                            <div style={{ fontSize: '0.82rem', color: '#FDE68A', fontWeight: 700, marginBottom: 6 }}>
                               {v.word} {v.phonetic ? `(${v.phonetic})` : ''}
                             </div>
-                            <p style={{ margin: '0 0 10px', fontSize: '0.9rem' }}>{v.meaning}</p>
+                            <p style={{ margin: '0 0 6px', fontSize: '0.87rem', lineHeight: 1.45 }}>{v.meaning}</p>
+                            {v.meaning_hi && (
+                              <p style={{ margin: '0 0 8px', fontSize: '0.86rem', color: '#FCD34D', fontWeight: 700, lineHeight: 1.45 }}>
+                                {v.meaning_hi}
+                              </p>
+                            )}
                             {v.example && (
-                              <p style={{ margin: 0, fontSize: '0.82rem', color: '#CBD5E1', fontStyle: 'italic' }}>
+                              <p style={{ margin: '0 0 4px', fontSize: '0.8rem', color: '#CBD5E1', fontStyle: 'italic', lineHeight: 1.4 }}>
                                 “{v.example}”
+                              </p>
+                            )}
+                            {v.example_hi && (
+                              <p style={{ margin: 0, fontSize: '0.8rem', color: '#E2E8F0', lineHeight: 1.4 }}>
+                                {v.example_hi}
                               </p>
                             )}
                           </div>
@@ -903,6 +929,37 @@ export default function PracticeLab({
                 }}
               />
             </div>
+
+            {/* Vocabulary Category Filter Pills */}
+            {vocabCategories.length > 0 && (
+              <div className="filter-pills" role="group" aria-label="Filter vocabulary by category" style={{ marginBottom: 14 }}>
+                <button
+                  type="button"
+                  className={`filter-pill ${vocabCategory === 'All' ? 'active' : ''}`}
+                  onClick={() => {
+                    setVocabCategory('All');
+                    setVocabLetter('All');
+                    setVocabPage(1);
+                  }}
+                >
+                  All Categories ({sortedVocabList.length})
+                </button>
+                {vocabCategories.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    className={`filter-pill ${vocabCategory === cat ? 'active' : ''}`}
+                    onClick={() => {
+                      setVocabCategory(cat);
+                      setVocabLetter('All');
+                      setVocabPage(1);
+                    }}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {/* A–Z Alphabet Filter Bar */}
             <div
@@ -972,8 +1029,11 @@ export default function PracticeLab({
                   >
                     <div className="flip-card-inner">
                       <div className="flip-card-front">
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span className="badge badge-navy">{v.pos}</span>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                            <span className="badge badge-navy">{v.pos}</span>
+                            {v.category && <span className="badge badge-amber">{v.category}</span>}
+                          </div>
                           {isMastered && (
                             <span className="badge badge-emerald">
                               <CheckCircle2 size={12} /> Mastered
@@ -981,21 +1041,33 @@ export default function PracticeLab({
                           )}
                         </div>
                         <div>
-                          <h3 style={{ margin: '0 0 4px', fontSize: '1.6rem' }}>{v.word}</h3>
-                          <div style={{ color: 'var(--amber-hover)', fontWeight: 600, fontSize: '0.9rem' }}>{v.phonetic}</div>
+                          <h3 style={{ margin: '0 0 4px', fontSize: '1.48rem' }}>{v.word}</h3>
+                          <div style={{ color: 'var(--amber-hover)', fontWeight: 600, fontSize: '0.88rem' }}>{v.phonetic}</div>
                         </div>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--slate)' }}>Tap card to reveal meaning →</div>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--slate)' }}>Tap card to reveal English &amp; Hindi meaning →</div>
                       </div>
 
                       <div className="flip-card-back">
                         <div>
-                          <div style={{ fontSize: '0.82rem', color: 'var(--amber)', fontWeight: 700, marginBottom: 6 }}>
-                            {v.word} ({v.phonetic})
+                          <div style={{ fontSize: '0.82rem', color: '#FDE68A', fontWeight: 700, marginBottom: 6 }}>
+                            {v.word} {v.phonetic ? `(${v.phonetic})` : ''}
                           </div>
-                          <p style={{ margin: '0 0 10px', fontSize: '0.9rem' }}>{v.meaning}</p>
-                          <p style={{ margin: 0, fontSize: '0.82rem', color: '#CBD5E1', fontStyle: 'italic' }}>
-                            “{v.example}”
-                          </p>
+                          <p style={{ margin: '0 0 6px', fontSize: '0.86rem', lineHeight: 1.45 }}>{v.meaning}</p>
+                          {v.meaning_hi && (
+                            <p style={{ margin: '0 0 8px', fontSize: '0.85rem', color: '#FCD34D', fontWeight: 700, lineHeight: 1.45 }}>
+                              {v.meaning_hi}
+                            </p>
+                          )}
+                          {v.example && (
+                            <p style={{ margin: '0 0 4px', fontSize: '0.79rem', color: '#CBD5E1', fontStyle: 'italic', lineHeight: 1.4 }}>
+                              “{v.example}”
+                            </p>
+                          )}
+                          {v.example_hi && (
+                            <p style={{ margin: 0, fontSize: '0.79rem', color: '#E2E8F0', lineHeight: 1.4 }}>
+                              {v.example_hi}
+                            </p>
+                          )}
                         </div>
                         <button
                           type="button"
