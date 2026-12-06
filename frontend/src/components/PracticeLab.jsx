@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BookMarked, CheckCircle2, Mic, PenTool, RefreshCw, Save, Square, Volume2 } from 'lucide-react';
+import { BookMarked, CheckCircle2, Flame, Mic, PenTool, RefreshCw, Save, Square, Volume2 } from 'lucide-react';
 import { api } from '../api';
+import { getPracticeStreak, recordPracticeActivity } from '../utils/practiceStreak';
 
 const SPEAKING_PROMPTS = [
   'Introduce yourself in 60 seconds as if you are meeting a senior client for the first time.',
@@ -178,6 +179,15 @@ export default function PracticeLab({
   // Speaking state
   const [promptIdx, setPromptIdx] = useState(0);
   const [recording, setRecording] = useState(false);
+  const [streak, setStreak] = useState(() => getPracticeStreak(user?.streak_days || 0));
+
+  useEffect(() => {
+    setStreak(getPracticeStreak(user?.streak_days || 0));
+  }, [user?.streak_days]);
+
+  const markPracticedToday = () => {
+    setStreak(recordPracticeActivity(user?.streak_days || 0));
+  };
   const [secondsLeft, setSecondsLeft] = useState(60);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [audioUrl, setAudioUrl] = useState('');
@@ -513,6 +523,7 @@ export default function PracticeLab({
       });
       setWriteStatus('Writing draft saved to your Learning Portal!');
       if (onLogSaved) onLogSaved();
+      markPracticedToday();
     } catch (err) {
       setWriteStatus(err.message);
     }
@@ -520,6 +531,7 @@ export default function PracticeLab({
 
   const handleMasterToggle = async (word, e) => {
     e.stopPropagation();
+    markPracticedToday();
     if (!user) {
       onRequireAuth();
       return;
@@ -536,11 +548,19 @@ export default function PracticeLab({
   return (
     <section className="section" id="lab">
       <div className="container">
-        <div className="section-header">
+        <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 14 }}>
           <div>
             <div className="section-eyebrow">Daily Skill Gym</div>
             <HeadingTag className="section-title">{copy.labTitle}</HeadingTag>
             <p className="section-desc">{copy.labDesc}</p>
+          </div>
+          <div className={`streak-pill ${streak.practicedToday ? 'active' : ''}`} title="Practice daily to grow your English fluency streak">
+            <Flame size={16} />
+            <span>
+              {streak.count > 0
+                ? `${streak.count}-Day Streak${streak.practicedToday ? ' · Active Today' : ''}`
+                : 'Start Your Daily Streak'}
+            </span>
           </div>
         </div>
 

@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   CreditCard,
   Download,
+  Flame,
   Lightbulb,
   Lock,
   Mic,
@@ -17,6 +18,7 @@ import {
   X
 } from 'lucide-react';
 import { api } from '../api';
+import { getPracticeStreak, recordPracticeActivity } from '../utils/practiceStreak';
 
 const CATEGORIES = [
   'Daily Routine',
@@ -979,13 +981,22 @@ export default function SpeakingPartnerPage({
         {!setupComplete ? (
           <div className="card" style={{ padding: 'clamp(20px, 4vw, 32px)', border: '2px solid #F59E0B' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <img
                   src="/favicon.png"
                   alt="Fluent Personality"
                   style={{ width: 34, height: 34, borderRadius: 8, objectFit: 'contain' }}
                 />
                 <span className="badge badge-amber">AI English Speaking Partner</span>
+                {(() => {
+                  const s = getPracticeStreak(user?.streak_days || 0);
+                  return (
+                    <span className={`streak-pill ${s.practicedToday ? 'active' : ''}`} style={{ padding: '4px 10px', fontSize: '0.76rem' }}>
+                      <Flame size={14} />
+                      <span>{s.count > 0 ? `${s.count}-Day Streak` : 'Daily Streak'}</span>
+                    </span>
+                  );
+                })()}
               </div>
               <button type="button" className="btn btn-outline btn-sm" onClick={() => onNavigate('/')}>
                 <ArrowLeft size={14} /> Home
@@ -1056,6 +1067,7 @@ export default function SpeakingPartnerPage({
                 className="btn btn-primary"
                 onClick={() => {
                   unlockMobileSpeech();
+                  recordPracticeActivity(user?.streak_days || 0);
                   setSetupComplete(true);
                 }}
               >

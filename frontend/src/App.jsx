@@ -20,6 +20,7 @@ import SpeakingPartnerBanner from './components/SpeakingPartnerBanner';
 import ChallengesSection from './components/ChallengesSection';
 import AnonymousComplaintSection from './components/AnonymousComplaintSection';
 import ReviewsSection from './components/ReviewsSection';
+import FloatingWhatsApp from './components/FloatingWhatsApp';
 
 const StudentPortal = lazy(() => import('./components/StudentPortal'));
 const AdminPanel = lazy(() => import('./components/AdminPanel'));
@@ -170,6 +171,30 @@ export default function App() {
     localStorage.setItem('fp_lang', lang);
     document.documentElement.lang = lang === 'hi' ? 'hi-Latn' : 'en';
   }, [lang]);
+
+  // Dynamic Google Analytics 4 (GA4) loader & SPA pageview tracker
+  useEffect(() => {
+    const gaId = String(settings.ga_measurement_id || '').trim();
+    if (!gaId || !/^G-[A-Z0-9]+$/i.test(gaId)) return;
+    if (!window.__fpGaLoadedId) {
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = window.gtag || function gtag() { window.dataLayer.push(arguments); };
+      window.gtag('js', new Date());
+      window.gtag('config', gaId, { send_page_view: false });
+      const script = document.createElement('script');
+      script.async = true;
+      script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaId)}`;
+      document.head.appendChild(script);
+      window.__fpGaLoadedId = gaId;
+    }
+    if (typeof window.gtag === 'function') {
+      window.gtag('event', 'page_view', {
+        page_path: currentRoute,
+        page_location: window.location.href,
+        page_title: document.title
+      });
+    }
+  }, [settings.ga_measurement_id, currentRoute]);
 
   useEffect(() => {
     const onPop = () => setCurrentRoute(normalizeRoute(window.location.pathname));
@@ -728,6 +753,8 @@ export default function App() {
           {toast}
         </div>
       )}
+
+      <FloatingWhatsApp settings={settings} currentRoute={currentRoute} lang={lang} />
     </div>
   );
 }

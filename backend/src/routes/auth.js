@@ -6,7 +6,41 @@ import { sendPasswordResetOtpEmail } from '../services/emailService.js';
 
 const router = express.Router();
 
-router.post('/register', async (req, res) => {
+// Lightweight sliding-window rate limiter to protect auth & OTP endpoints
+const rateBuckets = new Map();
+function createRateLimiter({ windowMs, max, keyPrefix }) {
+  return (req, res, next) => {
+    const ip =
+      String(req.headers['x-forwarded-for'] || req.ip || req.socket?.remoteAddress || 'unknown')
+        .split(',')[0]
+        .trim();
+    const key = `${keyPrefix}:${ip}`;
+    const now = Date.now();
+    const cutoff = now - windowMs;
+    const prev = rateBuckets.get(key) || [];
+    const recent = prev.filter((ts) => ts > cutoff);
+    if (recent.length >= max) {
+      return res.status(429).json({
+        error: 'Too many attempts. Please wait a few minutes and try again.'
+      });
+    }
+    recent.push(now);
+    rateBuckets.set(key, recent);
+    if (rateBuckets.size > 5000) {
+      for (const [k, list] of rateBuckets.entries()) {
+        if (!list.length || list[list.length - 1] <= cutoff) rateBuckets.delete(k);
+      }
+    }
+    return next();
+  };
+}
+
+const loginLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 12, keyPrefix: 'login' });
+const registerLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 8, keyPrefix: 'register' });
+const forgotLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 6, keyPrefix: 'forgot' });
+const resetLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10, keyPrefix: 'reset' });
+
+router.post('/register', registerLimiter, async (req, res) => {
   try {
     const { name, email, password, phone = '' } = req.body || {};
     if (!name || !email || !password) {
@@ -55,7 +89,7 @@ router.post('/register', async (req, res) => {
   }
 });
 
-router.post('/login', async (req, res) => {
+router.post('/login', loginLimiter, async (req, res) => {
   try {
     const { email, password } = req.body || {};
     if (!email || !password) {
@@ -104,7 +138,7 @@ router.get('/me', requireAuth, (req, res) => {
   res.json({ user: req.user });
 });
 
-router.post('/forgot-password', async (req, res) => {
+router.post('/forgot-password', forgotLimiter, async (req, res) => {
   try {
     const { email } = req.body || {};
     if (!email || !String(email).trim()) {
@@ -143,7 +177,7 @@ router.post('/forgot-password', async (req, res) => {
   }
 });
 
-router.post('/reset-password', async (req, res) => {
+router.post('/reset-password', resetLimiter, async (req, res) => {
   try {
     const { email, otp, newPassword } = req.body || {};
     if (!email || !otp || !newPassword) {

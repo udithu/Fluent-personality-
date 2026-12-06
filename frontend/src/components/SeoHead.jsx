@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
 export const SITE_URL = 'https://fluentpersonality.com';
-export const DEFAULT_OG_IMAGE = `${SITE_URL}/icon-512.png`;
+export const DEFAULT_OG_IMAGE = `${SITE_URL}/og-banner.jpg`;
 
 function upsertMeta(attrName, attrValue, content) {
   let el = document.head.querySelector(`meta[${attrName}="${attrValue}"]`);

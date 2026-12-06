@@ -100,6 +100,8 @@ export default function AdminPanel({
   const [certSigText, setCertSigText] = useState(settings.certificate_signature_text || 'Girish Pandey');
   const [certSigImage, setCertSigImage] = useState(settings.certificate_signature_image || '');
   const [certSignatoryTitle, setCertSignatoryTitle] = useState(settings.certificate_signatory_title || 'Founder & Public Speaking Coach');
+  const [gaMeasurementId, setGaMeasurementId] = useState(settings.ga_measurement_id || '');
+  const [whatsappFloatEnabled, setWhatsappFloatEnabled] = useState(settings.whatsapp_float_enabled !== false);
   const [heroHighlights, setHeroHighlights] = useState(settings.hero_highlights || []);
   const [socialLinks, setSocialLinks] = useState(settings.social_links || []);
 
@@ -220,6 +222,8 @@ export default function AdminPanel({
     setCertSigText(settings.certificate_signature_text || 'Girish Pandey');
     setCertSigImage(settings.certificate_signature_image || '');
     setCertSignatoryTitle(settings.certificate_signatory_title || 'Founder & Public Speaking Coach');
+    setGaMeasurementId(settings.ga_measurement_id || '');
+    setWhatsappFloatEnabled(settings.whatsapp_float_enabled !== false);
     setHeroHighlights(settings.hero_highlights || []);
     setSocialLinks(settings.social_links || []);
   }, [settings]);
@@ -548,6 +552,8 @@ export default function AdminPanel({
         certificate_signature_text: certSigText,
         certificate_signature_image: certSigImage,
         certificate_signatory_title: certSignatoryTitle,
+        ga_measurement_id: gaMeasurementId.trim(),
+        whatsapp_float_enabled: whatsappFloatEnabled,
         hero_highlights: heroHighlights,
         social_links: socialLinks
       });
@@ -1254,6 +1260,29 @@ export default function AdminPanel({
                     <input type="file" accept="image/*" hidden onChange={(e) => readFileAsDataUrl(e.target.files?.[0], setCertSigImage)} />
                   </label>
                 </div>
+              </div>
+            </div>
+
+            <div style={{ borderTop: '1px solid var(--border)', paddingTop: 18 }}>
+              <h4 style={{ margin: '0 0 6px' }}>Growth, Analytics & WhatsApp Quick Help</h4>
+              <p style={{ margin: '0 0 12px', fontSize: '0.82rem', color: 'var(--slate)' }}>
+                Paste your Google Analytics 4 Measurement ID (e.g. G-XXXXXXXXXX) to track daily visitors and conversions, and toggle the floating WhatsApp button.
+              </p>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12, alignItems: 'center' }}>
+                <input
+                  className="input"
+                  value={gaMeasurementId}
+                  onChange={(e) => setGaMeasurementId(e.target.value)}
+                  placeholder="Google Analytics ID (e.g. G-XXXXXXXXXX)"
+                />
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, fontSize: '0.88rem', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={whatsappFloatEnabled}
+                    onChange={(e) => setWhatsappFloatEnabled(e.target.checked)}
+                  />
+                  Show Floating WhatsApp &quot;Ask / Free Demo&quot; Button
+                </label>
               </div>
             </div>
 

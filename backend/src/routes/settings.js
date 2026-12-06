@@ -49,6 +49,8 @@ async function formatSettings() {
     certificate_signature_text: raw.certificate_signature_text || 'Girish Pandey',
     certificate_signature_image: raw.certificate_signature_image || '',
     certificate_signatory_title: raw.certificate_signatory_title || 'Founder & Academic Director',
+    ga_measurement_id: raw.ga_measurement_id || '',
+    whatsapp_float_enabled: raw.whatsapp_float_enabled !== 'false',
     hero_highlights: heroHighlights,
     social_links: socialLinks,
     payment_gateway: {
@@ -98,7 +100,9 @@ router.put('/', requireAuth, requireAdmin, async (req, res) => {
       'popup_link',
       'certificate_signature_text',
       'certificate_signature_image',
-      'certificate_signatory_title'
+      'certificate_signatory_title',
+      'ga_measurement_id',
+      'whatsapp_float_enabled'
     ];
 
     for (const key of scalarKeys) {
