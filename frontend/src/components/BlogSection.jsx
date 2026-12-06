@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, BookOpen, Calendar, Clock, User } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Calendar, Clock, Sparkles, User } from 'lucide-react';
 
 function getLocalizedBlog(post, lang) {
   if (!post) return { title: '', excerpt: '', content: '', hasHinglish: false };
@@ -213,11 +213,13 @@ export default function BlogSection({
   return (
     <section className="section" id="blog">
       <div className="container">
-        <div className="section-header">
+        <div className="bj-header">
           <div>
-            <div className="section-eyebrow">{copy.blogEyebrow || 'Fluency Journal'}</div>
-            <HeadingTag className="section-title">{copy.blogTitle}</HeadingTag>
-            <p className="section-desc">{copy.blogDesc}</p>
+            <div className="bj-eyebrow">
+              <Sparkles size={13} /> {copy.blogEyebrow || 'Fluency Journal'}
+            </div>
+            <HeadingTag className="section-title" style={{ marginBottom: 6 }}>{copy.blogTitle}</HeadingTag>
+            <p className="section-desc" style={{ margin: 0 }}>{copy.blogDesc}</p>
           </div>
           {previewMode && onExploreMore && (
             <button type="button" className="btn btn-primary" onClick={onExploreMore}>
@@ -228,7 +230,7 @@ export default function BlogSection({
         </div>
 
         {!previewMode && categories.length > 1 && (
-          <div className="filter-pills">
+          <div className="filter-pills" style={{ marginBottom: 24 }}>
             {categories.map((cat) => (
               <button
                 key={cat}
@@ -245,8 +247,8 @@ export default function BlogSection({
         {loading && blogs.length === 0 ? (
           <div className="courses-grid" aria-busy="true" aria-label="Loading blog articles">
             {[1, 2, 3].map((n) => (
-              <div key={n} className="card course-card" style={{ padding: 0, overflow: 'hidden' }}>
-                <div className="skeleton-box" style={{ height: 180, borderRadius: 0 }} />
+              <div key={n} className="bj-card" style={{ overflow: 'hidden' }}>
+                <div className="skeleton-box" style={{ height: 200, borderRadius: 0 }} />
                 <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <div className="skeleton-box" style={{ height: 20, width: '35%' }} />
                   <div className="skeleton-box" style={{ height: 24, width: '90%' }} />
@@ -263,47 +265,71 @@ export default function BlogSection({
           <div className="courses-grid">
             {visibleBlogs.map((post) => {
               const loc = getLocalizedBlog(post, lang);
+              const authorInitial = String(post.author || 'FP').trim().charAt(0).toUpperCase() || 'F';
+              const dateLabel = new Date(post.published_at || post.created_at).toLocaleDateString('en-IN', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric'
+              });
+
               return (
-                <article key={post.id} className="card course-card animate-fade-up" style={{ padding: 0, overflow: 'hidden' }}>
-                  <div>
-                    {post.cover_image && (
-                      <div style={{ height: 190, background: 'var(--navy)' }}>
-                        <img
-                          src={post.cover_image}
-                          alt={loc.title}
-                          loading="lazy"
-                          decoding="async"
-                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                        />
+                <article key={post.id} className="bj-card animate-fade-up">
+                  <button
+                    type="button"
+                    className="bj-cover-btn"
+                    onClick={() => handleOpenPost(post)}
+                    aria-label={`Read article: ${loc.title}`}
+                  >
+                    {post.cover_image ? (
+                      <img
+                        src={post.cover_image}
+                        alt={loc.title}
+                        loading="lazy"
+                        decoding="async"
+                        className="bj-cover-img"
+                      />
+                    ) : (
+                      <div className="bj-cover-fallback" aria-hidden="true">
+                        <BookOpen size={36} color="#FDE68A" strokeWidth={1.6} />
                       </div>
                     )}
-                    <div style={{ padding: '20px 22px 12px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                          <span className="badge badge-amber">{post.category}</span>
-                          {loc.hasHinglish && (
-                            <span className="badge badge-navy" style={{ fontSize: '0.68rem' }}>EN / Hinglish</span>
-                          )}
-                        </div>
-                        <span style={{ fontSize: '0.78rem', color: 'var(--slate)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                          <Clock size={13} /> {post.read_time}
+                    <div className="bj-cover-scrim" aria-hidden="true" />
+                    <div className="bj-cover-top" aria-hidden="true">
+                      <span className="bj-cat-pill">{post.category || 'Fluency'}</span>
+                      {post.read_time && (
+                        <span className="bj-time-pill">
+                          <Clock size={12} /> {post.read_time}
                         </span>
-                      </div>
-                      <h3 style={{ margin: '0 0 10px', fontSize: '1.2rem' }}>{loc.title}</h3>
-                      <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--slate)' }}>{loc.excerpt}</p>
+                      )}
                     </div>
+                  </button>
+
+                  <div className="bj-body">
+                    <div className="bj-meta-strip">
+                      <span className="bj-date">
+                        <Calendar size={12} /> {dateLabel}
+                      </span>
+                      {loc.hasHinglish && <span className="bj-lang-chip">EN / Hinglish</span>}
+                    </div>
+
+                    <h3 className="bj-title" onClick={() => handleOpenPost(post)}>
+                      {loc.title}
+                    </h3>
+                    <p className="bj-excerpt">{loc.excerpt}</p>
                   </div>
 
-                  <div style={{ padding: '14px 22px 20px', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                    <span style={{ fontSize: '0.82rem', color: 'var(--slate)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                      <User size={14} /> {post.author}
-                    </span>
+                  <div className="bj-footer">
+                    <div className="bj-author">
+                      <span className="bj-author-dot" aria-hidden="true">{authorInitial}</span>
+                      <span className="bj-author-name">{post.author || 'Fluent Personality'}</span>
+                    </div>
                     <button
                       type="button"
-                      className="btn btn-outline btn-sm"
+                      className="bj-read-btn"
                       onClick={() => handleOpenPost(post)}
                     >
-                      <BookOpen size={14} /> {copy.blogReadArticle || 'Read Article'}
+                      <span>{copy.blogReadArticle || 'Read'}</span>
+                      <ArrowRight size={14} />
                     </button>
                   </div>
                 </article>
