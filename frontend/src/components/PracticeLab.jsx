@@ -568,65 +568,78 @@ export default function PracticeLab({
     <section
       className="section"
       id="lab"
-      style={standalone ? { minHeight: '100dvh', padding: '22px 0 48px' } : undefined}
+      style={standalone ? { minHeight: '100dvh', padding: '20px 0 48px' } : undefined}
     >
       <div className="container">
-        <div className="pl-studio-shell animate-fade-up">
-          {/* Royal Navy & Gold Studio Header + Tab Bar */}
-          <div className="pl-hero-banner">
-            <div className="pl-top-row">
-              {standalone ? (
-                <button
-                  type="button"
-                  className="pl-back-btn"
-                  onClick={() => (onBack ? onBack() : window.history.back())}
-                  aria-label="Go back"
-                >
-                  <ArrowLeft size={16} /> Back
-                </button>
-              ) : (
-                <span className="pl-eyebrow-pill">
-                  <Flame size={13} /> Daily Skill Gym
-                </span>
-              )}
-
-              <div className={`pl-streak-badge ${streak.practicedToday ? 'active' : ''}`} title="Practice daily to grow your English fluency streak">
-                <Flame size={15} />
-                <span>
-                  {streak.count > 0
-                    ? `${streak.count}-Day Streak${streak.practicedToday ? ' · Active Today' : ''}`
-                    : 'Start Your Daily Streak'}
-                </span>
-              </div>
-            </div>
-
-            <div className="pl-title-wrap">
-              {standalone && (
-                <div className="pl-eyebrow-pill" style={{ marginBottom: 8 }}>
-                  <Flame size={13} /> Daily Skill Gym
-                </div>
-              )}
-              <HeadingTag className="pl-title">{copy.labTitle}</HeadingTag>
-              <p className="pl-desc">{copy.labDesc}</p>
-            </div>
-
-            <div className="pl-tabs-bar" role="tablist">
-              <button type="button" className={`pl-tab-btn ${tab === 'speaking' ? 'active' : ''}`} onClick={() => setTab('speaking')}>
-                <Mic size={16} /> <span>{copy.labTabSpeaking || 'Speaking Practice'}</span>
-              </button>
-              <button type="button" className={`pl-tab-btn ${tab === 'writing' ? 'active' : ''}`} onClick={() => setTab('writing')}>
-                <PenTool size={16} /> <span>{copy.labTabWriting || 'Writing Studio'}</span>
-              </button>
-              <button type="button" className={`pl-tab-btn ${tab === 'vocab' ? 'active' : ''}`} onClick={() => setTab('vocab')}>
-                <BookMarked size={16} /> <span>{copy.labTabVocab || 'Vocabulary Flip Cards'}</span>
-              </button>
+        {standalone && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 18, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={() => (onBack ? onBack() : window.history.back())}
+              aria-label="Go back"
+            >
+              <ArrowLeft size={16} /> Back
+            </button>
+            <div className={`streak-pill ${streak.practicedToday ? 'active' : ''}`} title="Practice daily to grow your English fluency streak">
+              <Flame size={15} />
+              <span>
+                {streak.count > 0
+                  ? `${streak.count}-Day Streak${streak.practicedToday ? ' · Active Today' : ''}`
+                  : 'Start Your Daily Streak'}
+              </span>
             </div>
           </div>
+        )}
 
-          <div className="pl-stage-body">
+        <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 14, marginBottom: 20 }}>
+          <div>
+            <div className="section-eyebrow">Daily Skill Gym</div>
+            <HeadingTag className="section-title" style={{ marginBottom: 6 }}>{copy.labTitle}</HeadingTag>
+            <p className="section-desc" style={{ margin: 0 }}>{copy.labDesc}</p>
+          </div>
+          {!standalone && (
+            <div className={`streak-pill ${streak.practicedToday ? 'active' : ''}`} title="Practice daily to grow your English fluency streak">
+              <Flame size={15} />
+              <span>
+                {streak.count > 0
+                  ? `${streak.count}-Day Streak${streak.practicedToday ? ' · Active Today' : ''}`
+                  : 'Start Your Daily Streak'}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* Sleek Royal Navy & Gold 3-Mode Selector */}
+        <div className="pl-mode-strip" role="tablist" aria-label="Practice modes">
+          <button type="button" role="tab" aria-selected={tab === 'speaking'} className={`pl-mode-card ${tab === 'speaking' ? 'active' : ''}`} onClick={() => setTab('speaking')}>
+            <span className="pl-mode-icon"><Mic size={18} /></span>
+            <span className="pl-mode-text">
+              <strong>{copy.labTabSpeaking || 'Speaking Practice'}</strong>
+              <small>60s Fluency &amp; WPM</small>
+            </span>
+          </button>
+
+          <button type="button" role="tab" aria-selected={tab === 'writing'} className={`pl-mode-card ${tab === 'writing' ? 'active' : ''}`} onClick={() => setTab('writing')}>
+            <span className="pl-mode-icon"><PenTool size={18} /></span>
+            <span className="pl-mode-text">
+              <strong>{copy.labTabWriting || 'Writing Studio'}</strong>
+              <small>Templates &amp; Clarity</small>
+            </span>
+          </button>
+
+          <button type="button" role="tab" aria-selected={tab === 'vocab'} className={`pl-mode-card ${tab === 'vocab' ? 'active' : ''}`} onClick={() => setTab('vocab')}>
+            <span className="pl-mode-icon"><BookMarked size={18} /></span>
+            <span className="pl-mode-text">
+              <strong>{copy.labTabVocab || 'Vocabulary Flip Cards'}</strong>
+              <small>A–Z Power Words</small>
+            </span>
+          </button>
+        </div>
+
         {tab === 'speaking' && (
-          <div className="card pl-inner-card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 28 }}>
-            <div>
+          <div className="pl-work-grid">
+            <div className="card pl-panel-light">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
                 <span className="badge badge-amber">{copy.labDrillBadge || '60-Second Fluency Drill'}</span>
                 <button
@@ -637,13 +650,13 @@ export default function PracticeLab({
                   <RefreshCw size={14} /> {copy.labNewTopic || 'New Topic'}
                 </button>
               </div>
-              <h3 style={{ margin: '0 0 14px', fontSize: '1.3rem', lineHeight: 1.35 }}>{currentPromptText}</h3>
+              <h3 style={{ margin: '0 0 16px', fontSize: '1.22rem', lineHeight: 1.38 }}>{currentPromptText}</h3>
 
               <div className="pl-timer-console">
                 <div className={`pl-timer-digits ${secondsLeft <= 10 ? 'is-urgent' : ''}`}>
                   00:{String(secondsLeft).padStart(2, '0')}
                 </div>
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', flex: '1 1 180px' }}>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                   {!recording ? (
                     <button type="button" className="btn btn-primary" onClick={startRecording}>
                       <Mic size={16} /> {copy.labStartSpeaking || 'Start Speaking'}
@@ -685,23 +698,26 @@ export default function PracticeLab({
               )}
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', background: 'var(--cream)', borderRadius: 14, padding: 20, border: '1px solid var(--border)' }}>
+            <div className="pl-metrics-navy">
               <div>
-                <h4 style={{ margin: '0 0 14px' }}>{copy.labMetricsTitle || 'Live Fluency Metrics'}</h4>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 18 }}>
-                  <div className="card" style={{ padding: 14, textAlign: 'center' }}>
-                    <div style={{ fontSize: '1.35rem', fontWeight: 800 }}>{elapsedSec}s</div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--slate)' }}>{copy.labDuration || 'Duration'}</div>
+                <h4 className="pl-metrics-heading">{copy.labMetricsTitle || 'Live Fluency Metrics'}</h4>
+                <div className="pl-metrics-grid">
+                  <div className="pl-metric-box">
+                    <div className="pl-metric-val">{elapsedSec}s</div>
+                    <div className="pl-metric-lbl">{copy.labDuration || 'Duration'}</div>
                   </div>
-                  <div className="card" style={{ padding: 14, textAlign: 'center' }}>
-                    <div style={{ fontSize: '1.35rem', fontWeight: 800 }}>{estimatedWpm}</div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--slate)' }}>{copy.labEstWpm || 'Est. WPM'}</div>
+                  <div className="pl-metric-box">
+                    <div className="pl-metric-val">{estimatedWpm}</div>
+                    <div className="pl-metric-lbl">{copy.labEstWpm || 'Est. WPM'}</div>
                   </div>
-                  <div className="card" style={{ padding: 14, textAlign: 'center' }}>
-                    <div style={{ fontSize: '1.35rem', fontWeight: 800, color: fillerCount > 2 ? 'var(--rose)' : fillerCount > 0 ? 'var(--amber-hover)' : 'var(--emerald)' }}>
+                  <div className="pl-metric-box">
+                    <div
+                      className="pl-metric-val"
+                      style={{ color: fillerCount > 2 ? '#FB7185' : fillerCount > 0 ? '#FBBF24' : '#34D399' }}
+                    >
                       {fillerCount}
                     </div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--slate)' }}>{copy.labFillerWords || 'Filler Words'}</div>
+                    <div className="pl-metric-lbl">{copy.labFillerWords || 'Fillers'}</div>
                   </div>
                 </div>
                 {fillerAnalysis.breakdown.length > 0 && (
@@ -713,18 +729,18 @@ export default function PracticeLab({
                     ))}
                   </div>
                 )}
-                <p style={{ fontSize: '0.88rem', color: 'var(--slate)', margin: 0 }}>
+                <p className="pl-metrics-tip">
                   Tip: Aim for <strong>115–145 WPM</strong> with deliberate 1-second pauses instead of saying “um” or “actually”.
                 </p>
               </div>
 
               <div style={{ marginTop: 18 }}>
                 {speakStatus && (
-                  <div style={{ marginBottom: 10, fontSize: '0.85rem', fontWeight: 600, color: 'var(--navy)' }}>
+                  <div style={{ marginBottom: 10, fontSize: '0.85rem', fontWeight: 600, color: '#FDE68A' }}>
                     {speakStatus}
                   </div>
                 )}
-                <button type="button" className="btn btn-navy" style={{ width: '100%' }} onClick={handleSaveSpeaking}>
+                <button type="button" className="btn btn-primary" style={{ width: '100%' }} onClick={handleSaveSpeaking}>
                   <Save size={16} /> Save Practice Log to Portal
                 </button>
               </div>
@@ -954,8 +970,6 @@ export default function PracticeLab({
             )}
           </div>
         )}
-          </div>
-        </div>
       </div>
     </section>
   );
