@@ -4350,3 +4350,102 @@ a,
     gap: 14px;
   }
 }
+
+/* ==========================================================================
+   Global Theme Refinement & 60fps Smoothness Layer
+   ========================================================================== */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(245, 158, 11, 0.45) transparent;
+}
+
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid #F59E0B;
+  outline-offset: 2px;
+}
+
+/* Unified Royal Navy & Gold Section Rhythm */
+.section {
+  padding: 58px 0;
+}
+
+.section-eyebrow {
+  color: #B45309;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+[data-theme="dark"] .section-eyebrow {
+  color: #FCD34D;
+}
+
+/* Smooth GPU-Friendly Offscreen Rendering for Heavy Home Sections */
+#mentors,
+#showcase,
+#reviews-preview,
+#blog,
+#quiz,
+#contact {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 540px;
+}
+
+/* Crisp Card & Button Micro-Motion */
+.cc-card,
+.bj-card,
+.mf-card,
+.rv-card,
+.cl-podium-card,
+.pg-tile,
+.pl-mode-card {
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease;
+}
+
+/* Refined Thin Scrollbars inside Playlists & Horizontal Strips */
+.vs-playlist-items,
+.filter-pills {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(245, 158, 11, 0.4) transparent;
+}
+
+/* 60fps Mobile Smoothness: Disable Heavy Blur & Sticky Hover Lift on Touch */
+@media (max-width: 768px) {
+  .section {
+    padding: 38px 0;
+  }
+
+  .vs-featured-pill,
+  .pg-tag-pill,
+  .bj-time-pill,
+  .cl-podium-card {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .cl-podium-card {
+    background: rgba(15, 30, 51, 0.88);
+  }
+}
+
+@media (hover: none) {
+  .cc-card:hover,
+  .bj-card:hover,
+  .mf-card:hover,
+  .rv-card:hover,
+  .cl-podium-card:hover,
+  .pg-tile:hover,
+  .pl-mode-card:hover,
+  .floating-whatsapp-btn:hover {
+    transform: none;
+  }
+}
