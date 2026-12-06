@@ -1331,6 +1331,14 @@ a,
   color: #FFFFFF;
 }
 
+[data-theme="dark"] .sp-banner-card {
+  background: radial-gradient(circle at 92% 10%, rgba(245, 158, 11, 0.24), transparent 45%),
+    radial-gradient(circle at 8% 95%, rgba(16, 185, 129, 0.18), transparent 45%),
+    linear-gradient(135deg, #0B192C 0%, #132A4A 58%, #0C1E35 100%);
+  border-color: rgba(251, 191, 36, 0.55);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
 .sp-banner-grid {
   position: relative;
   z-index: 1;
