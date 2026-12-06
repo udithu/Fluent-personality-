@@ -37,14 +37,15 @@ import AdminChallengesTab from './AdminChallengesTab';
 import AdminReviewsTab from './AdminReviewsTab';
 import AdminSpeakingPartnerTab from './AdminSpeakingPartnerTab';
 import AdminNewFeatureTabs, { InquiryForwardSettingsBox } from './AdminNewFeatureTabs';
+import { compressImageFileToDataUrl } from '../utils/compressImage';
 
 function readFileAsDataUrl(file, cb) {
   if (!file) return;
-  const reader = new FileReader();
-  reader.onloadend = () => {
-    if (typeof reader.result === 'string') cb(reader.result);
-  };
-  reader.readAsDataURL(file);
+  compressImageFileToDataUrl(file, { maxWidth: 1200, maxHeight: 1200, quality: 0.8 })
+    .then((dataUrl) => {
+      if (dataUrl) cb(dataUrl);
+    })
+    .catch(() => {});
 }
 
 export default function AdminPanel({

@@ -20,6 +20,7 @@ import {
   X
 } from 'lucide-react';
 import { api } from '../api';
+import { compressImageFileToDataUrl } from '../utils/compressImage';
 
 const GUEST_STORAGE_KEY = 'fp_ghostchat_guest_id';
 const SESSION_TOKEN_KEY = 'fp_ghostchat_session_token';
@@ -250,16 +251,19 @@ export default function GhostChatRoom({ copy = {}, onNavigate }) {
     }
   };
 
-  const handleImagePick = (e) => {
+  const handleImagePick = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 4 * 1024 * 1024) {
-      setSendError('Please choose an image smaller than 4 MB.');
+    if (file.size > 10 * 1024 * 1024) {
+      setSendError('Please choose an image smaller than 10 MB.');
       return;
     }
-    const reader = new FileReader();
-    reader.onloadend = () => setImageData(String(reader.result || ''));
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await compressImageFileToDataUrl(file, { maxWidth: 960, maxHeight: 960, quality: 0.78 });
+      if (compressed) setImageData(compressed);
+    } catch {
+      setSendError('Could not process photo. Please try another image.');
+    }
   };
 
   const startVoiceRecord = async () => {

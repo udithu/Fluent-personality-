@@ -5,6 +5,7 @@ import {
   Users, Eye, EyeOff, Save, Image as ImageIcon, CheckSquare, Square
 } from 'lucide-react';
 import { api } from '../api';
+import { compressImageFileToDataUrl } from '../utils/compressImage';
 
 function getInitials(name) {
   return String(name || '?')
@@ -181,20 +182,19 @@ export default function AdminChallengesTab({ onRefreshAll, notify }) {
     setShowForm(true);
   };
 
-  const handlePhotoFileChange = (e) => {
+  const handlePhotoFileChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 1.5 * 1024 * 1024) {
-      notify('Please choose an image smaller than 1.5 MB.', 'error');
+    if (file.size > 10 * 1024 * 1024) {
+      notify('Please choose an image smaller than 10 MB.', 'error');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setFormPhotoUrl(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await compressImageFileToDataUrl(file, { maxWidth: 640, maxHeight: 640, quality: 0.8 });
+      if (compressed) setFormPhotoUrl(compressed);
+    } catch {
+      notify('Could not process image. Please try another photo.', 'error');
+    }
   };
 
   const handleSaveParticipant = async (e) => {
