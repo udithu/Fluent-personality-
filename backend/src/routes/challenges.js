@@ -4,6 +4,22 @@ import { requireAuth, requireAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
 
+router.get('/photo/participant/:id', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const row = await queryOne('SELECT photo_url FROM challenge_participants WHERE id = ?', [id]);
+    const raw = String(row?.photo_url || '');
+    const match = raw.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s);
+    if (!match) return res.status(404).type('text/plain').send('Photo not found.');
+    res.setHeader('Content-Type', match[1]);
+    res.setHeader('Cache-Control', 'public, max-age=604800');
+    return res.send(Buffer.from(match[2], 'base64'));
+  } catch (err) {
+    console.error('Stream challenge photo error:', err);
+    res.status(500).type('text/plain').send('Failed to load photo.');
+  }
+});
+
 export function generateChallengeDates(startDateStr, durationDays) {
   const days = Math.max(1, Math.min(365, Number(durationDays || 30)));
   const baseDate = startDateStr ? new Date(`${startDateStr}T00:00:00Z`) : new Date();
@@ -43,7 +59,9 @@ function formatParticipant(row, validDateSet, durationDays = 30) {
     id: row.id,
     challenge_id: row.challenge_id,
     name: row.name,
-    photo_url: row.photo_url || '',
+    photo_url: String(row.photo_url || '').startsWith('data:image/')
+      ? `/api/challenges/photo/participant/${row.id}?v=${String(row.photo_url).length}`
+      : row.photo_url || '',
     daily_ticks: ticks,
     completed_days: completedCount,
     duration_days: targetDays,
@@ -374,7 +392,10 @@ router.put('/participants/:id', requireAuth, requireAdmin, async (req, res) => {
     if (!nextName) {
       return res.status(400).json({ error: 'Participant name cannot be empty.' });
     }
-    const nextPhoto = photo_url !== undefined ? String(photo_url || '').trim() : existing.photo_url;
+    const nextPhoto =
+      photo_url === undefined || String(photo_url || '').startsWith(`/api/challenges/photo/participant/${id}`)
+        ? existing.photo_url
+        : String(photo_url || '').trim();
     const nextTicks = Array.isArray(daily_ticks)
       ? Array.from(new Set(daily_ticks.map(String)))
       : parseTicks(existing.daily_ticks_json);
