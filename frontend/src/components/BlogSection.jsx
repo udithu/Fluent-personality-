@@ -28,6 +28,7 @@ export default function BlogSection({
   onExploreMore,
   onOpenArticle,
   onBackToBlog,
+  onBack,
   onActiveArticleChange,
   standalone = false
 }) {
@@ -211,8 +212,35 @@ export default function BlogSection({
   const visibleBlogs = previewMode ? filtered.slice(0, 3) : filtered;
 
   return (
-    <section className="section" id="blog">
+    <section
+      className="section"
+      id="blog"
+      style={standalone ? { minHeight: '100dvh', padding: '22px 0 48px' } : undefined}
+    >
       <div className="container">
+        {standalone && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 18, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={() => (onBack ? onBack() : window.history.back())}
+              aria-label="Go back"
+            >
+              <ArrowLeft size={16} /> Back
+            </button>
+            {onToggleLang && (
+              <div className="lang-toggle" role="group" aria-label="Blog language toggle">
+                <button type="button" className={lang === 'en' ? 'active' : ''} onClick={() => onToggleLang('en')}>
+                  EN
+                </button>
+                <button type="button" className={lang === 'hi' ? 'active' : ''} onClick={() => onToggleLang('hi')}>
+                  Hinglish
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="bj-header">
           <div>
             <div className="bj-eyebrow">

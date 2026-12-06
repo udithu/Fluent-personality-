@@ -493,10 +493,14 @@ export default function App() {
         return (
           <BlogSection
             copy={copy}
+            lang={lang}
+            onToggleLang={setLang}
             blogs={blogs}
             loading={publicLoading}
             previewMode={false}
+            onOpenArticle={(post) => handleNavigate(`/blog/${encodeURIComponent(post.slug || post.id)}`)}
             onActiveArticleChange={setActiveBlogArticle}
+            onBack={() => handleNavigate('/')}
             standalone={true}
           />
         );
@@ -659,7 +663,11 @@ export default function App() {
   }
 
   const isDedicatedFullPage =
-    currentRoute === '/chat' || currentRoute === '/speaking-partner' || currentRoute === '/practice';
+    currentRoute === '/chat' ||
+    currentRoute === '/speaking-partner' ||
+    currentRoute === '/practice' ||
+    currentRoute === '/blog' ||
+    currentRoute.startsWith('/blog/');
 
   return (
     <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
