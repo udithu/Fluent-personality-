@@ -73,6 +73,117 @@ function checkModeration(text) {
   return { blocked: false };
 }
 
+// Fast rule-based English correction for instant subtle chat suggestions
+function quickGrammarFix(rawText) {
+  const original = String(rawText || '').trim();
+  if (!original || original.length < 4 || !/[a-zA-Z]{2,}/.test(original)) return '';
+  // Skip pure @mentions or very short single-word greetings
+  const words = original.split(/\s+/).filter((w) => !w.startsWith('@'));
+  if (words.length < 2) return '';
+
+  let fixed = original;
+  const rules = [
+    [/\b(i)\s+(going|coming|doing|working|eating|sleeping|studying|playing|learning|watching|waiting|trying|living|staying|talking|reading|writing|thinking)\b/gi, 'I am $2'],
+    [/\b(he|she|it)\s+(going|coming|doing|working|eating|sleeping|studying|playing|learning|watching|waiting|trying|living|staying|talking|reading|writing)\b/gi, '$1 is $2'],
+    [/\b(you|we|they)\s+(going|coming|doing|working|eating|sleeping|studying|playing|learning|watching|waiting|trying|living|staying|talking|reading|writing)\b/gi, '$1 are $2'],
+    [/\bwhere\s+(you|we|they)\s+going\b/gi, 'where are $1 going'],
+    [/\bwhat\s+(you|we|they)\s+doing\b/gi, 'what are $1 doing'],
+    [/\bi\s+want\s+go\b/gi, 'I want to go'],
+    [/\bi\s+want\s+learn\b/gi, 'I want to learn'],
+    [/\bi\s+am\s+agree\b/gi, 'I agree'],
+    [/\bi\s+am\s+having\s+(a|an|two|three|some|many)\b/gi, 'I have $1'],
+    [/\bdidn['’]?t\s+went\b/gi, "didn't go"],
+    [/\bdidn['’]?t\s+knew\b/gi, "didn't know"],
+    [/\bdidn['’]?t\s+ate\b/gi, "didn't eat"],
+    [/\byesterday\s+i\s+go\b/gi, 'Yesterday I went'],
+    [/\b(he|she)\s+don['’]?t\b/gi, "$1 doesn't"],
+    [/\bmore\s+better\b/gi, 'much better'],
+    [/\bcan\s+able\s+to\b/gi, 'can'],
+    [/\bgoing\s+to\s+market\b/gi, 'going to the market'],
+    [/\bgoing\s+to\s+office\b/gi, 'going to the office'],
+    [/\bmyself\s+([A-Z][a-z]+)\b/g, "I'm $1"],
+    [/\brevert\s+back\b/gi, 'get back to you'],
+    [/\brepeat\s+again\b/gi, 'repeat']
+  ];
+
+  let changed = false;
+  for (const [rx, rep] of rules) {
+    if (rx.test(fixed)) {
+      fixed = fixed.replace(rx, rep);
+      changed = true;
+    }
+  }
+  if (!changed) return '';
+  fixed = fixed.replace(/\bi\b/g, 'I');
+  if (/^[a-z]/.test(fixed)) fixed = fixed[0].toUpperCase() + fixed.slice(1);
+  return fixed.trim();
+}
+
+// Background lightweight Groq grammar polish for Live Chat messages (never blocks message send)
+let cachedGroqKey = '';
+let cachedGroqKeyAt = 0;
+
+async function getGroqApiKeyCached() {
+  if (Date.now() - cachedGroqKeyAt < 60_000) return cachedGroqKey;
+  try {
+    const row = await queryOne('SELECT ai_api_key FROM speaking_partner_settings WHERE id = 1');
+    const k = String(row?.ai_api_key || '').trim();
+    cachedGroqKey = /^gsk_/i.test(k) ? k : '';
+    cachedGroqKeyAt = Date.now();
+  } catch {
+    cachedGroqKeyAt = Date.now();
+  }
+  return cachedGroqKey;
+}
+
+function enrichMessageCorrectionAsync(msg) {
+  const clean = String(msg?.text || '').trim();
+  if (!clean || clean.length < 5 || clean.length > 300) return;
+  const words = clean.split(/\s+/).filter((w) => !w.startsWith('@'));
+  if (words.length < 2) return;
+
+  (async () => {
+    try {
+      const groqKey = await getGroqApiKeyCached();
+      if (!groqKey) return;
+
+      const resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${groqKey}` },
+        body: JSON.stringify({
+          model: 'openai/gpt-oss-20b',
+          temperature: 0.2,
+          reasoning_effort: 'low',
+          max_completion_tokens: 220,
+          response_format: { type: 'json_object' },
+          messages: [
+            {
+              role: 'system',
+              content:
+                'Check if the chat message has an English grammar mistake or Hinglish. Return ONLY JSON: {"needs_fix": boolean, "corrected": string}. If the sentence is already natural/correct English, set needs_fix=false and corrected="". Keep @mentions unchanged. Make only minimal natural English correction.'
+            },
+            { role: 'user', content: clean }
+          ]
+        }),
+        signal: AbortSignal.timeout(4500)
+      });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      const raw = data?.choices?.[0]?.message?.content || '';
+      const parsed = JSON.parse(raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim());
+      const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      if (parsed?.needs_fix && typeof parsed.corrected === 'string' && parsed.corrected.trim()) {
+        const candidate = parsed.corrected.trim().slice(0, 320);
+        if (norm(candidate) !== norm(clean)) {
+          msg.correctedText = candidate;
+        }
+      }
+    } catch {
+      // Silent ignore — never disturb live chat
+    }
+  })();
+}
+
 function pruneActiveUsers() {
   const cutoff = Date.now() - 10 * 60 * 1000;
   for (const [k, v] of activeUsers.entries()) {
@@ -218,12 +329,14 @@ router.post('/messages', async (req, res) => {
     pruneExpiredDms();
 
     const cleanRecipient = recipientId ? String(recipientId).trim() : null;
+    const cleanText = String(text || '').trim().slice(0, 1000);
     const nowMs = Date.now();
     const msg = {
       id: `${nowMs}-${Math.random().toString(36).slice(2, 8)}`,
       senderId: cleanSender,
       recipientId: cleanRecipient,
-      text: String(text || '').trim().slice(0, 1000),
+      text: cleanText,
+      correctedText: quickGrammarFix(cleanText),
       imageData: String(imageData || ''),
       audioData: String(audioData || ''),
       createdAt: new Date(nowMs).toISOString(),
@@ -238,6 +351,11 @@ router.post('/messages', async (req, res) => {
       if (liveMessages.length > MAX_MESSAGES) {
         liveMessages.splice(0, liveMessages.length - MAX_MESSAGES);
       }
+    }
+
+    // Fire-and-forget AI grammar polish so subtle correction appears for everyone within ~0.5s
+    if (cleanText && !msg.correctedText) {
+      enrichMessageCorrectionAsync(msg);
     }
 
     activeUsers.set(cleanSender, { guestId: cleanSender, lastSeen: Date.now() });

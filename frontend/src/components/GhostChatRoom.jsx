@@ -24,6 +24,47 @@ const GUEST_STORAGE_KEY = 'fp_ghostchat_guest_id';
 const DM_TTL_MS = 3600 * 1000; // 1 hour auto-expiry for private DMs
 const QUICK_EMOJIS = ['😊', '👍', '🔥', '👏', '🎉', '❤️', '😂', '🙌', '💡', '✨'];
 
+// Instant client-side English suggestion while typing (zero latency)
+function getLiveDraftSuggestion(rawText) {
+  const original = String(rawText || '').trim();
+  if (original.length < 4 || !/[a-zA-Z]{2,}/.test(original)) return '';
+  let fixed = original;
+  const rules = [
+    [/\b(i)\s+(going|coming|doing|working|eating|sleeping|studying|playing|learning|watching|waiting|trying|living|staying|talking|reading|writing|thinking)\b/gi, 'I am $2'],
+    [/\b(he|she|it)\s+(going|coming|doing|working|eating|sleeping|studying|playing|learning|watching|waiting|trying|living|staying|talking|reading|writing)\b/gi, '$1 is $2'],
+    [/\b(you|we|they)\s+(going|coming|doing|working|eating|sleeping|studying|playing|learning|watching|waiting|trying|living|staying|talking|reading|writing)\b/gi, '$1 are $2'],
+    [/\bwhere\s+(you|we|they)\s+going\b/gi, 'where are $1 going'],
+    [/\bwhat\s+(you|we|they)\s+doing\b/gi, 'what are $1 doing'],
+    [/\bi\s+want\s+go\b/gi, 'I want to go'],
+    [/\bi\s+want\s+learn\b/gi, 'I want to learn'],
+    [/\bi\s+am\s+agree\b/gi, 'I agree'],
+    [/\bi\s+am\s+having\s+(a|an|two|three|some|many)\b/gi, 'I have $1'],
+    [/\bdidn['’]?t\s+went\b/gi, "didn't go"],
+    [/\bdidn['’]?t\s+knew\b/gi, "didn't know"],
+    [/\bdidn['’]?t\s+ate\b/gi, "didn't eat"],
+    [/\byesterday\s+i\s+go\b/gi, 'Yesterday I went'],
+    [/\b(he|she)\s+don['’]?t\b/gi, "$1 doesn't"],
+    [/\bmore\s+better\b/gi, 'much better'],
+    [/\bcan\s+able\s+to\b/gi, 'can'],
+    [/\bgoing\s+to\s+market\b/gi, 'going to the market'],
+    [/\bgoing\s+to\s+office\b/gi, 'going to the office'],
+    [/\bmyself\s+([A-Z][a-z]+)\b/g, "I'm $1"],
+    [/\brevert\s+back\b/gi, 'get back to you'],
+    [/\brepeat\s+again\b/gi, 'repeat']
+  ];
+  let changed = false;
+  for (const [rx, rep] of rules) {
+    if (rx.test(fixed)) {
+      fixed = fixed.replace(rx, rep);
+      changed = true;
+    }
+  }
+  if (!changed) return '';
+  fixed = fixed.replace(/\bi\b/g, 'I');
+  if (/^[a-z]/.test(fixed)) fixed = fixed[0].toUpperCase() + fixed.slice(1);
+  return fixed.trim();
+}
+
 export default function GhostChatRoom({ onNavigate }) {
   const [guestInput, setGuestInput] = useState('');
   const [guestId, setGuestId] = useState(() => localStorage.getItem(GUEST_STORAGE_KEY) || '');
@@ -744,6 +785,23 @@ export default function GhostChatRoom({ onNavigate }) {
                         </span>
                       </div>
                       {m.text && <div style={{ whiteSpace: 'pre-wrap', fontSize: '0.93rem', lineHeight: 1.45 }}>{m.text}</div>}
+                      {m.correctedText && (
+                        <div
+                          style={{
+                            marginTop: 5,
+                            paddingTop: 4,
+                            borderTop: isMe ? '1px solid rgba(255,255,255,0.16)' : '1px solid rgba(11,37,69,0.12)',
+                            fontSize: '0.78rem',
+                            lineHeight: 1.38,
+                            fontStyle: 'italic',
+                            opacity: 0.62,
+                            whiteSpace: 'pre-wrap'
+                          }}
+                          title="Suggested natural English"
+                        >
+                          ↳ {m.correctedText}
+                        </div>
+                      )}
                       {m.imageData && (
                         <img
                           src={m.imageData}
@@ -896,6 +954,48 @@ export default function GhostChatRoom({ onNavigate }) {
                 <Send size={16} /> Send
               </button>
             </div>
+
+            {(() => {
+              const liveSuggestion = getLiveDraftSuggestion(text);
+              if (!liveSuggestion) return null;
+              return (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    padding: '4px 10px',
+                    borderRadius: 8,
+                    background: 'rgba(11, 37, 69, 0.05)',
+                    fontSize: '0.79rem',
+                    color: 'var(--navy)',
+                    opacity: 0.72
+                  }}
+                >
+                  <span style={{ fontStyle: 'italic', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    ✨ Better English: <strong>{liveSuggestion}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setText(liveSuggestion)}
+                    style={{
+                      border: '1px solid rgba(11, 37, 69, 0.25)',
+                      background: 'var(--white)',
+                      color: 'var(--navy)',
+                      borderRadius: 999,
+                      padding: '2px 9px',
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      flexShrink: 0
+                    }}
+                  >
+                    Use
+                  </button>
+                </div>
+              );
+            })()}
           </form>
         </div>
       </div>
