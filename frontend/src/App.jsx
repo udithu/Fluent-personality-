@@ -21,6 +21,7 @@ import ChallengesSection from './components/ChallengesSection';
 import AnonymousComplaintSection from './components/AnonymousComplaintSection';
 import ReviewsSection from './components/ReviewsSection';
 import FloatingWhatsApp from './components/FloatingWhatsApp';
+import WordOfTheDayCard from './components/WordOfTheDayCard';
 
 const StudentPortal = lazy(() => import('./components/StudentPortal'));
 const AdminPanel = lazy(() => import('./components/AdminPanel'));
@@ -553,6 +554,7 @@ export default function App() {
             <Hero copy={copy} settings={settings} onNavigate={handleNavigate} />
             <SpeakingPartnerBanner copy={copy} onOpen={() => handleNavigate('/speaking-partner')} />
             <GhostChatBanner copy={copy} onOpenChat={() => handleNavigate('/chat')} />
+            <WordOfTheDayCard vocabulary={vocabulary} lang={lang} onExploreVocab={() => handleNavigate('/practice')} />
             <ChallengesSection leaderboard={challengeLeaderboard} copy={copy} onShowMore={() => handleNavigate('/challenges-leaderboard')} />
             <CourseCatalog
               copy={copy}

@@ -1949,3 +1949,86 @@ a,
     display: none;
   }
 }
+
+/* Word of the Day Card */
+.wotd-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px 24px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #FFFBEB 0%, #FFFFFF 60%, #F8FAFC 100%);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  box-shadow: var(--shadow-sm);
+}
+
+[data-theme="dark"] .wotd-card {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.1) 0%, #0F1E33 65%, #0B192C 100%);
+  border-color: rgba(245, 158, 11, 0.34);
+}
+
+.wotd-left {
+  flex: 1;
+  min-width: 0;
+}
+
+.wotd-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--slate);
+}
+
+.wotd-word {
+  margin: 0;
+  font-size: clamp(1.3rem, 2.5vw, 1.65rem);
+  font-weight: 800;
+  color: var(--navy);
+  letter-spacing: -0.01em;
+}
+
+.wotd-pos {
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-style: italic;
+  color: var(--amber-hover);
+  background: rgba(245, 158, 11, 0.12);
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.wotd-meaning {
+  margin: 4px 0 4px;
+  font-size: 0.94rem;
+  color: var(--navy);
+  font-weight: 500;
+}
+
+.wotd-example {
+  margin: 0;
+  font-size: 0.86rem;
+  font-style: italic;
+  color: var(--slate);
+}
+
+.wotd-right {
+  flex-shrink: 0;
+}
+
+@media (max-width: 720px) {
+  .wotd-card {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 16px;
+  }
+  .wotd-right {
+    width: 100%;
+  }
+  .wotd-right .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
