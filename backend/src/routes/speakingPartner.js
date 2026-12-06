@@ -817,6 +817,55 @@ router.post('/chat', requireAuth, async (req, res) => {
   }
 });
 
+// POST /api/speaking-partner/tts — Human-like Neural Voice via Groq Orpheus V1 (uses existing Groq key, falls back gracefully)
+router.post('/tts', requireAuth, async (req, res) => {
+  try {
+    const rawText = sanitizeText(req.body?.text, 400);
+    if (!rawText) {
+      return res.status(400).json({ error: 'Text is required.' });
+    }
+    const settings = await getOrCreateSettings();
+    const ttsKey = String(settings.tts_api_key || '').trim();
+    const groqKey = /^gsk_/i.test(ttsKey) ? ttsKey : /^gsk_/i.test(settings.ai_api_key || '') ? settings.ai_api_key.trim() : '';
+
+    if (!groqKey) {
+      return res.status(503).json({ code: 'TTS_UNAVAILABLE', error: 'Neural TTS key not configured.' });
+    }
+
+    const allowedVoices = ['troy', 'hannah', 'daniel', 'autumn', 'diana', 'austin'];
+    const voice = allowedVoices.includes(String(req.body?.voice || '').toLowerCase())
+      ? String(req.body.voice).toLowerCase()
+      : 'troy';
+
+    const resp = await fetch('https://api.groq.com/openai/v1/audio/speech', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${groqKey}`
+      },
+      body: JSON.stringify({
+        model: 'canopylabs/orpheus-v1-english',
+        voice,
+        input: rawText,
+        response_format: 'wav'
+      }),
+      signal: AbortSignal.timeout(15000)
+    });
+
+    if (!resp.ok) {
+      return res.status(503).json({ code: 'TTS_FALLBACK', error: 'Neural TTS unavailable, falling back to browser voice.' });
+    }
+
+    const audioBuffer = Buffer.from(await resp.arrayBuffer());
+    res.setHeader('Content-Type', 'audio/wav');
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(audioBuffer);
+  } catch (err) {
+    console.error('Speaking partner TTS error:', err.message);
+    res.status(503).json({ code: 'TTS_FALLBACK', error: 'Neural TTS unavailable.' });
+  }
+});
+
 // DELETE /api/speaking-partner/history — Clear chat view (NEVER resets free_messages_used)
 router.delete('/history', requireAuth, async (req, res) => {
   try {

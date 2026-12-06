@@ -142,6 +142,9 @@ export default function SpeakingPartnerPage({
 
   const recognitionRef = useRef(null);
   const utteranceRef = useRef(null);
+  const audioRef = useRef(null);
+  const audioUrlRef = useRef(null);
+  const speakSeqRef = useRef(0);
   const silenceTimerRef = useRef(null);
   const speakTimerRef = useRef(null);
   const speakFallbackTimerRef = useRef(null);
@@ -225,20 +228,44 @@ export default function SpeakingPartnerPage({
     }
   };
 
-  // Unlock mobile SpeechSynthesis inside a direct user tap (Android Chrome & iOS Safari require this)
+  const stopNeuralAudio = () => {
+    if (audioRef.current) {
+      try {
+        audioRef.current.onended = null;
+        audioRef.current.onerror = null;
+        audioRef.current.pause();
+        audioRef.current.currentTime = 0;
+      } catch {}
+    }
+    if (audioUrlRef.current) {
+      try {
+        URL.revokeObjectURL(audioUrlRef.current);
+      } catch {}
+      audioUrlRef.current = null;
+    }
+  };
+
+  // Unlock mobile SpeechSynthesis + HTML5 Audio inside a direct user tap (Android Chrome & iOS Safari require this)
   const unlockMobileSpeech = () => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (typeof window === 'undefined') return;
     try {
-      const synth = window.speechSynthesis;
-      synth.getVoices();
-      if (synth.paused) synth.resume();
-      if (!speechUnlockedRef.current) {
-        const primer = new SpeechSynthesisUtterance(' ');
-        primer.volume = 0;
-        primer.rate = 10;
-        primer.lang = 'en-IN';
-        synth.speak(primer);
-        speechUnlockedRef.current = true;
+      if (!audioRef.current) {
+        const a = new Audio();
+        a.preload = 'auto';
+        audioRef.current = a;
+      }
+      if ('speechSynthesis' in window) {
+        const synth = window.speechSynthesis;
+        synth.getVoices();
+        if (synth.paused) synth.resume();
+        if (!speechUnlockedRef.current) {
+          const primer = new SpeechSynthesisUtterance(' ');
+          primer.volume = 0;
+          primer.rate = 10;
+          primer.lang = 'en-IN';
+          synth.speak(primer);
+          speechUnlockedRef.current = true;
+        }
       }
     } catch {}
   };
@@ -265,11 +292,13 @@ export default function SpeakingPartnerPage({
   };
 
   const stopHandsFreeMic = () => {
+    speakSeqRef.current += 1;
     handsFreeRef.current = false;
     setHandsFreeActive(false);
     clearSilenceTimer();
     clearSpeakTimer();
     detachRecognition();
+    stopNeuralAudio();
     utteranceRef.current = null;
     try {
       window.speechSynthesis?.cancel();
@@ -367,20 +396,69 @@ export default function SpeakingPartnerPage({
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [messages.length, sending]);
 
-  // Mobile-safe TTS: release mic focus -> resume synth -> prefer localService voice on mobile -> auto-retry with system voice if silent
-  const speakText = (text, onFinished = null, voiceURIOverride = null) => {
-    if (!text || latestMetaRef.current.muted || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+  // Human-like Neural TTS (Groq Orpheus V1) with automatic seamless fallback to mobile-safe browser speechSynthesis
+  const speakText = async (text, onFinished = null, voiceURIOverride = null) => {
+    if (!text || latestMetaRef.current.muted || typeof window === 'undefined') {
       if (onFinished) onFinished();
       return;
     }
+
+    const mySeq = ++speakSeqRef.current;
+    const hadActiveMic = detachRecognition();
+    clearSpeakTimer();
+    stopNeuralAudio();
+    utteranceRef.current = null;
+    try {
+      if ('speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
+        window.speechSynthesis.cancel();
+      }
+    } catch {}
+
+    // 1. Try real human-like Groq Orpheus neural voice first (works natively on Android, iOS & Desktop)
+    if (latestMetaRef.current.user) {
+      try {
+        const blob = await api.fetchSpeakingPartnerTtsBlob(text, 'troy');
+        if (mySeq !== speakSeqRef.current || latestMetaRef.current.muted) return;
+        if (blob && blob.size > 500) {
+          const objUrl = URL.createObjectURL(blob);
+          audioUrlRef.current = objUrl;
+          const audio = audioRef.current || new Audio();
+          audioRef.current = audio;
+          audio.src = objUrl;
+          audio.playbackRate = latestMetaRef.current.level === 'Beginner' ? 0.94 : 1.0;
+
+          let finished = false;
+          const doneAudio = () => {
+            if (finished) return;
+            finished = true;
+            if (mySeq === speakSeqRef.current) {
+              stopNeuralAudio();
+              setIsAiSpeaking(false);
+              if (onFinished) onFinished();
+            }
+          };
+          audio.onplay = () => {
+            if (mySeq === speakSeqRef.current) setIsAiSpeaking(true);
+          };
+          audio.onended = doneAudio;
+          audio.onerror = doneAudio;
+          await audio.play();
+          return;
+        }
+      } catch {
+        // Fall through cleanly to browser speechSynthesis
+      }
+    }
+
+    if (mySeq !== speakSeqRef.current || latestMetaRef.current.muted) return;
+    if (!('speechSynthesis' in window)) {
+      if (onFinished) onFinished();
+      return;
+    }
+
+    // 2. Fallback: mobile-safe browser speechSynthesis
     try {
       const synth = window.speechSynthesis;
-      const hadActiveMic = detachRecognition();
-      clearSpeakTimer();
-      utteranceRef.current = null;
-      if (synth.speaking || synth.pending) {
-        synth.cancel();
-      }
 
       const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
 
@@ -1079,6 +1157,9 @@ export default function SpeakingPartnerPage({
                   type="button"
                   onClick={() => {
                     if (!muted) {
+                      speakSeqRef.current += 1;
+                      stopNeuralAudio();
+                      setIsAiSpeaking(false);
                       window.speechSynthesis?.cancel();
                     } else {
                       unlockMobileSpeech();

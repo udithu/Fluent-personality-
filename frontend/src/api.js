@@ -219,6 +219,18 @@ export const api = {
 
   getSpeakingPartnerStatus: () => request('/speaking-partner/status'),
   startSpeakingPartnerTrial: () => request('/speaking-partner/start-trial', { method: 'POST' }),
+  fetchSpeakingPartnerTtsBlob: async (text, voice = 'troy') => {
+    const res = await fetch(`${API_BASE}/speaking-partner/tts`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders()
+      },
+      body: JSON.stringify({ text, voice })
+    });
+    if (!res.ok) return null;
+    return res.blob();
+  },
   sendSpeakingPartnerMessage: (payload) =>
     request('/speaking-partner/chat', { method: 'POST', body: JSON.stringify(payload) }),
   clearSpeakingPartnerHistory: () =>
