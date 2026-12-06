@@ -18,28 +18,33 @@ function MentorCard({ mentor, copy = {} }) {
 
   return (
     <article className="mf-card animate-fade-up">
-      {/* Full-Frame Executive Portrait Showcase */}
-      <div className="mf-photo-frame">
-        {showImage ? (
-          <img
-            src={mentor.photo_url}
-            alt={mentor.name}
-            loading="lazy"
-            decoding="async"
-            onError={() => setImgError(true)}
-            className="mf-photo-img"
-          />
-        ) : (
-          <div className="mf-photo-initials">{getInitials(mentor.name)}</div>
-        )}
-        <div className="mf-photo-scrim" aria-hidden="true" />
-        <div className="mf-photo-badges">
-          <span className="mf-exp-pill">
-            <Award size={12} /> {mentor.experience_years} {copy.yearsExpLabel || 'Yrs Exp'}
-          </span>
-          <span className="mf-verified-pill">
-            <CheckCircle2 size={12} color="#34D399" /> {copy.verifiedMentorLabel || 'Verified'}
-          </span>
+      {/* Royal Navy Executive Banner */}
+      <div className="mf-banner">
+        <span className="mf-exp-pill">
+          <Award size={12} /> {mentor.experience_years} {copy.yearsExpLabel || 'Yrs Exp'}
+        </span>
+        <span className="mf-verified-pill">
+          <CheckCircle2 size={12} color="#34D399" /> {copy.verifiedMentorLabel || 'Verified'}
+        </span>
+      </div>
+
+      {/* Overlapping Gold-Ring Circular Portrait (100% edge-to-edge fill) */}
+      <div className="mf-portrait-wrap">
+        <div className="mf-portrait-ring">
+          <div className="mf-portrait-inner">
+            {showImage ? (
+              <img
+                src={mentor.photo_url}
+                alt={mentor.name}
+                loading="lazy"
+                decoding="async"
+                onError={() => setImgError(true)}
+                className="mf-portrait-img"
+              />
+            ) : (
+              <div className="mf-portrait-initials">{getInitials(mentor.name)}</div>
+            )}
+          </div>
         </div>
       </div>
 
