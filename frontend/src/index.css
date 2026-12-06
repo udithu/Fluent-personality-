@@ -4149,3 +4149,204 @@ a,
   color: #FDE68A !important;
   font-size: 1.8rem !important;
 }
+
+/* What Our Learners Say — Royal Navy & Gold Testimonial Showcase */
+.rv-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-bottom: 26px;
+}
+
+.rv-header-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.rv-rating-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #07172E 0%, #0B2545 100%);
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  box-shadow: 0 6px 16px rgba(11, 37, 69, 0.16);
+}
+
+.rv-rating-score {
+  color: #FDE68A;
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+
+.rv-rating-count {
+  color: #CBD5E1;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.rv-empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 36px 24px;
+  border-radius: 22px;
+  background: radial-gradient(circle at top center, rgba(245, 158, 11, 0.22), transparent 60%),
+    linear-gradient(135deg, #07172E 0%, #0B2545 62%, #13315C 100%);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  box-shadow: 0 18px 40px rgba(11, 37, 69, 0.22);
+}
+
+.rv-empty-orb {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #FEF08A 0%, #F59E0B 100%);
+  display: grid;
+  place-items: center;
+  margin-bottom: 14px;
+  box-shadow: 0 8px 20px rgba(245, 158, 11, 0.35);
+}
+
+.rv-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.rv-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-radius: 20px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #FFFDF7 0%, #FDF6E7 100%);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  box-shadow: 0 12px 28px rgba(11, 37, 69, 0.08);
+  transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
+}
+
+[data-theme="dark"] .rv-card {
+  background: linear-gradient(180deg, #10233E 0%, #0B192C 100%);
+  border-color: rgba(245, 158, 11, 0.28);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.36);
+}
+
+.rv-card:hover {
+  transform: translateY(-5px);
+  border-color: rgba(245, 158, 11, 0.72);
+  box-shadow: 0 20px 40px rgba(11, 37, 69, 0.16);
+}
+
+.rv-watermark {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  color: rgba(245, 158, 11, 0.14);
+  pointer-events: none;
+}
+
+.rv-card-body {
+  position: relative;
+  z-index: 1;
+  padding: 20px 20px 18px;
+  flex: 1;
+}
+
+.rv-stars-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.rv-stars-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.13);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.rv-verified-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #059669;
+}
+
+[data-theme="dark"] .rv-verified-tag {
+  color: #34D399;
+}
+
+.rv-quote-text {
+  margin: 0;
+  font-size: 0.94rem;
+  color: var(--navy);
+  line-height: 1.66;
+}
+
+.rv-author-bar {
+  padding: 13px 18px;
+  background: linear-gradient(135deg, #07172E 0%, #0B2545 100%);
+  border-top: 2px solid rgba(245, 158, 11, 0.45);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rv-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #13315C 0%, #07172E 100%);
+  color: #FDE68A;
+  border: 2px solid #F59E0B;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 0.84rem;
+  flex-shrink: 0;
+}
+
+.rv-author-name {
+  font-weight: 800;
+  font-size: 0.94rem;
+  color: #FFFFFF;
+  line-height: 1.25;
+  word-break: break-word;
+}
+
+.rv-author-role {
+  font-size: 0.76rem;
+  color: #FDE68A;
+  word-break: break-word;
+}
+
+@media (max-width: 960px) {
+  .rv-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .rv-header-right {
+    align-items: flex-start;
+    width: 100%;
+  }
+  .rv-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+}
