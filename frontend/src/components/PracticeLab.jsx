@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BookMarked, CheckCircle2, Flame, Mic, PenTool, RefreshCw, Save, Square, Volume2 } from 'lucide-react';
+import { ArrowLeft, BookMarked, CheckCircle2, Flame, Mic, PenTool, RefreshCw, Save, Square, Volume2 } from 'lucide-react';
 import { api } from '../api';
 import { getPracticeStreak, recordPracticeActivity } from '../utils/practiceStreak';
 
@@ -146,7 +146,8 @@ export default function PracticeLab({
   onRequireAuth,
   onLogSaved,
   standalone = false,
-  initialTab = 'speaking'
+  initialTab = 'speaking',
+  onBack
 }) {
   const HeadingTag = standalone ? 'h1' : 'h2';
   const [tab, setTab] = useState(() => {
@@ -564,22 +565,49 @@ export default function PracticeLab({
   };
 
   return (
-    <section className="section" id="lab">
+    <section
+      className="section"
+      id="lab"
+      style={standalone ? { minHeight: '100dvh', padding: '22px 0 48px' } : undefined}
+    >
       <div className="container">
+        {standalone && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 18, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={() => (onBack ? onBack() : window.history.back())}
+              aria-label="Go back"
+            >
+              <ArrowLeft size={16} /> Back
+            </button>
+            <div className={`streak-pill ${streak.practicedToday ? 'active' : ''}`} title="Practice daily to grow your English fluency streak">
+              <Flame size={16} />
+              <span>
+                {streak.count > 0
+                  ? `${streak.count}-Day Streak${streak.practicedToday ? ' · Active Today' : ''}`
+                  : 'Start Your Daily Streak'}
+              </span>
+            </div>
+          </div>
+        )}
+
         <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 14 }}>
           <div>
             <div className="section-eyebrow">Daily Skill Gym</div>
             <HeadingTag className="section-title">{copy.labTitle}</HeadingTag>
             <p className="section-desc">{copy.labDesc}</p>
           </div>
-          <div className={`streak-pill ${streak.practicedToday ? 'active' : ''}`} title="Practice daily to grow your English fluency streak">
-            <Flame size={16} />
-            <span>
-              {streak.count > 0
-                ? `${streak.count}-Day Streak${streak.practicedToday ? ' · Active Today' : ''}`
-                : 'Start Your Daily Streak'}
-            </span>
-          </div>
+          {!standalone && (
+            <div className={`streak-pill ${streak.practicedToday ? 'active' : ''}`} title="Practice daily to grow your English fluency streak">
+              <Flame size={16} />
+              <span>
+                {streak.count > 0
+                  ? `${streak.count}-Day Streak${streak.practicedToday ? ' · Active Today' : ''}`
+                  : 'Start Your Daily Streak'}
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="tabs-bar" role="tablist">

@@ -447,6 +447,7 @@ export default function App() {
             onLogSaved={() => loadUserData()}
             standalone={true}
             initialTab={practiceTab}
+            onBack={() => handleNavigate('/')}
           />
         );
       case '/quiz':
@@ -657,7 +658,8 @@ export default function App() {
     };
   }
 
-  const isDedicatedFullPage = currentRoute === '/chat' || currentRoute === '/speaking-partner';
+  const isDedicatedFullPage =
+    currentRoute === '/chat' || currentRoute === '/speaking-partner' || currentRoute === '/practice';
 
   return (
     <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
