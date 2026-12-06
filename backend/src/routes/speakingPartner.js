@@ -156,109 +156,246 @@ function computeUsageState(usageRow, settings) {
   };
 }
 
-// Built-in 3-step English coach fallback (used only when no external API key is configured yet)
-function buildLocalCoachResponse(userText, category, styleMode, level = 'Intermediate') {
+// Smart, context-aware, non-repeating 3-step English coach fallback (when no Gemini/OpenAI API key is set yet)
+function buildLocalCoachResponse(userText, category, styleMode, level = 'Intermediate', history = []) {
   const original = userText.trim();
+  const lower = original.toLowerCase();
   let corrected = original;
   const reasons = [];
+  let customSuggestion = '';
 
-  const rules = [
-    [/\bmyself\s+([A-Z][a-z]+)/i, "I'm $1", 'Use "I\'m [Name]" or "My name is [Name]" instead of "Myself [Name]".'],
-    [/\bdidn['’]?t\s+went\b/i, "didn't go", 'After "didn\'t", always use the base verb ("go", not "went").'],
-    [/\bdidn['’]?t\s+knew\b/i, "didn't know", 'After "didn\'t", use the base verb ("know", not "knew").'],
-    [/\bi\s+am\s+having\s+(a|an|two|three|some|many)\b/i, 'I have $1', 'Use simple present "I have" for possession instead of "I am having".'],
-    [/\brevert\s+back\b/i, 'get back to you', '"Revert" already means return—use "get back to you" or "reply".'],
-    [/\bgoing\s+to\s+market\b/i, 'going to the market', 'Add the article "the" before "market".'],
-    [/\bi\s+am\s+agree\b/i, 'I agree', '"Agree" is a verb—say "I agree" rather than "I am agree".'],
-    [/\bhe\s+don['’]?t\b/i, "he doesn't", 'Use "doesn\'t" with he/she/it.'],
-    [/\bshe\s+don['’]?t\b/i, "she doesn't", 'Use "doesn\'t" with he/she/it.'],
-    [/\bmore\s+better\b/i, 'much better', 'Avoid double comparatives—use "much better" instead of "more better".'],
-    [/\byesterday\s+i\s+go\b/i, 'Yesterday I went', 'Use past tense "went" when talking about yesterday.'],
-    [/\bcan\s+able\s+to\b/i, 'can', 'Use either "can" or "am able to", not both together.']
+  const previousReplies = new Set(
+    (Array.isArray(history) ? history : []).map((h) => String(h.ai_reply || '').trim().toLowerCase())
+  );
+  const turnIndex = Array.isArray(history) ? history.length : 0;
+
+  // 1. Detect Hinglish / Hindi words so we guide the learner into natural English
+  const hinglishMap = [
+    [/^\s*(han|haan)\s+(chalega|thik hai|theek hai|ok)\s*$/i, 'Yes, that works for me!', 'Try saying "Yes, that works for me!" or "Sounds good!" instead of Hinglish.'],
+    [/^\s*(han|haan|ji)\s*(han|haan)?\s*$/i, 'Yes, I agree!', 'Instead of "han", say "Yes, sure!" or "Yes, that makes sense."'],
+    [/^\s*(nahi|nai|na)\s*(bhai|yaar)?\s*$/i, 'No, I do not think so.', 'Use a clear English phrase like "No, not really" or "Actually, I prefer something else."'],
+    [/^\s*(thik|theek)\s*(hai)?\s*$/i, 'That sounds good to me.', 'Say "That sounds good" or "All good!" instead of "theek hai".'],
+    [/^\s*(kya|kya hua|kya bolu)\b/i, 'What should I say next?', 'Ask clearly in English: "What should I talk about next?"']
   ];
 
-  for (const [regex, replacement, reason] of rules) {
-    if (regex.test(corrected)) {
-      corrected = corrected.replace(regex, replacement);
-      reasons.push(reason);
+  let matchedHinglishPhrase = false;
+  for (const [rx, eng, why] of hinglishMap) {
+    if (rx.test(original)) {
+      corrected = eng;
+      reasons.push(why);
+      customSuggestion = `When agreeing or reacting quickly, keep 2-3 ready English phrases like "Sounds good!", "That works for me!", or "Got it!" so you don't slip back into Hindi.`;
+      matchedHinglishPhrase = true;
+      break;
     }
   }
 
-  if (/\bi\b/.test(corrected)) {
-    corrected = corrected.replace(/\bi\b/g, 'I');
-    if (reasons.length === 0) reasons.push('Always capitalize the pronoun "I".');
-  }
-  if (/^[a-z]/.test(corrected)) {
-    corrected = corrected[0].toUpperCase() + corrected.slice(1);
-  }
-  if (!/[.!?]$/.test(corrected)) {
-    corrected += '.';
+  const hinglishWordRegex = /\b(hai|hain|nahi|kya|kaise|mera|meri|mere|tum|aap|yaar|bhai|chalega|theek|thik|pareshan|jivan|insan|bol|raha|rahi|kar|karna|vah|wah|are|arey|haan|han|mein|ko|se|par|abhi|kal|aaj)\b/i;
+  const hasHinglish = !matchedHinglishPhrase && hinglishWordRegex.test(original);
+
+  if (hasHinglish) {
+    if (/\bproject\b/i.test(original)) {
+      corrected = 'Wow, that is a really impressive project!';
+      reasons.push('Express your reaction in full English instead of mixing Hindi words like "are vah".');
+      customSuggestion = 'Start with a natural English reaction ("Wow, that looks great!") and then add one detail about what you like about the project.';
+    } else if (/\bpareshan|problem|tension|stress\b/i.test(original)) {
+      corrected = 'Sometimes life gets stressful when too many things happen at once.';
+      reasons.push('Translate your thought into simple English using "stressful" or "overwhelming" instead of Hindi words.');
+      customSuggestion = 'Break big thoughts into two short English sentences: first say how you feel ("I feel stressed today"), then say why ("because I have a lot of work").';
+    } else {
+      corrected = `Try expressing that in English, e.g., "${
+        category === 'Job & Interview'
+          ? 'I am working hard to improve my communication skills for my career.'
+          : category === 'Public & Social'
+          ? 'I want to speak confidently whenever I meet new people.'
+          : 'I am practicing my English speaking every day to become more fluent.'
+      }"`;
+      reasons.push('It looks like you spoke in Hindi/Hinglish—try saying the same idea in simple English words!');
+      customSuggestion = 'Even if your English sentence is short or imperfect, speak in English only—I will polish it for you step by step.';
+    }
   }
 
-  if (styleMode === 'casual') {
-    const casualBefore = corrected;
-    const casualRules = [
-      [/\bI am going to\s+(the\s+)?market\b/gi, "I'm gonna head to the market", 'In casual spoken English, native speakers say "I\'m gonna head to the market" for natural flow.'],
-      [/\bI am going to\s+(go|do|get|make|take|see|try|buy|work|learn|speak|practice|meet|start|eat|sleep|study|visit|call|watch|play|be|have)\b/gi, "I'm gonna $1", 'In casual spoken English, "I am going to" naturally shortens to "I\'m gonna".'],
-      [/\bgoing to\s+(go|do|get|make|take|see|try|buy|work|learn|speak|practice|meet|start|eat|sleep|study|visit|call|watch|play|be|have)\b/gi, 'gonna $1', 'Native speakers reduce "going to + verb" to "gonna" in relaxed speech.'],
-      [/\bwant to\b/gi, 'wanna', 'In casual conversation, "want to" blends smoothly into "wanna".'],
-      [/\bhave to\b/gi, 'gotta', 'Native speakers often shorten "have to" to "gotta" for natural rhythm.'],
-      [/\bkind of\b/gi, 'kinda', '"Kind of" is commonly shortened to "kinda" in casual speech.'],
-      [/\blet me\b/gi, 'lemme', '"Let me" flows as "lemme" in everyday spoken English.'],
-      [/\bI am\b/g, "I'm", 'Using contractions like "I\'m" makes your spoken English sound effortless.'],
-      [/\bdo not\b/gi, "don't", 'Contractions like "don\'t" make everyday speech much smoother.']
+  // 2. Grammar & Natural English rules (when speaking in English)
+  if (!matchedHinglishPhrase && !hasHinglish) {
+    const rules = [
+      [/\brepeat\s+again\b/gi, 'repeat', '"Repeat" already means "say again"—so say "repeat" instead of "repeat again".'],
+      [/\bwhy\s+repeat\b/gi, 'why it is repeating', 'Include the subject and verb: "why it is repeating" instead of "why repeat".'],
+      [/\bmyself\s+([A-Z][a-z]+)/i, "I'm $1", 'Use "I\'m [Name]" or "My name is [Name]" instead of "Myself [Name]".'],
+      [/\bdidn['’]?t\s+went\b/i, "didn't go", 'After "didn\'t", always use the base verb ("go", not "went").'],
+      [/\bdidn['’]?t\s+knew\b/i, "didn't know", 'After "didn\'t", use the base verb ("know", not "knew").'],
+      [/\bi\s+am\s+having\s+(a|an|two|three|some|many)\b/i, 'I have $1', 'Use simple present "I have" for possession instead of "I am having".'],
+      [/\brevert\s+back\b/i, 'get back to you', '"Revert" already means return—use "get back to you" or "reply".'],
+      [/\bgoing\s+to\s+market\b/i, 'going to the market', 'Add the article "the" before "market".'],
+      [/\bi\s+am\s+agree\b/i, 'I agree', '"Agree" is a verb—say "I agree" rather than "I am agree".'],
+      [/\bhe\s+don['’]?t\b/i, "he doesn't", 'Use "doesn\'t" with he/she/it.'],
+      [/\bshe\s+don['’]?t\b/i, "she doesn't", 'Use "doesn\'t" with he/she/it.'],
+      [/\bmore\s+better\b/i, 'much better', 'Avoid double comparatives—use "much better" instead of "more better".'],
+      [/\byesterday\s+i\s+go\b/i, 'Yesterday I went', 'Use past tense "went" when talking about yesterday.'],
+      [/\bcan\s+able\s+to\b/i, 'can', 'Use either "can" or "am able to", not both together.'],
+      [/\b(\w+)\s+\1\b/gi, '$1', 'Avoid repeating the same word twice in a row.']
     ];
-    for (const [regex, replacement, reason] of casualRules) {
+
+    for (const [regex, replacement, reason] of rules) {
       if (regex.test(corrected)) {
         corrected = corrected.replace(regex, replacement);
-        if (!reasons.includes(reason)) reasons.push(reason);
+        reasons.push(reason);
       }
     }
-    if (corrected !== casualBefore && reasons.length === 0) {
-      reasons.push('Natural contractions and reductions make your spoken English sound relaxed and confident.');
+
+    if (/\bi\b/.test(corrected)) {
+      corrected = corrected.replace(/\bi\b/g, 'I');
+      if (reasons.length === 0) reasons.push('Always capitalize the pronoun "I".');
+    }
+    if (/^[a-z]/.test(corrected)) {
+      corrected = corrected[0].toUpperCase() + corrected.slice(1);
+    }
+    if (!/[.!?]$/.test(corrected)) {
+      corrected += '.';
+    }
+
+    if (styleMode === 'casual') {
+      const casualBefore = corrected;
+      const casualRules = [
+        [/\bI am going to\s+(the\s+)?market\b/gi, "I'm gonna head to the market", 'In casual spoken English, native speakers say "I\'m gonna head to the market" for natural flow.'],
+        [/\bI am going to\s+(go|do|get|make|take|see|try|buy|work|learn|speak|practice|meet|start|eat|sleep|study|visit|call|watch|play|be|have)\b/gi, "I'm gonna $1", 'In casual spoken English, "I am going to" naturally shortens to "I\'m gonna".'],
+        [/\bgoing to\s+(go|do|get|make|take|see|try|buy|work|learn|speak|practice|meet|start|eat|sleep|study|visit|call|watch|play|be|have)\b/gi, 'gonna $1', 'Native speakers reduce "going to + verb" to "gonna" in relaxed speech.'],
+        [/\bwant to\b/gi, 'wanna', 'In casual conversation, "want to" blends smoothly into "wanna".'],
+        [/\bhave to\b/gi, 'gotta', 'Native speakers often shorten "have to" to "gotta" for natural rhythm.'],
+        [/\bkind of\b/gi, 'kinda', '"Kind of" is commonly shortened to "kinda" in casual speech.'],
+        [/\blet me\b/gi, 'lemme', '"Let me" flows as "lemme" in everyday spoken English.'],
+        [/\bI am\b/g, "I'm", 'Using contractions like "I\'m" makes your spoken English sound effortless.'],
+        [/\bdo not\b/gi, "don't", 'Contractions like "don\'t" make everyday speech much smoother.']
+      ];
+      for (const [regex, replacement, reason] of casualRules) {
+        if (regex.test(corrected)) {
+          corrected = corrected.replace(regex, replacement);
+          if (!reasons.includes(reason)) reasons.push(reason);
+        }
+      }
+      if (corrected !== casualBefore && reasons.length === 0) {
+        reasons.push('Natural contractions and reductions make your spoken English sound relaxed and confident.');
+      }
     }
   }
 
   const normalizedOrig = original.replace(/[.!?]+$/, '').trim().toLowerCase();
   const normalizedCorr = corrected.replace(/[.!?]+$/, '').trim().toLowerCase();
-  const hasError = normalizedOrig !== normalizedCorr;
+  const hasError = matchedHinglishPhrase || hasHinglish || normalizedOrig !== normalizedCorr;
 
+  // 3. Dynamic, varied suggestions ("Kaise Bataya Jaye")
+  const suggestionPool = {
+    Beginner: [
+      'Use a simple 3-part formula: Subject + Verb + Detail (e.g., "I drink tea every morning.").',
+      'Keep sentences short and pause calmly between ideas instead of rushing.',
+      'Add a time word like "every day", "yesterday", or "in the morning" to make your sentence complete.',
+      'Start with "I like...", "I usually...", or "I want to..." whenever you feel stuck.'
+    ],
+    Intermediate: [
+      'Extend your answer by adding "because..." or "for example..." so your conversation flows naturally.',
+      'Connect two short thoughts with "and", "but", or "so" instead of stopping after one phrase.',
+      'Use specific verbs (like "manage", "prepare", "enjoy") instead of generic ones ("do", "make") to sound clearer.',
+      'Share a quick personal reason or feeling at the end of your sentence to sound more engaging.'
+    ],
+    Pro: [
+      'Frame your answer with a clear headline first, then back it up with one concrete example or outcome.',
+      'Weave in natural transitions like "To be honest,", "On the flip side,", or "What really stands out is..."',
+      'Vary your sentence rhythm—pair a crisp punchy statement with a slightly longer reflective follow-up.',
+      'Highlight contrast or impact using expressive phrasing to sound polished and executive.'
+    ]
+  };
+  const pool = suggestionPool[level] || suggestionPool.Intermediate;
+  const howToSay = customSuggestion || pool[turnIndex % pool.length];
+
+  // 4. Context-aware, NON-REPEATING conversational replies
   const normCat = category === 'Topic / Debate' ? 'Topic & Debate' : category;
-  const suggestionsByLevel = {
-    Beginner:
-      'Keep it short and clear: state your main action first, then add time or place at the end (e.g., "I wake up at 7 AM and go for a walk.").',
-    Intermediate:
-      'Add one small detail or reason using "because" or "so" to sound more conversational and fluent (e.g., "..., because it helps me stay focused.").',
-    Pro:
-      'Lead with your core point, then frame the impact or personal takeaway using expressive verbs or natural idioms to sound executive and engaging.'
-  };
+  let candidateReplies = [];
 
-  const levelFollowUps = {
-    Beginner: {
-      'Daily Routine': 'Very good! What do you do after that?',
-      'Job & Interview': 'Nice job! What kind of work do you enjoy most?',
-      'Public & Social': 'Good! Do you enjoy meeting new people?',
-      'Topic & Debate': 'Clear answer! Why do you feel that way?',
-      'Vocabulary Practice': 'Well done! Can you make one more short sentence?'
-    },
-    Intermediate: {
-      'Daily Routine': 'That sounds like a solid routine! What is one habit you want to build this month?',
-      'Job & Interview': 'Great point! Can you share a real example of how you used that skill?',
-      'Public & Social': 'Well expressed! How do you usually start a conversation with someone new?',
-      'Topic & Debate': 'Interesting view! How would you reply to someone who disagrees with you?',
-      'Vocabulary Practice': 'Nice work! Try using "consistent" or "confident" in your next sentence.'
-    },
-    Pro: {
-      'Daily Routine': 'Sharp and articulate! How do you protect your peak-focus hours when your schedule gets hectic?',
-      'Job & Interview': 'Compelling framing! If pressed on measurable impact, which concrete outcome would you highlight first?',
-      'Public & Social': 'Effortless poise! What storytelling technique helps you hold a room\'s attention right away?',
-      'Topic & Debate': 'Nuanced argument! What is the strongest counter-argument to your stance, and how would you dismantle it?',
-      'Vocabulary Practice': 'Polished delivery! Try weaving an idiom like "hit the ground running" or "silver lining" into your next reply.'
-    }
-  };
+  if (/\b(hi|hello|hey|good morning|good evening|good afternoon)\b/i.test(lower)) {
+    candidateReplies = [
+      `Hey there! Great to talk with you today. How has your day been going so far?`,
+      `Hello! Welcome to our ${normCat} practice. What is something interesting that happened to you recently?`
+    ];
+  } else if (/\bhow are you\b/i.test(lower)) {
+    candidateReplies = [
+      `I'm doing great, thanks for asking! How are you feeling today, and what would you like to talk about?`,
+      `I'm fantastic and ready to help you practice! Tell me—what's been keeping you busy this week?`
+    ];
+  } else if (/\brepeat|repeating|again and again\b/i.test(lower)) {
+    candidateReplies = [
+      `Good catch—sorry about that! Let's switch gears right now. Tell me about something you genuinely enjoy doing in your free time.`,
+      `My bad! Let's talk about something fresh. What is one goal you are excited to achieve this year?`
+    ];
+  } else if (/\bproject|work|office|job|boss|company|interview\b/i.test(lower)) {
+    candidateReplies = [
+      `That sounds like meaningful work! What is the most challenging part of your project or job right now?`,
+      `Nice! When you explain your work to someone new, how do you describe what you do in two simple sentences?`,
+      `Interesting! What new skill are you hoping to master for your career next?`
+    ];
+  } else if (/\bmorning|wake|sleep|breakfast|gym|walk|tea|coffee|routine\b/i.test(lower)) {
+    candidateReplies = [
+      `Sounds like a nice part of your day! What time do you usually finish your main tasks in the evening?`,
+      `Love that! Do you prefer quiet mornings or energetic evenings for getting things done?`,
+      `Nice routine! If you could change one thing about your daily schedule, what would it be?`
+    ];
+  } else if (/\bpareshan|stress|tired|hard|difficult|nervous|problem\b/i.test(lower)) {
+    candidateReplies = [
+      `I totally understand—we all have days like that. What usually helps you relax and reset your mind?`,
+      `Thanks for sharing that honestly! When things feel overwhelming, what is the first small step you take?`
+    ];
+  } else if (hasHinglish || matchedHinglishPhrase) {
+    candidateReplies = [
+      `Got it! Now try saying that same thought again in English—take your time, even one short sentence is awesome!`,
+      `Nice try! Let's practice in English together: tell me in one simple English sentence what you did earlier today.`,
+      `You're doing great! Try repeating the "Aise Bolo" sentence out loud, and then tell me what you plan to do next.`
+    ];
+  } else {
+    const categoryPools = {
+      'Daily Routine': [
+        `That's really relatable! What do you usually look forward to most during your day?`,
+        `Nice! How do you spend your weekends compared to weekdays?`,
+        `Sounds good! What is one small habit that always puts you in a good mood?`,
+        `Interesting! Do you prefer planning your day ahead or going with the flow?`
+      ],
+      'Job & Interview': [
+        `Great answer! How would you describe your biggest strength to a hiring manager?`,
+        `Well said! Can you tell me about a time you solved a tough problem at work or college?`,
+        `Nice clarity! Where do you see your career heading over the next two years?`,
+        `Good point! What motivates you most when working on a team project?`
+      ],
+      'Public & Social': [
+        `That's a great perspective! What makes a conversation feel comfortable and enjoyable for you?`,
+        `Nice! If you met a stranger at a coffee shop or event, how would you start talking to them?`,
+        `Well expressed! Do you enjoy speaking in front of groups, or do you prefer one-on-one chats?`,
+        `Love that! Who is someone whose speaking style you really admire, and why?`
+      ],
+      'Topic & Debate': [
+        `Interesting point! What is one strong argument someone from the opposite side might give?`,
+        `Thoughtful view! Can you share a real-life example that proves your point?`,
+        `Good reasoning! Do you think technology makes communication easier or more distracting today?`,
+        `Strong stance! Has your opinion on this topic ever changed over time?`
+      ],
+      'Vocabulary Practice': [
+        `Nice effort! Try using the word "confident" or "consistent" in your next sentence.`,
+        `Well done! Can you describe your favorite movie or book using two strong adjectives?`,
+        `Great! Try rephrasing what you just said using a slightly different verb.`,
+        `Awesome! Make a quick sentence using the phrase "look forward to".`
+      ]
+    };
+    candidateReplies = categoryPools[normCat] || categoryPools['Daily Routine'];
+  }
 
-  const followUp =
-    levelFollowUps[level]?.[normCat] || levelFollowUps.Intermediate[normCat] || levelFollowUps.Intermediate['Daily Routine'];
+  // Pick a reply that has NOT been used recently
+  let chosenReply = candidateReplies.find((r) => !previousReplies.has(r.trim().toLowerCase()));
+  if (!chosenReply) {
+    const fallbackPool = [
+      `Tell me more about that—what happened next?`,
+      `That's interesting! Why is that important to you right now?`,
+      `Nice! How would you explain that to a close friend in simple English?`,
+      `Great! Let's keep going—what's another detail you can add to that story?`
+    ];
+    chosenReply =
+      fallbackPool.find((r) => !previousReplies.has(r.trim().toLowerCase())) ||
+      candidateReplies[turnIndex % candidateReplies.length];
+  }
 
   return {
     has_error: hasError,
@@ -266,8 +403,8 @@ function buildLocalCoachResponse(userText, category, styleMode, level = 'Interme
     correction_reason: hasError
       ? reasons[0] || 'This phrasing sounds clearer and more natural in English.'
       : 'Your sentence is already clear and accurate!',
-    how_to_say_suggestion: suggestionsByLevel[level] || suggestionsByLevel.Intermediate,
-    ai_reply: followUp
+    how_to_say_suggestion: howToSay,
+    ai_reply: chosenReply
   };
 }
 
@@ -280,10 +417,17 @@ async function generateAiCoachReply({ userText, category, styleMode, level, hist
 
   if (!apiKey) {
     return {
-      ...buildLocalCoachResponse(userText, category, styleMode, level),
-      ai_notice: 'Built-in Coach active. Add a Gemini or OpenAI API key in Admin → AI Speaking Partner for full AI responses.'
+      ...buildLocalCoachResponse(userText, category, styleMode, level, history),
+      ai_notice: 'Built-in Coach active. Add a free Gemini or OpenAI API key in Admin → AI Speaking Partner for full live LLM conversations.'
     };
   }
+
+  // Auto-detect provider from key prefix so Admin can't hit a mismatch error
+  const effectiveProvider = /^sk-/i.test(apiKey)
+    ? 'openai'
+    : /^AIza/i.test(apiKey)
+    ? 'gemini'
+    : settings.ai_provider;
 
   const levelInstruction =
     level === 'Beginner'
@@ -316,8 +460,8 @@ async function generateAiCoachReply({ userText, category, styleMode, level, hist
     : `User Message: "${userText}"`;
 
   let rawJsonText = '';
-  if (settings.ai_provider === 'openai') {
-    const model = settings.ai_model || 'gpt-4o-mini';
+  if (effectiveProvider === 'openai') {
+    const model = /^gpt|^o1|^o3/i.test(settings.ai_model || '') ? settings.ai_model : 'gpt-4o-mini';
     const resp = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
