@@ -485,7 +485,8 @@ export async function initDb() {
     ['speaking_partner_usage', 'is_unlocked', 'TINYINT(1) NOT NULL DEFAULT 0'],
     ['speaking_partner_usage', 'unlocked_at', 'DATETIME NULL'],
     ['speaking_partner_usage', 'subscription_expires_at', 'DATETIME NULL'],
-    ['speaking_partner_logs', 'level', "VARCHAR(32) NOT NULL DEFAULT 'Intermediate'"]
+    ['speaking_partner_logs', 'level', "VARCHAR(32) NOT NULL DEFAULT 'Intermediate'"],
+    ['speaking_partner_logs', 'suggestion_text', 'TEXT']
   ];
 
   for (const [tableName, colName, colDef] of columnMigrations) {

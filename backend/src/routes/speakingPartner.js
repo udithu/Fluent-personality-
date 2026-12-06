@@ -63,6 +63,20 @@ async function getPaymentSettingsMap() {
   };
 }
 
+/**
+ * Strictly checks whether a REAL, LIVE (non-sandbox) payment gateway is connected.
+ * Never allows fake/sandbox auto-approval for paid subscriptions.
+ */
+function isRealPaymentGatewayLive(pg) {
+  if (!pg || !pg.enabled || pg.sandbox_mode) return false;
+  const adapter = getGatewayAdapter(pg.provider);
+  if (!adapter || !adapter.isConfigured(pg)) return false;
+  if (pg.provider === 'razorpay') {
+    return Boolean(pg.key_id && pg.secret_key && !/^rzp_test_/i.test(pg.key_id));
+  }
+  return Boolean(pg.endpoint_url);
+}
+
 async function getOrCreateSettings() {
   let row = await queryOne('SELECT * FROM speaking_partner_settings WHERE id = 1');
   if (!row) {
@@ -88,12 +102,13 @@ async function getOrCreateSettings() {
   };
 }
 
-function toPublicSettings(s) {
+function toPublicSettings(s, paymentGatewayLive = false) {
   return {
     is_free_enabled: s.is_free_enabled,
     free_trial_limit: s.free_trial_limit,
     unlock_price: s.unlock_price,
     plan_months: 6,
+    payment_gateway_live: Boolean(paymentGatewayLive),
     ai_configured: Boolean(s.ai_api_key || process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY),
     cloud_tts_configured: Boolean(s.tts_api_key)
   };
@@ -129,6 +144,7 @@ function computeUsageState(usageRow, settings) {
   return {
     free_messages_used: freeUsed,
     free_messages_remaining: freeRemaining,
+    remaining_free_turns: freeRemaining,
     subscription_active: isSubscriptionActive,
     subscription_expired: isSubscriptionExpired,
     subscription_expires_at: hasValidSubDate ? subExpiry.toISOString() : null,
@@ -140,6 +156,7 @@ function computeUsageState(usageRow, settings) {
   };
 }
 
+// Built-in 3-step English coach fallback (used only when no external API key is configured yet)
 function buildLocalCoachResponse(userText, category, styleMode, level = 'Intermediate') {
   const original = userText.trim();
   let corrected = original;
@@ -181,15 +198,15 @@ function buildLocalCoachResponse(userText, category, styleMode, level = 'Interme
   if (styleMode === 'casual') {
     const casualBefore = corrected;
     const casualRules = [
-      [/\bI am going to\s+(the\s+)?market\b/gi, "I'm gonna head to the market", 'In casual spoken English, native speakers say "I\'m gonna head to the market" for a natural flow.'],
-      [/\bI am going to\s+(go|do|get|make|take|see|try|buy|work|learn|speak|practice|meet|start|eat|sleep|study|visit|call|watch|play|be|have)\b/gi, "I'm gonna $1", 'In casual spoken English, native speakers shorten "I am going to" to "I\'m gonna".'],
-      [/\bgoing to\s+(go|do|get|make|take|see|try|buy|work|learn|speak|practice|meet|start|eat|sleep|study|visit|call|watch|play|be|have)\b/gi, 'gonna $1', 'Native speakers naturally reduce "going to + verb" to "gonna" in everyday speech.'],
-      [/\bwant to\b/gi, 'wanna', 'In relaxed conversation, "want to" flows smoothly as "wanna".'],
+      [/\bI am going to\s+(the\s+)?market\b/gi, "I'm gonna head to the market", 'In casual spoken English, native speakers say "I\'m gonna head to the market" for natural flow.'],
+      [/\bI am going to\s+(go|do|get|make|take|see|try|buy|work|learn|speak|practice|meet|start|eat|sleep|study|visit|call|watch|play|be|have)\b/gi, "I'm gonna $1", 'In casual spoken English, "I am going to" naturally shortens to "I\'m gonna".'],
+      [/\bgoing to\s+(go|do|get|make|take|see|try|buy|work|learn|speak|practice|meet|start|eat|sleep|study|visit|call|watch|play|be|have)\b/gi, 'gonna $1', 'Native speakers reduce "going to + verb" to "gonna" in relaxed speech.'],
+      [/\bwant to\b/gi, 'wanna', 'In casual conversation, "want to" blends smoothly into "wanna".'],
       [/\bhave to\b/gi, 'gotta', 'Native speakers often shorten "have to" to "gotta" for natural rhythm.'],
       [/\bkind of\b/gi, 'kinda', '"Kind of" is commonly shortened to "kinda" in casual speech.'],
-      [/\blet me\b/gi, 'lemme', '"Let me" blends into "lemme" in fast, natural conversation.'],
-      [/\bI am\b/g, "I'm", 'Using contractions like "I\'m" makes your spoken English sound relaxed and fluent.'],
-      [/\bdo not\b/gi, "don't", 'Contractions like "don\'t" make spoken English sound much more natural.']
+      [/\blet me\b/gi, 'lemme', '"Let me" flows as "lemme" in everyday spoken English.'],
+      [/\bI am\b/g, "I'm", 'Using contractions like "I\'m" makes your spoken English sound effortless.'],
+      [/\bdo not\b/gi, "don't", 'Contractions like "don\'t" make everyday speech much smoother.']
     ];
     for (const [regex, replacement, reason] of casualRules) {
       if (regex.test(corrected)) {
@@ -198,7 +215,7 @@ function buildLocalCoachResponse(userText, category, styleMode, level = 'Interme
       }
     }
     if (corrected !== casualBefore && reasons.length === 0) {
-      reasons.push('Using natural contractions and reductions makes your spoken flow sound effortless.');
+      reasons.push('Natural contractions and reductions make your spoken English sound relaxed and confident.');
     }
   }
 
@@ -207,10 +224,19 @@ function buildLocalCoachResponse(userText, category, styleMode, level = 'Interme
   const hasError = normalizedOrig !== normalizedCorr;
 
   const normCat = category === 'Topic / Debate' ? 'Topic & Debate' : category;
+  const suggestionsByLevel = {
+    Beginner:
+      'Keep it short and clear: state your main action first, then add time or place at the end (e.g., "I wake up at 7 AM and go for a walk.").',
+    Intermediate:
+      'Add one small detail or reason using "because" or "so" to sound more conversational and fluent (e.g., "..., because it helps me stay focused.").',
+    Pro:
+      'Lead with your core point, then frame the impact or personal takeaway using expressive verbs or natural idioms to sound executive and engaging.'
+  };
+
   const levelFollowUps = {
     Beginner: {
       'Daily Routine': 'Very good! What do you do after that?',
-      'Job & Interview': 'Nice job! What work do you like to do?',
+      'Job & Interview': 'Nice job! What kind of work do you enjoy most?',
       'Public & Social': 'Good! Do you enjoy meeting new people?',
       'Topic & Debate': 'Clear answer! Why do you feel that way?',
       'Vocabulary Practice': 'Well done! Can you make one more short sentence?'
@@ -234,26 +260,14 @@ function buildLocalCoachResponse(userText, category, styleMode, level = 'Interme
   const followUp =
     levelFollowUps[level]?.[normCat] || levelFollowUps.Intermediate[normCat] || levelFollowUps.Intermediate['Daily Routine'];
 
-  const toneLead =
-    level === 'Beginner'
-      ? hasError
-        ? 'Good try! That small fix makes it easy and clear.'
-        : 'Great job! Your sentence is clear and correct.'
-      : level === 'Pro'
-      ? hasError
-        ? 'Strong thought—this tighter phrasing elevates your executive polish.'
-        : 'Impressive fluency—your phrasing sounds natural and expressive!'
-      : hasError
-      ? 'Good effort! That polish makes your English sound much more natural.'
-      : 'Spot on! Your grammar and phrasing are clean and confident.';
-
   return {
     has_error: hasError,
     say_like_this: hasError ? corrected : original,
     correction_reason: hasError
       ? reasons[0] || 'This phrasing sounds clearer and more natural in English.'
-      : 'Your sentence is already clear and natural.',
-    ai_reply: `${toneLead} ${followUp}`
+      : 'Your sentence is already clear and accurate!',
+    how_to_say_suggestion: suggestionsByLevel[level] || suggestionsByLevel.Intermediate,
+    ai_reply: followUp
   };
 }
 
@@ -265,14 +279,17 @@ async function generateAiCoachReply({ userText, category, styleMode, level, hist
     '';
 
   if (!apiKey) {
-    return buildLocalCoachResponse(userText, category, styleMode, level);
+    return {
+      ...buildLocalCoachResponse(userText, category, styleMode, level),
+      ai_notice: 'Built-in Coach active. Add a Gemini or OpenAI API key in Admin → AI Speaking Partner for full AI responses.'
+    };
   }
 
   const levelInstruction =
     level === 'Beginner'
-      ? 'Learner Level: Beginner. Use very simple, short English sentences, gentle encouraging corrections, and slow, easy-to-follow questions.'
+      ? 'Learner Level: Beginner. Use very simple, short English sentences, gentle corrections, and slow, clear questions.'
       : level === 'Pro'
-      ? 'Learner Level: Pro. Use fluent, expressive, articulate English and give idiom, nuance, and executive-level phrasing feedback.'
+      ? 'Learner Level: Pro. Use fluent, expressive, articulate English and give idiom, nuance, and natural phrasing feedback.'
       : 'Learner Level: Intermediate. Use everyday natural English with clear grammar and phrasing improvements.';
 
   const styleInstruction =
@@ -285,11 +302,12 @@ async function generateAiCoachReply({ userText, category, styleMode, level, hist
     `Active Category: ${category}.`,
     levelInstruction,
     styleInstruction,
-    'Always respond with STRICT valid JSON (no markdown fences, no extra text) with EXACTLY these 4 keys:',
-    '1. "has_error" (boolean): true if the user sentence has any grammar mistake, awkward phrasing, or can be improved for the chosen Level & Style Mode; false if already natural and accurate.',
-    '2. "say_like_this" (string): the corrected or more natural version of what the user tried to say.',
-    '3. "correction_reason" (string): a brief, friendly 1-line explanation of why the change sounds better.',
-    '4. "ai_reply" (string): a warm, natural conversational reply tailored to the learner Level plus ONE engaging follow-up question related to the selected Category.'
+    'Always respond with STRICT valid JSON (no markdown fences, no extra text) with EXACTLY these 5 keys in this strict 3-step teaching flow:',
+    '1. "has_error" (boolean): true if the user sentence has any grammar mistake or awkward phrasing for the selected Level & Style Mode; false if already natural and accurate.',
+    '2. "say_like_this" (string): Step 1 (Correction / "Aise Bolo") — the corrected or more natural version of what the user tried to say.',
+    '3. "correction_reason" (string): Brief, friendly 1-line explanation of why the corrected version is better.',
+    '4. "how_to_say_suggestion" (string): Step 2 (Suggestion / "Kaise Bataya Jaye") — a practical, concrete 1-2 line suggestion on how to express or explain that idea clearly and naturally in real conversation.',
+    '5. "ai_reply" (string): Step 3 (Reply) — a warm, natural conversational reply to what the user meant + ONE engaging follow-up question related to the selected Category.'
   ].join('\n');
 
   const recentTurns = (history || []).slice(-6).map((h) => `User: ${h.user_text}\nCoach: ${h.ai_reply}`).join('\n');
@@ -297,67 +315,99 @@ async function generateAiCoachReply({ userText, category, styleMode, level, hist
     ? `Recent conversation:\n${recentTurns}\n\nLatest User Message: "${userText}"`
     : `User Message: "${userText}"`;
 
-  try {
-    let rawJsonText = '';
-    if (settings.ai_provider === 'openai') {
-      const model = settings.ai_model || 'gpt-4o-mini';
-      const resp = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-        body: JSON.stringify({
-          model,
-          temperature: 0.5,
-          response_format: { type: 'json_object' },
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt }
-          ]
-        }),
-        signal: AbortSignal.timeout(18000)
-      });
-      if (!resp.ok) throw new Error(`OpenAI HTTP ${resp.status}`);
-      const data = await resp.json();
-      rawJsonText = data?.choices?.[0]?.message?.content || '';
-    } else {
-      const model = settings.ai_model || 'gemini-2.0-flash';
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const resp = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-          generationConfig: { temperature: 0.5, responseMimeType: 'application/json' }
-        }),
-        signal: AbortSignal.timeout(18000)
-      });
-      if (!resp.ok) throw new Error(`Gemini HTTP ${resp.status}`);
-      const data = await resp.json();
-      rawJsonText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  let rawJsonText = '';
+  if (settings.ai_provider === 'openai') {
+    const model = settings.ai_model || 'gpt-4o-mini';
+    const resp = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model,
+        temperature: 0.5,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt }
+        ]
+      }),
+      signal: AbortSignal.timeout(20000)
+    });
+    if (resp.status === 401 || resp.status === 403) {
+      const err = new Error('AI API key is invalid or unauthorized. Please update the API key in Admin → AI Speaking Partner.');
+      err.statusCode = 502;
+      throw err;
     }
-
-    const cleaned = rawJsonText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-    const parsed = JSON.parse(cleaned);
-    if (typeof parsed.ai_reply === 'string' && parsed.ai_reply.trim()) {
-      return {
-        has_error: Boolean(parsed.has_error),
-        say_like_this: String(parsed.say_like_this || userText).trim(),
-        correction_reason: String(parsed.correction_reason || '').trim(),
-        ai_reply: String(parsed.ai_reply).trim()
-      };
+    if (resp.status === 429) {
+      const err = new Error('AI API rate limit reached. Please wait a moment and try again.');
+      err.statusCode = 429;
+      throw err;
     }
-  } catch (err) {
-    console.warn('AI Speaking Partner LLM fallback triggered:', err.message);
+    if (!resp.ok) {
+      const err = new Error(`AI service returned HTTP ${resp.status}. Please try again shortly.`);
+      err.statusCode = 502;
+      throw err;
+    }
+    const data = await resp.json();
+    rawJsonText = data?.choices?.[0]?.message?.content || '';
+  } else {
+    const model = settings.ai_model || 'gemini-2.0-flash';
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+        generationConfig: { temperature: 0.5, responseMimeType: 'application/json' }
+      }),
+      signal: AbortSignal.timeout(20000)
+    });
+    if (resp.status === 400 || resp.status === 401 || resp.status === 403) {
+      const err = new Error('Gemini API key is invalid or restricted. Please check your API key in Admin → AI Speaking Partner.');
+      err.statusCode = 502;
+      throw err;
+    }
+    if (resp.status === 429) {
+      const err = new Error('Gemini API quota/rate limit reached. Please wait a moment and try again.');
+      err.statusCode = 429;
+      throw err;
+    }
+    if (!resp.ok) {
+      const err = new Error(`AI service returned HTTP ${resp.status}. Please try again shortly.`);
+      err.statusCode = 502;
+      throw err;
+    }
+    const data = await resp.json();
+    rawJsonText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
   }
 
-  return buildLocalCoachResponse(userText, category, styleMode, level);
+  const cleaned = rawJsonText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+  const parsed = JSON.parse(cleaned);
+  if (typeof parsed.ai_reply !== 'string' || !parsed.ai_reply.trim()) {
+    const err = new Error('AI returned an unexpected response format. Please try again.');
+    err.statusCode = 502;
+    throw err;
+  }
+
+  return {
+    has_error: Boolean(parsed.has_error),
+    say_like_this: String(parsed.say_like_this || userText).trim(),
+    correction_reason: String(parsed.correction_reason || '').trim(),
+    how_to_say_suggestion: String(
+      parsed.how_to_say_suggestion || 'Speak calmly in complete thoughts and add one example to make your point clear.'
+    ).trim(),
+    ai_reply: String(parsed.ai_reply).trim(),
+    ai_notice: ''
+  };
 }
 
-// GET /api/speaking-partner/status — Public settings + User trial/6-month subscription + recent history
+// GET /api/speaking-partner/status — Auto-initializes usage record + returns accurate remaining_free_turns & payment status
 router.get('/status', optionalAuth, async (req, res) => {
   try {
     const settings = await getOrCreateSettings();
-    const publicSettings = toPublicSettings(settings);
+    const pg = await getPaymentSettingsMap();
+    const gatewayLive = isRealPaymentGatewayLive(pg);
+    const publicSettings = toPublicSettings(settings, gatewayLive);
 
     if (!req.user) {
       return res.json({
@@ -371,7 +421,7 @@ router.get('/status', optionalAuth, async (req, res) => {
     const usageRow = await getOrCreateUsage(req.user.id);
     const usage = computeUsageState(usageRow, settings);
     const history = await queryAll(
-      `SELECT id, category, style_mode, level, user_text, has_error, corrected_text, correction_reason, ai_reply, created_at
+      `SELECT id, category, style_mode, level, user_text, has_error, corrected_text, correction_reason, suggestion_text, ai_reply, created_at
        FROM speaking_partner_logs
        WHERE user_id = ?
        ORDER BY id DESC
@@ -387,7 +437,8 @@ router.get('/status', optionalAuth, async (req, res) => {
         ...h,
         level: h.level || 'Intermediate',
         has_error: Boolean(h.has_error),
-        say_like_this: h.corrected_text || h.user_text
+        say_like_this: h.corrected_text || h.user_text,
+        how_to_say_suggestion: h.suggestion_text || ''
       }))
     });
   } catch (err) {
@@ -396,7 +447,7 @@ router.get('/status', optionalAuth, async (req, res) => {
   }
 });
 
-// POST /api/speaking-partner/chat — Strict Correction-First AI Conversation Endpoint
+// POST /api/speaking-partner/chat — Strict 3-Step Flow: Correction ("Aise Bolo") -> Suggestion ("Kaise Bataya Jaye") -> Reply
 router.post('/chat', requireAuth, async (req, res) => {
   try {
     if (!allowChatRate(req.user.id)) {
@@ -413,16 +464,18 @@ router.post('/chat', requireAuth, async (req, res) => {
     const level = VALID_LEVELS.includes(req.body?.level) ? req.body.level : 'Intermediate';
 
     const settings = await getOrCreateSettings();
+    const pg = await getPaymentSettingsMap();
+    const gatewayLive = isRealPaymentGatewayLive(pg);
     const usageRow = await getOrCreateUsage(req.user.id);
     const usageState = computeUsageState(usageRow, settings);
 
     if (!usageState.has_active_access) {
       return res.status(402).json({
         code: usageState.subscription_expired ? 'SUBSCRIPTION_EXPIRED' : 'TRIAL_EXHAUSTED',
-        error: usageState.subscription_expired
-          ? `Your 6-month AI Speaking Partner plan expired on ${usageState.valid_till_label}. Renew for ₹${settings.unlock_price} to continue!`
-          : `Your one-time free trial is complete. Unlock 6 months of unlimited AI Speaking Partner access for ₹${settings.unlock_price}!`,
-        settings: toPublicSettings(settings),
+        error: gatewayLive
+          ? `Your free trial turns are complete. Unlock the 6-month plan (₹${settings.unlock_price}) to continue.`
+          : 'Your free trial turns are complete. Payment gateway is currently disabled — please contact Admin to enable access.',
+        settings: toPublicSettings(settings, gatewayLive),
         usage: usageState
       });
     }
@@ -464,8 +517,8 @@ router.post('/chat', requireAuth, async (req, res) => {
 
     const { lastInsertRowid } = await runSql(
       `INSERT INTO speaking_partner_logs
-        (user_id, category, style_mode, level, user_text, has_error, corrected_text, correction_reason, ai_reply)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (user_id, category, style_mode, level, user_text, has_error, corrected_text, correction_reason, suggestion_text, ai_reply)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         req.user.id,
         category,
@@ -475,6 +528,7 @@ router.post('/chat', requireAuth, async (req, res) => {
         coach.has_error ? 1 : 0,
         coach.say_like_this,
         coach.correction_reason,
+        coach.how_to_say_suggestion,
         coach.ai_reply
       ]
     );
@@ -491,18 +545,21 @@ router.post('/chat', requireAuth, async (req, res) => {
       has_error: coach.has_error,
       say_like_this: coach.say_like_this,
       correction_reason: coach.correction_reason,
+      how_to_say_suggestion: coach.how_to_say_suggestion,
       ai_reply: coach.ai_reply,
+      ai_notice: coach.ai_notice || '',
       created_at: new Date().toISOString(),
       usage: updatedUsage,
-      settings: toPublicSettings(settings)
+      settings: toPublicSettings(settings, gatewayLive)
     });
   } catch (err) {
     console.error('Speaking partner chat error:', err);
-    res.status(500).json({ error: 'Could not generate AI reply. Please try again.' });
+    const status = err.statusCode || 500;
+    res.status(status).json({ error: err.message || 'Could not generate AI reply. Please try again.' });
   }
 });
 
-// DELETE /api/speaking-partner/history — Clear chat view for New Session (NEVER resets free_messages_used)
+// DELETE /api/speaking-partner/history — Clear chat view (NEVER resets free_messages_used)
 router.delete('/history', requireAuth, async (req, res) => {
   try {
     await runSql('DELETE FROM speaking_partner_logs WHERE user_id = ?', [req.user.id]);
@@ -513,29 +570,20 @@ router.delete('/history', requireAuth, async (req, res) => {
   }
 });
 
-// POST /api/speaking-partner/subscribe/create-order — Uses existing Website Payment Gateway (NO Wallet)
+// POST /api/speaking-partner/subscribe/create-order — STRICTLY DISABLED UNTIL REAL LIVE GATEWAY IS CONNECTED
 router.post('/subscribe/create-order', requireAuth, async (req, res) => {
   try {
+    const pg = await getPaymentSettingsMap();
+    if (!isRealPaymentGatewayLive(pg)) {
+      return res.status(503).json({
+        code: 'PAYMENT_DISABLED',
+        error: 'Payment gateway is currently disabled. Online subscription checkout will be enabled once a live payment gateway is connected.'
+      });
+    }
+
     const settings = await getOrCreateSettings();
     const total = Number(settings.unlock_price || 199);
-
-    if (settings.is_free_enabled || total <= 0) {
-      return res.json({
-        gatewayMode: 'free',
-        amountInr: 0,
-        currency: 'INR'
-      });
-    }
-
-    const pg = await getPaymentSettingsMap();
     const adapter = getGatewayAdapter(pg.provider);
-
-    if (!adapter.isConfigured(pg)) {
-      return res.status(400).json({
-        error: 'Payment gateway is not configured yet. Please enable a payment gateway in Admin → Payment Gateway.'
-      });
-    }
-
     const orderPayload = await adapter.createOrder({
       pg,
       total,
@@ -553,40 +601,42 @@ router.post('/subscribe/create-order', requireAuth, async (req, res) => {
   }
 });
 
-// POST /api/speaking-partner/subscribe/verify — Verifies Payment Gateway & activates 6-Month Subscription (+6 MONTH)
+// POST /api/speaking-partner/subscribe/verify — STRICTLY VERIFIES REAL LIVE PAYMENT ONLY (NO FAKE/SANDBOX APPROVAL)
 router.post('/subscribe/verify', requireAuth, async (req, res) => {
   try {
+    const pg = await getPaymentSettingsMap();
+    if (!isRealPaymentGatewayLive(pg)) {
+      return res.status(503).json({
+        code: 'PAYMENT_DISABLED',
+        error: 'Payment gateway is currently disabled. No payment can be processed or simulated.'
+      });
+    }
+
     const {
-      gatewayMode = 'sandbox',
+      gatewayMode = '',
       gatewayOrderId = '',
       gatewayPaymentId = '',
       gatewaySignature = ''
     } = req.body || {};
 
+    if (gatewayMode !== 'razorpay_live') {
+      return res.status(400).json({
+        code: 'PAYMENT_DISABLED',
+        error: 'Only verified live gateway payments are accepted.'
+      });
+    }
+
     const settings = await getOrCreateSettings();
     const total = Number(settings.unlock_price || 199);
-    const pg = await getPaymentSettingsMap();
     const adapter = getGatewayAdapter(pg.provider);
 
-    if (!settings.is_free_enabled && total > 0) {
-      if (!adapter.isConfigured(pg)) {
-        return res.status(400).json({ error: 'Payment gateway is not configured yet.' });
-      }
-      try {
-        adapter.verifyPayment({ pg, gatewayMode, gatewayOrderId, gatewayPaymentId, gatewaySignature });
-      } catch (verifyErr) {
-        return res.status(400).json({ error: verifyErr.message });
-      }
+    try {
+      adapter.verifyPayment({ pg, gatewayMode, gatewayOrderId, gatewayPaymentId, gatewaySignature });
+    } catch (verifyErr) {
+      return res.status(400).json({ error: verifyErr.message });
     }
 
     const orderNumber = `FP-SP6M-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}-${Math.floor(100 + Math.random() * 900)}`;
-    const paymentMethod =
-      settings.is_free_enabled || total === 0
-        ? 'free_plan'
-        : gatewayMode === 'razorpay_live'
-        ? `razorpay:${gatewayPaymentId}`
-        : `${pg.provider}_${gatewayMode === 'custom_redirect' ? 'live' : 'sandbox'}`;
-
     const planItem = [
       {
         type: 'speaking_partner_6m',
@@ -600,7 +650,7 @@ router.post('/subscribe/verify', requireAuth, async (req, res) => {
       const { lastInsertRowid: orderId } = await tx.runSql(
         `INSERT INTO orders (user_id, order_number, items_json, subtotal_inr, discount_inr, coupon_code, total_inr, payment_method, payment_status)
          VALUES (?, ?, ?, ?, 0, '', ?, ?, 'paid')`,
-        [req.user.id, orderNumber, JSON.stringify(planItem), total, total, paymentMethod]
+        [req.user.id, orderNumber, JSON.stringify(planItem), total, total, `razorpay:${gatewayPaymentId}`]
       );
 
       await tx.runSql(

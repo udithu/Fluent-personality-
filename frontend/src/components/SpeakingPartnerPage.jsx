@@ -6,14 +6,13 @@ import {
   CheckCircle2,
   CreditCard,
   Download,
+  Lightbulb,
   Lock,
   Mic,
   MicOff,
   RotateCcw,
   Send,
   Settings,
-  ShieldCheck,
-  Sparkles,
   Volume2,
   VolumeX,
   X
@@ -46,49 +45,58 @@ const LEVELS = [
   }
 ];
 
-const VOICE_PROFILES = [
-  { id: 'in_male', label: 'Male Partner (Indian)', lang: 'en-IN', gender: 'male', rate: 0.95, pitch: 0.93 },
-  { id: 'in_female', label: 'Female Partner (Indian)', lang: 'en-IN', gender: 'female', rate: 0.95, pitch: 1.0 },
-  { id: 'intl_male', label: 'Male Partner (US/UK)', lang: 'en-US', gender: 'male', rate: 0.96, pitch: 0.94 },
-  { id: 'intl_female', label: 'Female Partner (US/UK)', lang: 'en-US', gender: 'female', rate: 0.96, pitch: 1.0 }
-];
+function scoreVoice(v) {
+  const hay = `${v.name} ${v.lang}`.toLowerCase();
+  if (/en[-_]in/.test(hay) || /india/.test(hay)) {
+    if (/prabhat|rishi|ravi|male/.test(hay)) return 100;
+    if (/neerja|heera|female/.test(hay)) return 95;
+    return 90;
+  }
+  if (/en[-_](gb|us)/.test(hay)) {
+    if (/natural|neural|online|google|guy|ryan|andrew|aria|jenny|sonia|daniel|samantha/.test(hay)) return 80;
+    return 70;
+  }
+  if (/^en/i.test(v.lang)) return 50;
+  return 0;
+}
 
-function selectBestVoice(voices = [], profileId = 'in_male') {
-  if (!Array.isArray(voices) || voices.length === 0) return null;
-  const byName = (patterns) =>
-    voices.find((v) => patterns.some((re) => re.test(`${v.name} ${v.lang}`)));
+function formatVoiceLabel(v) {
+  const hay = `${v.name} ${v.lang}`.toLowerCase();
+  const region =
+    /en[-_]in|india/.test(hay)
+      ? 'Indian'
+      : /en[-_]gb|uk|british/.test(hay)
+      ? 'UK'
+      : /en[-_]us|united states|us /.test(hay)
+      ? 'US'
+      : v.lang;
+  const cleanName = v.name
+    .replace(/^Microsoft\s+/i, '')
+    .replace(/^Google\s+/i, '')
+    .replace(/\s+Online\s*\(Natural\)/i, '')
+    .replace(/\s*-\s*English.*$/i, '')
+    .trim();
+  return `${cleanName} (${region})`;
+}
 
-  if (profileId === 'in_male') {
-    return (
-      byName([/prabhat/i, /rishi/i, /ravi/i, /en[-_]in.*male/i, /india.*male/i]) ||
-      byName([/google uk english male/i, /microsoft (guy|ryan|andrew|george|daniel)/i]) ||
-      byName([/en[-_]in/i, /india/i]) ||
-      voices.find((v) => /^en/i.test(v.lang)) ||
-      null
-    );
+function buildVoiceOptions(rawVoices = []) {
+  const seen = new Set();
+  const english = [];
+  for (const v of rawVoices) {
+    if (!v || !v.voiceURI || seen.has(v.voiceURI)) continue;
+    if (!/^en/i.test(v.lang) && !/english|india/i.test(v.name)) continue;
+    seen.add(v.voiceURI);
+    english.push({
+      voiceURI: v.voiceURI,
+      name: v.name,
+      lang: v.lang,
+      label: formatVoiceLabel(v),
+      score: scoreVoice(v),
+      isMaleHint: /prabhat|rishi|ravi|guy|ryan|andrew|george|daniel|david|mark|male|christopher|alex/i.test(v.name)
+    });
   }
-  if (profileId === 'in_female') {
-    return (
-      byName([/neerja/i, /heera/i, /en[-_]in.*female/i, /india.*female/i, /google.*india/i]) ||
-      byName([/en[-_]in/i, /india/i]) ||
-      voices.find((v) => /^en/i.test(v.lang)) ||
-      null
-    );
-  }
-  if (profileId === 'intl_male') {
-    return (
-      byName([/microsoft (guy|ryan|andrew|christopher|george|daniel)/i, /google (us|uk) english male/i, /alex/i, /daniel/i, /male/i]) ||
-      voices.find((v) => /^en[-_](us|gb)/i.test(v.lang)) ||
-      voices.find((v) => /^en/i.test(v.lang)) ||
-      null
-    );
-  }
-  return (
-    byName([/microsoft (aria|jenny|sonia|libby|zira|samantha)/i, /google (us|uk) english female/i, /samantha/i, /victoria/i]) ||
-    voices.find((v) => /^en[-_](us|gb)/i.test(v.lang)) ||
-    voices.find((v) => /^en/i.test(v.lang)) ||
-    null
-  );
+  english.sort((a, b) => b.score - a.score || a.label.localeCompare(b.label));
+  return english.slice(0, 14);
 }
 
 export default function SpeakingPartnerPage({
@@ -98,14 +106,16 @@ export default function SpeakingPartnerPage({
   onNavigate,
   onShowToast
 }) {
-  // Entry onboarding modal: user chooses Level + Category first
+  // Entry onboarding modal: Level + Category first
   const [setupComplete, setSetupComplete] = useState(false);
   const [selectedLevel, setSelectedLevel] = useState('Intermediate');
   const [category, setCategory] = useState('Daily Routine');
   const [styleMode, setStyleMode] = useState('standard'); // standard | casual
-  const [voiceProfileId, setVoiceProfileId] = useState('in_male'); // Default: Natural Indian Male Partner
+
+  // Real browser speechSynthesis voices keyed by exact voiceURI
+  const [voiceOptions, setVoiceOptions] = useState([]);
+  const [selectedVoiceURI, setSelectedVoiceURI] = useState('');
   const [muted, setMuted] = useState(false);
-  const [voicesList, setVoicesList] = useState([]);
 
   // Settings drawer
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -123,15 +133,16 @@ export default function SpeakingPartnerPage({
   const [micError, setMicError] = useState('');
   const [sending, setSending] = useState(false);
   const [chatError, setChatError] = useState('');
+  const [aiNotice, setAiNotice] = useState('');
 
-  // 6-Month Subscription Popup (Existing Payment Gateway — NO Wallet)
+  // Locked / 6-Month Subscription Popup (NO FAKE PAYMENT)
   const [subPopupOpen, setSubPopupOpen] = useState(false);
   const [paying, setPaying] = useState(false);
-  const [pendingSandboxOrder, setPendingSandboxOrder] = useState(null);
-  const [payError, setPayError] = useState('');
+  const [payNotice, setPayNotice] = useState('');
 
   const recognitionRef = useRef(null);
   const silenceTimerRef = useRef(null);
+  const speakTimerRef = useRef(null);
   const handsFreeRef = useRef(false);
   const capturedSpeechRef = useRef('');
   const sendingRef = useRef(false);
@@ -141,7 +152,7 @@ export default function SpeakingPartnerPage({
     category,
     styleMode,
     level: selectedLevel,
-    voiceProfileId,
+    selectedVoiceURI,
     muted,
     user
   });
@@ -150,22 +161,31 @@ export default function SpeakingPartnerPage({
       category,
       styleMode,
       level: selectedLevel,
-      voiceProfileId,
+      selectedVoiceURI,
       muted,
       user
     };
-  }, [category, styleMode, selectedLevel, voiceProfileId, muted, user]);
+  }, [category, styleMode, selectedLevel, selectedVoiceURI, muted, user]);
 
-  // Load TTS voices reliably (including async onvoiceschanged)
+  // Reliably populate available speechSynthesis voices via getVoices() + onvoiceschanged
   useEffect(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return undefined;
-    const syncVoices = () => {
-      const list = window.speechSynthesis.getVoices() || [];
-      if (list.length > 0) setVoicesList(list);
+    const loadVoices = () => {
+      const raw = window.speechSynthesis.getVoices() || [];
+      const opts = buildVoiceOptions(raw);
+      if (opts.length > 0) {
+        setVoiceOptions(opts);
+        setSelectedVoiceURI((prev) => {
+          if (prev && opts.some((o) => o.voiceURI === prev)) return prev;
+          return opts[0].voiceURI;
+        });
+      }
     };
-    syncVoices();
-    window.speechSynthesis.onvoiceschanged = syncVoices;
+    loadVoices();
+    const retryTimer = setTimeout(loadVoices, 300);
+    window.speechSynthesis.onvoiceschanged = loadVoices;
     return () => {
+      clearTimeout(retryTimer);
       window.speechSynthesis.onvoiceschanged = null;
     };
   }, []);
@@ -177,11 +197,19 @@ export default function SpeakingPartnerPage({
     }
   };
 
+  const clearSpeakTimer = () => {
+    if (speakTimerRef.current) {
+      clearTimeout(speakTimerRef.current);
+      speakTimerRef.current = null;
+    }
+  };
+
   const stopHandsFreeMic = () => {
     handsFreeRef.current = false;
     setHandsFreeActive(false);
     setIsListening(false);
     clearSilenceTimer();
+    clearSpeakTimer();
     try {
       recognitionRef.current?.stop();
     } catch {}
@@ -219,36 +247,63 @@ export default function SpeakingPartnerPage({
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [messages.length, sending]);
 
-  const speakText = (text, onFinished = null) => {
+  // Fixed TTS: cancel() -> wait 100ms -> fresh SpeechSynthesisUtterance -> assign exact voice by voiceURI -> speak()
+  const speakText = (text, onFinished = null, voiceURIOverride = null) => {
     if (!text || latestMetaRef.current.muted || typeof window === 'undefined' || !('speechSynthesis' in window)) {
       if (onFinished) onFinished();
       return;
     }
     try {
+      clearSpeakTimer();
       window.speechSynthesis.cancel();
-      const profile = VOICE_PROFILES.find((p) => p.id === latestMetaRef.current.voiceProfileId) || VOICE_PROFILES[0];
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = profile.lang;
-      utter.rate = latestMetaRef.current.level === 'Beginner' ? 0.88 : profile.rate;
-      utter.pitch = profile.pitch;
+      speakTimerRef.current = setTimeout(() => {
+        try {
+          const utter = new SpeechSynthesisUtterance(text);
+          const targetURI = voiceURIOverride || latestMetaRef.current.selectedVoiceURI;
+          const liveVoices = window.speechSynthesis.getVoices() || [];
+          const chosenVoice =
+            liveVoices.find((v) => v.voiceURI === targetURI) ||
+            liveVoices.find((v) => /en[-_]in/i.test(v.lang)) ||
+            liveVoices.find((v) => /^en/i.test(v.lang)) ||
+            null;
 
-      const available = window.speechSynthesis.getVoices() || voicesList || [];
-      const chosen = selectBestVoice(available, profile.id);
-      if (chosen) utter.voice = chosen;
+          if (chosenVoice) {
+            utter.voice = chosenVoice;
+            utter.lang = chosenVoice.lang;
+          } else {
+            utter.lang = 'en-IN';
+          }
 
-      utter.onstart = () => setIsAiSpeaking(true);
-      utter.onend = () => {
-        setIsAiSpeaking(false);
-        if (onFinished) onFinished();
-      };
-      utter.onerror = () => {
-        setIsAiSpeaking(false);
-        if (onFinished) onFinished();
-      };
-      window.speechSynthesis.speak(utter);
+          const isMale = chosenVoice && /prabhat|rishi|ravi|guy|ryan|andrew|george|daniel|david|mark|male|alex/i.test(chosenVoice.name);
+          utter.rate = latestMetaRef.current.level === 'Beginner' ? 0.88 : 0.95;
+          utter.pitch = isMale ? 0.95 : 1.0;
+
+          utter.onstart = () => setIsAiSpeaking(true);
+          utter.onend = () => {
+            setIsAiSpeaking(false);
+            if (onFinished) onFinished();
+          };
+          utter.onerror = () => {
+            setIsAiSpeaking(false);
+            if (onFinished) onFinished();
+          };
+          window.speechSynthesis.speak(utter);
+        } catch {
+          setIsAiSpeaking(false);
+          if (onFinished) onFinished();
+        }
+      }, 100);
     } catch {
       setIsAiSpeaking(false);
       if (onFinished) onFinished();
+    }
+  };
+
+  const handleVoiceChange = (nextURI) => {
+    setSelectedVoiceURI(nextURI);
+    latestMetaRef.current.selectedVoiceURI = nextURI;
+    if (!muted) {
+      speakText('Hi! I am ready to practice English with you.', null, nextURI);
     }
   };
 
@@ -270,8 +325,9 @@ export default function SpeakingPartnerPage({
       } catch {}
 
       const recognition = new SpeechRecognition();
-      const profile = VOICE_PROFILES.find((p) => p.id === latestMetaRef.current.voiceProfileId) || VOICE_PROFILES[0];
-      recognition.lang = profile.lang || 'en-IN';
+      const liveVoices = window.speechSynthesis?.getVoices?.() || [];
+      const activeVoice = liveVoices.find((v) => v.voiceURI === latestMetaRef.current.selectedVoiceURI);
+      recognition.lang = activeVoice?.lang || 'en-IN';
       recognition.interimResults = true;
       recognition.continuous = true;
 
@@ -324,7 +380,7 @@ export default function SpeakingPartnerPage({
             setTimeout(() => startRecognitionCycle(), 400);
           }
         } else if (event.error !== 'aborted') {
-          setMicError(`Microphone note: ${event.error}. You can also type below.`);
+          setMicError(`Microphone error: ${event.error}. You can type below instead.`);
         }
       };
 
@@ -352,7 +408,8 @@ export default function SpeakingPartnerPage({
     }
   };
 
-  const handleToggleHandsFree = () => {
+  // Single Toggle Mic Button: Click 1 = ON & Auto-Talk, Click 2 = OFF / Exit cleanly
+  const handleToggleMic = () => {
     if (handsFreeActive) {
       stopHandsFreeMic();
       return;
@@ -400,10 +457,12 @@ export default function SpeakingPartnerPage({
           has_error: Boolean(res.has_error),
           say_like_this: res.say_like_this,
           correction_reason: res.correction_reason,
+          how_to_say_suggestion: res.how_to_say_suggestion || '',
           ai_reply: res.ai_reply,
           created_at: res.created_at
         }
       ]);
+      if (res.ai_notice) setAiNotice(res.ai_notice);
       setStatusData((prev) => ({
         ...(prev || {}),
         usage: res.usage,
@@ -431,86 +490,81 @@ export default function SpeakingPartnerPage({
         : res.ai_reply;
       speakText(spoken, restartLoopIfActive);
     } catch (err) {
-      if (err.message?.toLowerCase().includes('free trial') || err.message?.toLowerCase().includes('expired') || err.message?.toLowerCase().includes('6 months')) {
+      const msg = err.message || 'Could not generate AI reply. Please try again.';
+      if (msg.toLowerCase().includes('free trial') || msg.toLowerCase().includes('expired')) {
         stopHandsFreeMic();
         setSubPopupOpen(true);
       }
-      setChatError(err.message || 'Could not send message.');
+      setChatError(msg);
     } finally {
       sendingRef.current = false;
       setSending(false);
     }
   };
 
-  // Direct Payment Gateway Checkout for 6-Month Subscription (NO Wallet)
-  const finalizeSubscription = async (verifyPayload) => {
-    const res = await api.verifySpeakingPartnerPayment(verifyPayload);
-    setPendingSandboxOrder(null);
-    setSubPopupOpen(false);
-    setStatusData((prev) => ({ ...(prev || {}), usage: res.usage }));
-    if (onShowToast) onShowToast(res.message || '6-Month Plan Activated!');
-  };
-
+  // STRICT REAL PAYMENT GATEWAY ONLY — NEVER SIMULATES OR FAKES PAYMENT
   const handlePaySixMonths = async () => {
     if (!user) {
       if (onRequireAuth) onRequireAuth();
       return;
     }
-    setPayError('');
+    setPayNotice('');
+
+    if (!settings.payment_gateway_live) {
+      setPayNotice('Payment gateway is currently disabled. Online checkout will be available once a live payment gateway is connected.');
+      return;
+    }
+
     setPaying(true);
     try {
       const gwOrder = await api.createSpeakingPartnerOrder();
-
-      if (gwOrder.gatewayMode === 'free') {
-        await finalizeSubscription({ gatewayMode: 'free' });
+      if (gwOrder.gatewayMode !== 'razorpay_live') {
+        setPayNotice('Payment gateway is currently disabled. Only live verified gateway payments are supported.');
         return;
       }
 
-      if (gwOrder.gatewayMode === 'razorpay_live') {
-        if (!window.Razorpay) {
-          await new Promise((resolve) => {
-            const script = document.createElement('script');
-            script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-            script.async = true;
-            script.onload = resolve;
-            script.onerror = resolve;
-            document.body.appendChild(script);
-          });
-        }
-        if (!window.Razorpay) {
-          throw new Error('Could not load Razorpay Checkout. Please check your internet connection.');
-        }
-
-        const rzp = new window.Razorpay({
-          key: gwOrder.keyId,
-          amount: gwOrder.amountPaise,
-          currency: gwOrder.currency || 'INR',
-          name: 'Fluent Personality',
-          description: 'AI English Speaking Partner — 6-Month Plan',
-          order_id: gwOrder.gatewayOrderId || gwOrder.orderId,
-          prefill: { name: user.name, email: user.email, contact: user.phone || '' },
-          theme: { color: '#0B2545' },
-          handler: async (response) => {
-            try {
-              await finalizeSubscription({
-                gatewayMode: 'razorpay_live',
-                gatewayOrderId: response.razorpay_order_id,
-                gatewayPaymentId: response.razorpay_payment_id,
-                gatewaySignature: response.razorpay_signature
-              });
-            } catch (vErr) {
-              setPayError(vErr.message || 'Payment verification failed.');
-            }
-          }
+      if (!window.Razorpay) {
+        await new Promise((resolve) => {
+          const script = document.createElement('script');
+          script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+          script.async = true;
+          script.onload = resolve;
+          script.onerror = resolve;
+          document.body.appendChild(script);
         });
-        rzp.open();
-        return;
+      }
+      if (!window.Razorpay) {
+        throw new Error('Could not load Razorpay Checkout. Please check your internet connection.');
       }
 
-      // Sandbox / Custom Redirect Gateway confirmation step
-      setPendingSandboxOrder(gwOrder);
+      const rzp = new window.Razorpay({
+        key: gwOrder.keyId,
+        amount: gwOrder.amountPaise,
+        currency: gwOrder.currency || 'INR',
+        name: 'Fluent Personality',
+        description: 'AI English Speaking Partner — 6-Month Plan',
+        order_id: gwOrder.gatewayOrderId || gwOrder.orderId,
+        prefill: { name: user.name, email: user.email, contact: user.phone || '' },
+        theme: { color: '#0B2545' },
+        handler: async (response) => {
+          try {
+            const verified = await api.verifySpeakingPartnerPayment({
+              gatewayMode: 'razorpay_live',
+              gatewayOrderId: response.razorpay_order_id,
+              gatewayPaymentId: response.razorpay_payment_id,
+              gatewaySignature: response.razorpay_signature
+            });
+            setSubPopupOpen(false);
+            setStatusData((prev) => ({ ...(prev || {}), usage: verified.usage }));
+            if (onShowToast) onShowToast(verified.message || '6-Month Plan Activated!');
+          } catch (vErr) {
+            setPayNotice(vErr.message || 'Payment verification failed.');
+          }
+        }
+      });
+      rzp.open();
     } catch (err) {
-      setPayError(err.message || 'Could not start payment.');
+      setPayNotice(err.message || 'Payment gateway is currently disabled.');
     } finally {
       setPaying(false);
     }
@@ -549,12 +603,15 @@ export default function SpeakingPartnerPage({
         lines.push(`--- Turn #${idx + 1} (${m.level || selectedLevel} | ${m.category || category}) ---`);
         lines.push(`You Said: ${m.user_text}`);
         if (m.has_error) {
-          lines.push(`Say It Like This: ${m.say_like_this}`);
-          if (m.correction_reason) lines.push(`Tip: ${m.correction_reason}`);
+          lines.push(`1. Aise Bolo (Correction): ${m.say_like_this}`);
+          if (m.correction_reason) lines.push(`   Why: ${m.correction_reason}`);
         } else {
-          lines.push('Correction: Natural and accurate!');
+          lines.push('1. Aise Bolo (Correction): Great! Natural & accurate.');
         }
-        lines.push(`AI Coach Reply: ${m.ai_reply}`);
+        if (m.how_to_say_suggestion) {
+          lines.push(`2. Kaise Bataya Jaye (Suggestion): ${m.how_to_say_suggestion}`);
+        }
+        lines.push(`3. AI Reply: ${m.ai_reply}`);
         lines.push('');
       });
     }
@@ -570,7 +627,12 @@ export default function SpeakingPartnerPage({
     if (onShowToast) onShowToast('Practice notes exported (.txt)!');
   };
 
-  const settings = statusData?.settings || { is_free_enabled: false, free_trial_limit: 5, unlock_price: 199 };
+  const settings = statusData?.settings || {
+    is_free_enabled: false,
+    free_trial_limit: 5,
+    unlock_price: 199,
+    payment_gateway_live: false
+  };
   const planPrice = Number(settings.unlock_price || 199);
   const usage = statusData?.usage;
 
@@ -581,12 +643,13 @@ export default function SpeakingPartnerPage({
       return `Active Plan: Valid till ${usage.valid_till_label}`;
     }
     if (usage?.subscription_expired && usage?.valid_till_label) {
-      return `Plan Expired on ${usage.valid_till_label} — Renew 6 Months`;
+      return `Plan Expired on ${usage.valid_till_label}`;
     }
     if (usage?.access_type === 'free_trial') {
-      return `Free Trial: ${usage.free_messages_remaining} turn${usage.free_messages_remaining === 1 ? '' : 's'} left`;
+      const rem = Number(usage.remaining_free_turns ?? usage.free_messages_remaining ?? 0);
+      return `Free Trial: ${rem} turn${rem === 1 ? '' : 's'} left`;
     }
-    return `Free Trial Used — Unlock 6 Months (₹${planPrice})`;
+    return 'Free Trial Used — Payment Gateway Disabled';
   };
 
   return (
@@ -668,11 +731,7 @@ export default function SpeakingPartnerPage({
               <span style={{ fontSize: '0.82rem', color: 'var(--slate)' }}>
                 {getSubscriptionSummary()}
               </span>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => setSetupComplete(true)}
-              >
+              <button type="button" className="btn btn-primary" onClick={() => setSetupComplete(true)}>
                 <Mic size={16} /> Start Practicing ({selectedLevel} • {category})
               </button>
             </div>
@@ -690,7 +749,7 @@ export default function SpeakingPartnerPage({
               border: '1.5px solid var(--border)'
             }}
           >
-            {/* CLEAN TOP BAR: Style Mode + Voice Output + Mute/Unmute + Settings (⚙️) */}
+            {/* TOP BAR: Style Mode + Real Browser Voice Output Selector + Mute/Unmute + Settings (⚙️) */}
             <div
               style={{
                 padding: '12px 16px',
@@ -704,7 +763,6 @@ export default function SpeakingPartnerPage({
                 gap: 10
               }}
             >
-              {/* Left: Brand mini + Style Mode Toggle */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <img
                   src="/favicon.png"
@@ -757,12 +815,11 @@ export default function SpeakingPartnerPage({
                 </div>
               </div>
 
-              {/* Right: Voice Selector + Mute/Unmute + Settings Gear */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <select
-                  value={voiceProfileId}
-                  onChange={(e) => setVoiceProfileId(e.target.value)}
-                  aria-label="AI Voice Output"
+                  value={selectedVoiceURI}
+                  onChange={(e) => handleVoiceChange(e.target.value)}
+                  aria-label="Select AI Voice"
                   style={{
                     background: 'rgba(255,255,255,0.12)',
                     color: '#FFFFFF',
@@ -771,14 +828,19 @@ export default function SpeakingPartnerPage({
                     padding: '6px 10px',
                     fontSize: '0.8rem',
                     fontWeight: 600,
+                    maxWidth: 210,
                     cursor: 'pointer'
                   }}
                 >
-                  {VOICE_PROFILES.map((vp) => (
-                    <option key={vp.id} value={vp.id} style={{ color: '#0B2545' }}>
-                      {vp.label}
-                    </option>
-                  ))}
+                  {voiceOptions.length === 0 ? (
+                    <option value="" style={{ color: '#0B2545' }}>Default English Voice</option>
+                  ) : (
+                    voiceOptions.map((vo) => (
+                      <option key={vo.voiceURI} value={vo.voiceURI} style={{ color: '#0B2545' }}>
+                        {vo.label}
+                      </option>
+                    ))
+                  )}
                 </select>
 
                 <button
@@ -808,7 +870,7 @@ export default function SpeakingPartnerPage({
                   type="button"
                   onClick={() => setSettingsOpen(true)}
                   aria-label="Open Settings"
-                  title="Settings (Level, Category, Plan Validity, Export)"
+                  title="Settings (Level, Category, Plan Status, Export)"
                   style={{
                     width: 36,
                     height: 36,
@@ -826,7 +888,7 @@ export default function SpeakingPartnerPage({
               </div>
             </div>
 
-            {/* Subtle Active Context Sub-Bar */}
+            {/* Compact Context Bar */}
             <div
               style={{
                 padding: '7px 16px',
@@ -849,7 +911,7 @@ export default function SpeakingPartnerPage({
               </span>
             </div>
 
-            {/* CHAT AREA: Correction-First Bubbles */}
+            {/* CHAT AREA: STRICT 3-STEP FLOW (1. Aise Bolo -> 2. Kaise Bataya Jaye -> 3. Reply) */}
             <div
               style={{
                 padding: 18,
@@ -862,6 +924,12 @@ export default function SpeakingPartnerPage({
                 background: 'var(--cream)'
               }}
             >
+              {aiNotice && (
+                <div style={{ padding: '8px 12px', borderRadius: 10, background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.4)', fontSize: '0.78rem', color: 'var(--navy)' }}>
+                  ℹ️ {aiNotice}
+                </div>
+              )}
+
               {loadingStatus ? (
                 <div style={{ textAlign: 'center', color: 'var(--slate)', padding: 36 }}>
                   Loading your AI Speaking Partner...
@@ -872,8 +940,8 @@ export default function SpeakingPartnerPage({
                   <h3 style={{ margin: '0 0 6px', color: 'var(--navy)' }}>
                     Ready! Speak or Type in English
                   </h3>
-                  <p style={{ margin: '0 auto 14px', maxWidth: 460, fontSize: '0.9rem', lineHeight: 1.6 }}>
-                    Tap <strong>Hands-Free Mic</strong> to speak naturally (auto-sends after 1.5s pause &amp; auto-resumes after AI replies) or type below.
+                  <p style={{ margin: '0 auto 14px', maxWidth: 480, fontSize: '0.9rem', lineHeight: 1.6 }}>
+                    Tap the <strong>Mic button once</strong> for hands-free talking (auto-sends on pause &amp; auto-resumes after AI speaks). Tap it a <strong>second time</strong> to stop.
                   </p>
                   {!user && (
                     <button type="button" className="btn btn-primary btn-sm" onClick={onRequireAuth}>
@@ -903,7 +971,7 @@ export default function SpeakingPartnerPage({
                     <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
                       <div
                         style={{
-                          maxWidth: '88%',
+                          maxWidth: '90%',
                           borderRadius: '16px 16px 16px 4px',
                           background: 'var(--white)',
                           border: '1px solid var(--border)',
@@ -911,17 +979,18 @@ export default function SpeakingPartnerPage({
                           boxShadow: 'var(--shadow-sm)'
                         }}
                       >
+                        {/* STEP 1: CORRECTION ("Aise Bolo") */}
                         {m.has_error && (
                           <div
                             style={{
                               padding: '11px 15px',
                               background: 'rgba(245, 158, 11, 0.14)',
-                              borderBottom: '1px solid rgba(245, 158, 11, 0.4)'
+                              borderBottom: '1px solid rgba(245, 158, 11, 0.38)'
                             }}
                           >
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
                               <span style={{ fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#B45309' }}>
-                                Say it like this
+                                1. Aise Bolo (Correction)
                               </span>
                               <button
                                 type="button"
@@ -937,16 +1006,35 @@ export default function SpeakingPartnerPage({
                             </div>
                             {m.correction_reason && (
                               <div style={{ fontSize: '0.82rem', color: 'var(--slate)' }}>
-                                💡 {m.correction_reason}
+                                {m.correction_reason}
                               </div>
                             )}
                           </div>
                         )}
 
+                        {/* STEP 2: SUGGESTION ("Kaise Bataya Jaye") */}
+                        {m.how_to_say_suggestion && (
+                          <div
+                            style={{
+                              padding: '10px 15px',
+                              background: 'rgba(11, 37, 69, 0.05)',
+                              borderBottom: '1px solid var(--border)'
+                            }}
+                          >
+                            <div style={{ fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--navy)', display: 'inline-flex', alignItems: 'center', gap: 5, marginBottom: 3 }}>
+                              <Lightbulb size={13} color="#F59E0B" /> Kaise Bataya Jaye (Suggestion)
+                            </div>
+                            <div style={{ fontSize: '0.85rem', color: 'var(--slate)', lineHeight: 1.5 }}>
+                              {m.how_to_say_suggestion}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* STEP 3: CONVERSATIONAL REPLY */}
                         <div style={{ padding: '11px 15px' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                             <span style={{ fontSize: '0.73rem', fontWeight: 800, color: 'var(--emerald)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                              {!m.has_error && <CheckCircle2 size={13} />} AI Speaking Partner
+                              {!m.has_error && <CheckCircle2 size={13} />} AI Reply
                             </span>
                             <button
                               type="button"
@@ -969,32 +1057,22 @@ export default function SpeakingPartnerPage({
 
               {sending && (
                 <div style={{ fontSize: '0.85rem', color: 'var(--slate)', fontStyle: 'italic' }}>
-                  AI Speaking Partner is replying...
+                  AI Speaking Partner is reviewing &amp; replying...
                 </div>
               )}
               <div ref={chatEndRef} />
             </div>
 
-            {/* Live Hands-Free Status + Errors */}
+            {/* Live Status & Clear Error Alerts (No duplicate Stop button here) */}
             {(handsFreeActive || liveTranscript || isListening || isAiSpeaking || micError || chatError) && (
-              <div style={{ padding: '9px 16px', borderTop: '1px solid var(--border)', background: 'var(--white)', display: 'grid', gap: 5 }}>
+              <div style={{ padding: '8px 16px', borderTop: '1px solid var(--border)', background: 'var(--white)', display: 'grid', gap: 4 }}>
                 {handsFreeActive && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '0.8rem', fontWeight: 800, color: isAiSpeaking ? 'var(--navy)' : '#059669' }}>
-                      {isAiSpeaking
-                        ? '🔊 AI Speaking... Mic will auto-resume'
-                        : isListening
-                        ? '🎙️ Hands-Free ON — Pause 1.5s to auto-send'
-                        : '⏳ Hands-Free Active...'}
-                    </span>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={stopHandsFreeMic}
-                      style={{ background: '#DC2626', color: '#FFFFFF', border: 'none', padding: '4px 10px' }}
-                    >
-                      <MicOff size={13} /> Stop Mic
-                    </button>
+                  <div style={{ fontSize: '0.8rem', fontWeight: 700, color: isAiSpeaking ? 'var(--navy)' : '#059669' }}>
+                    {isAiSpeaking
+                      ? '🔊 AI Speaking... Mic will auto-resume right after (tap Mic to exit)'
+                      : isListening
+                      ? '🎙️ Hands-Free Mic ON — Pause ~1.5s to auto-send (tap Mic again to turn OFF)'
+                      : '⏳ Hands-Free Active...'}
                   </div>
                 )}
                 {(isListening || liveTranscript) && (
@@ -1004,19 +1082,19 @@ export default function SpeakingPartnerPage({
                   </div>
                 )}
                 {micError && (
-                  <div style={{ fontSize: '0.8rem', color: '#B91C1C', display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <div role="alert" style={{ fontSize: '0.82rem', color: '#B91C1C', display: 'flex', alignItems: 'center', gap: 5 }}>
                     <AlertCircle size={14} /> {micError}
                   </div>
                 )}
                 {chatError && (
-                  <div style={{ fontSize: '0.8rem', color: '#B91C1C', display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <div role="alert" style={{ fontSize: '0.82rem', color: '#B91C1C', display: 'flex', alignItems: 'center', gap: 5 }}>
                     <AlertCircle size={14} /> {chatError}
                   </div>
                 )}
               </div>
             )}
 
-            {/* BOTTOM COMPOSER: Hands-Free Mic + Text Fallback */}
+            {/* BOTTOM COMPOSER: ONLY ONE SINGLE TOGGLE MIC BUTTON + TEXT FALLBACK INPUT */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -1027,59 +1105,65 @@ export default function SpeakingPartnerPage({
                 borderTop: '1px solid var(--border)',
                 background: 'var(--white)',
                 display: 'flex',
-                gap: 8,
-                alignItems: 'center',
-                flexWrap: 'wrap'
+                gap: 10,
+                alignItems: 'center'
               }}
             >
               <button
                 type="button"
-                onClick={handleToggleHandsFree}
-                aria-label={handsFreeActive ? 'Stop Mic' : 'Start Hands-Free Mic'}
+                onClick={handleToggleMic}
+                aria-pressed={handsFreeActive}
+                aria-label={handsFreeActive ? 'Turn Mic OFF' : 'Turn Mic ON (Hands-Free)'}
+                title={handsFreeActive ? 'Click to turn Mic OFF & exit hands-free' : 'Click to turn Mic ON (auto-send on pause)'}
                 style={{
-                  height: 44,
-                  padding: '0 14px',
-                  borderRadius: 999,
-                  border: handsFreeActive ? '2px solid #EF4444' : '1px solid var(--border)',
+                  width: 46,
+                  height: 46,
+                  borderRadius: '50%',
+                  border: handsFreeActive ? '2px solid #EF4444' : '2px solid #F59E0B',
                   background: handsFreeActive ? '#DC2626' : '#0B2545',
                   color: '#FFFFFF',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  fontWeight: 700,
-                  fontSize: '0.82rem',
+                  display: 'grid',
+                  placeItems: 'center',
                   cursor: 'pointer',
                   flexShrink: 0
                 }}
               >
-                {handsFreeActive ? <MicOff size={16} /> : <Mic size={16} color="#F59E0B" />}
-                <span>{handsFreeActive ? 'Stop Mic' : 'Hands-Free Mic'}</span>
+                {handsFreeActive ? <MicOff size={20} /> : <Mic size={20} color="#F59E0B" />}
               </button>
 
               <input
                 type="text"
                 className="input"
-                style={{ flex: '1 1 190px' }}
-                placeholder={user ? 'Speak hands-free or type here...' : 'Sign in to start practicing...'}
+                style={{ flex: 1 }}
+                placeholder={
+                  handsFreeActive
+                    ? 'Hands-free Mic ON — just speak (or tap Mic again to stop)...'
+                    : user
+                    ? 'Tap Mic to talk hands-free, or type & press Enter...'
+                    : 'Sign in to start practicing...'
+                }
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 disabled={sending}
               />
 
-              <button
-                type="submit"
-                className="btn btn-primary btn-sm"
-                disabled={sending || !inputText.trim()}
-                style={{ height: 42, padding: '0 16px' }}
-              >
-                <Send size={15} /> {sending ? '...' : 'Send'}
-              </button>
+              {inputText.trim() && !handsFreeActive && (
+                <button
+                  type="submit"
+                  className="btn btn-primary btn-sm"
+                  disabled={sending}
+                  aria-label="Send message"
+                  style={{ height: 42, padding: '0 14px', flexShrink: 0 }}
+                >
+                  <Send size={15} />
+                </button>
+              )}
             </form>
           </div>
         )}
       </div>
 
-      {/* SETTINGS (⚙️) DRAWER / MODAL */}
+      {/* SETTINGS (⚙️) DRAWER */}
       {settingsOpen && (
         <div
           role="dialog"
@@ -1119,7 +1203,7 @@ export default function SpeakingPartnerPage({
               </button>
             </div>
 
-            {/* Subscription Status & Expiry Date */}
+            {/* Subscription Status & Validity */}
             <div
               style={{
                 padding: 14,
@@ -1139,14 +1223,14 @@ export default function SpeakingPartnerPage({
               {!settings.is_free_enabled && !usage?.subscription_active && (
                 <button
                   type="button"
-                  className="btn btn-primary btn-sm"
+                  className="btn btn-outline btn-sm"
                   style={{ marginTop: 6 }}
                   onClick={() => {
                     setSettingsOpen(false);
                     setSubPopupOpen(true);
                   }}
                 >
-                  <CreditCard size={14} /> Unlock 6 Months (₹{planPrice})
+                  <CreditCard size={14} /> 6-Month Plan (₹{planPrice})
                 </button>
               )}
             </div>
@@ -1185,7 +1269,7 @@ export default function SpeakingPartnerPage({
               </div>
             </div>
 
-            {/* Actions: Export + Clear/New Session + Back Home */}
+            {/* Actions */}
             <div style={{ display: 'grid', gap: 10, marginTop: 'auto', paddingTop: 12, borderTop: '1px solid var(--border)' }}>
               <button type="button" className="btn btn-outline btn-sm" onClick={handleExportNotes}>
                 <Download size={15} /> Export Practice Notes (.txt)
@@ -1201,7 +1285,7 @@ export default function SpeakingPartnerPage({
         </div>
       )}
 
-      {/* 6-MONTH SUBSCRIPTION POPUP (EXISTING PAYMENT GATEWAY — NO WALLET) */}
+      {/* LOCKED / 6-MONTH PLAN POPUP (STRICTLY DISABLED UNTIL REAL GATEWAY IS CONNECTED) */}
       {subPopupOpen && !settings.is_free_enabled && (
         <div
           role="dialog"
@@ -1233,15 +1317,14 @@ export default function SpeakingPartnerPage({
               </button>
             </div>
 
-            <h3 style={{ margin: '0 0 6px', fontSize: '1.35rem', color: 'var(--navy)' }}>
-              {usage?.subscription_expired
-                ? 'Renew Your 6-Month AI Speaking Partner'
-                : 'Unlock 6 Months of Unlimited Speaking'}
+            <h3 style={{ margin: '0 0 6px', fontSize: '1.32rem', color: 'var(--navy)' }}>
+              Free Trial Complete
             </h3>
             <p style={{ margin: '0 0 16px', fontSize: '0.88rem', color: 'var(--slate)', lineHeight: 1.55 }}>
-              {usage?.subscription_expired
-                ? `Your previous 6-month plan expired on ${usage.valid_till_label}. Renew now for 6 more months of unlimited hands-free practice.`
-                : 'Your free trial turns are complete. Unlock unlimited hands-free English practice, instant corrections, and natural Indian Male & Female voices for 6 full months!'}
+              Your one-time free trial turns are complete.
+              {settings.payment_gateway_live
+                ? ' Unlock 6 months of unlimited AI Speaking Partner practice below.'
+                : ' Online payment is currently disabled while our live payment gateway is being connected.'}
             </p>
 
             <div
@@ -1250,7 +1333,7 @@ export default function SpeakingPartnerPage({
                 borderRadius: 14,
                 background: 'linear-gradient(135deg, #0B2545 0%, #163A63 100%)',
                 color: '#FFFFFF',
-                marginBottom: 16,
+                marginBottom: 14,
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center'
@@ -1260,57 +1343,47 @@ export default function SpeakingPartnerPage({
                 <div style={{ fontSize: '0.78rem', color: '#CBD5E1' }}>6-Month AI Speaking Partner Plan</div>
                 <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#FDE68A' }}>₹{planPrice}</div>
               </div>
-              <span className="badge badge-emerald">Valid 180 Days</span>
+              <span className="badge badge-amber">
+                {settings.payment_gateway_live ? 'Valid 180 Days' : 'Coming Soon'}
+              </span>
             </div>
 
-            {payError && (
-              <div style={{ padding: '10px 12px', borderRadius: 10, background: 'rgba(239,68,68,0.12)', color: '#B91C1C', fontSize: '0.84rem', marginBottom: 12 }}>
-                {payError}
+            {(payNotice || !settings.payment_gateway_live) && (
+              <div
+                role="alert"
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 10,
+                  background: 'rgba(245, 158, 11, 0.14)',
+                  border: '1px solid rgba(245, 158, 11, 0.45)',
+                  color: 'var(--navy)',
+                  fontSize: '0.84rem',
+                  fontWeight: 600,
+                  marginBottom: 14
+                }}
+              >
+                {payNotice || 'Payment gateway is currently disabled. Please contact Admin or check back once live payments are active.'}
               </div>
             )}
 
-            {pendingSandboxOrder ? (
-              <div style={{ padding: 14, borderRadius: 12, background: 'var(--cream)', border: '1px solid var(--border)', display: 'grid', gap: 10 }}>
-                <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--navy)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <ShieldCheck size={16} color="var(--emerald)" /> Payment Gateway Ready ({pendingSandboxOrder.provider || 'Sandbox'})
-                </div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--slate)' }}>
-                  Order ID: <strong>{pendingSandboxOrder.gatewayOrderId || pendingSandboxOrder.orderId}</strong> • Amount: <strong>₹{planPrice}</strong>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={async () => {
-                    setPaying(true);
-                    try {
-                      await finalizeSubscription({
-                        gatewayMode: pendingSandboxOrder.gatewayMode || 'sandbox',
-                        gatewayOrderId: pendingSandboxOrder.gatewayOrderId || pendingSandboxOrder.orderId,
-                        gatewayPaymentId: `pay_${Date.now()}`,
-                        gatewaySignature: 'sandbox_verified'
-                      });
-                    } catch (err) {
-                      setPayError(err.message || 'Verification failed.');
-                    } finally {
-                      setPaying(false);
-                    }
-                  }}
-                  disabled={paying}
-                >
-                  {paying ? 'Activating 6-Month Plan...' : `Confirm ₹${planPrice} Payment & Unlock 6 Months`}
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-primary"
-                style={{ width: '100%', justifyContent: 'center' }}
-                disabled={paying}
-                onClick={handlePaySixMonths}
-              >
-                <CreditCard size={16} /> {paying ? 'Connecting Payment Gateway...' : `Pay ₹${planPrice} & Unlock 6 Months`}
-              </button>
-            )}
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{
+                width: '100%',
+                justifyContent: 'center',
+                opacity: settings.payment_gateway_live ? 1 : 0.65
+              }}
+              disabled={paying}
+              onClick={handlePaySixMonths}
+            >
+              <CreditCard size={16} />{' '}
+              {!settings.payment_gateway_live
+                ? 'Payment Gateway Disabled (Coming Soon)'
+                : paying
+                ? 'Connecting Payment Gateway...'
+                : `Pay ₹${planPrice} & Unlock 6 Months`}
+            </button>
           </div>
         </div>
       )}
