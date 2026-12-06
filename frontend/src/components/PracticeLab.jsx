@@ -317,6 +317,7 @@ export default function PracticeLab({
 
   // Vocab state (alphabetical A-Z sorting + category filter + letter filter + search + 10 items per page)
   const [flipped, setFlipped] = useState({});
+  const [speakingCardWord, setSpeakingCardWord] = useState('');
   const [vocabSearch, setVocabSearch] = useState('');
   const [vocabCategory, setVocabCategory] = useState('All');
   const [vocabLetter, setVocabLetter] = useState('All');
@@ -327,7 +328,47 @@ export default function PracticeLab({
     setVocabCategory('All');
     setVocabLetter('All');
     setVocabPage(1);
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {}
+    }
+    setSpeakingCardWord('');
   }, [tab]);
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {}
+      }
+    };
+  }, []);
+
+  const handleSpeakCard = (card, e) => {
+    e.stopPropagation();
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    try {
+      if (speakingCardWord === card.word && window.speechSynthesis.speaking) {
+        window.speechSynthesis.cancel();
+        setSpeakingCardWord('');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const text = card.example ? `${card.word}. ${card.example}` : card.word;
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'en-IN';
+      utter.rate = 0.92;
+      utter.onstart = () => setSpeakingCardWord(card.word);
+      utter.onend = () => setSpeakingCardWord('');
+      utter.onerror = () => setSpeakingCardWord('');
+      setSpeakingCardWord(card.word);
+      window.speechSynthesis.speak(utter);
+    } catch {
+      setSpeakingCardWord('');
+    }
+  };
   const VOCAB_PER_PAGE = 10;
   const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
@@ -963,7 +1004,18 @@ export default function PracticeLab({
                             )}
                           </div>
                           <div>
-                            <h3 style={{ margin: '0 0 4px', fontSize: '1.5rem' }}>{v.word}</h3>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                              <h3 style={{ margin: '0 0 4px', fontSize: '1.5rem' }}>{v.word}</h3>
+                              <button
+                                type="button"
+                                className={`btn btn-sm ${speakingCardWord === v.word ? 'btn-primary' : 'btn-outline'}`}
+                                style={{ padding: '5px 10px', fontSize: '0.76rem', flexShrink: 0 }}
+                                aria-label={`Listen to ${v.word}`}
+                                onClick={(e) => handleSpeakCard(v, e)}
+                              >
+                                <Volume2 size={14} /> {speakingCardWord === v.word ? 'Stop' : 'Listen'}
+                              </button>
+                            </div>
                             <div style={{ color: 'var(--amber-hover)', fontWeight: 600, fontSize: '0.88rem' }}>{v.phonetic}</div>
                           </div>
                           <div style={{ fontSize: '0.8rem', color: 'var(--slate)' }}>Tap card to reveal English &amp; Hindi meaning →</div>
@@ -1154,7 +1206,18 @@ export default function PracticeLab({
                           )}
                         </div>
                         <div>
-                          <h3 style={{ margin: '0 0 4px', fontSize: '1.48rem' }}>{v.word}</h3>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                            <h3 style={{ margin: '0 0 4px', fontSize: '1.48rem' }}>{v.word}</h3>
+                            <button
+                              type="button"
+                              className={`btn btn-sm ${speakingCardWord === v.word ? 'btn-primary' : 'btn-outline'}`}
+                              style={{ padding: '5px 10px', fontSize: '0.76rem', flexShrink: 0 }}
+                              aria-label={`Listen to ${v.word}`}
+                              onClick={(e) => handleSpeakCard(v, e)}
+                            >
+                              <Volume2 size={14} /> {speakingCardWord === v.word ? 'Stop' : 'Listen'}
+                            </button>
+                          </div>
                           <div style={{ color: 'var(--amber-hover)', fontWeight: 600, fontSize: '0.88rem' }}>{v.phonetic}</div>
                         </div>
                         <div style={{ fontSize: '0.8rem', color: 'var(--slate)' }}>Tap card to reveal English &amp; Hindi meaning →</div>

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, Calendar, Pause, Volume2 } from 'lucide-react';
+import { ArrowRight, BookOpen, Calendar, Pause, Share2, Volume2 } from 'lucide-react';
 
 const FALLBACK_WORDS = [
   {
@@ -111,6 +111,23 @@ export default function WordOfTheDayCard({ vocabulary = [], lang = 'en', onExplo
     }
   };
 
+  const handleShareWhatsApp = () => {
+    const lines = [
+      `✨ *Word of the Day (${todayLabel})*`,
+      ``,
+      `*${todayWord.word}*${todayWord.pos ? ` _(${todayWord.pos})_` : ''}`,
+      todayWord.meaning ? `📖 ${todayWord.meaning}` : '',
+      todayWord.meaning_hi ? `🇮🇳 हिंदी: ${todayWord.meaning_hi}` : '',
+      todayWord.example ? `💬 "${todayWord.example}"` : '',
+      todayWord.example_hi ? `➡️ "${todayWord.example_hi}"` : '',
+      ``,
+      `Learn 240+ English & Hindi words free:`,
+      `https://fluentpersonality.com/practice?tab=vocab`
+    ].filter((line, idx, arr) => line !== '' || (idx > 0 && arr[idx - 1] !== ''));
+    const url = `https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
   return (
     <section style={{ padding: '14px 0' }} aria-label="Word of the Day">
       <div className="container">
@@ -147,6 +164,20 @@ export default function WordOfTheDayCard({ vocabulary = [], lang = 'en', onExplo
                     <Volume2 size={14} /> {lang === 'hi' ? 'Sunein' : 'Listen'}
                   </>
                 )}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline"
+                onClick={handleShareWhatsApp}
+                aria-label={`Share ${todayWord.word} on WhatsApp`}
+                style={{
+                  padding: '5px 11px',
+                  fontSize: '0.78rem',
+                  color: '#15803D',
+                  borderColor: 'rgba(22, 163, 74, 0.35)'
+                }}
+              >
+                <Share2 size={13} /> {lang === 'hi' ? 'WhatsApp Share' : 'Share'}
               </button>
             </div>
 

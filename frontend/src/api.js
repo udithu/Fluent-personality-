@@ -14,8 +14,16 @@ async function request(path, options = {}) {
       ...(options.headers || {})
     }
   });
-  const data = await res.json().catch(() => ({}));
+  const contentType = res.headers.get('content-type') || '';
+  const isJson = contentType.includes('application/json');
+  const data = isJson ? await res.json().catch(() => ({})) : {};
   if (!res.ok) {
+    if (res.status === 403 && !isJson) {
+      throw new Error('Server security verification required — please refresh the page and try again.');
+    }
+    if ((res.status === 502 || res.status === 503 || res.status === 504) && !isJson) {
+      throw new Error('Server is restarting — please wait 15 seconds and try again.');
+    }
     throw new Error(data.error || `Request failed (${res.status})`);
   }
   return data;
