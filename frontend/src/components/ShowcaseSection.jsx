@@ -31,10 +31,19 @@ export default function ShowcaseSection({ copy, videos = [], photos = [], loadin
   const [activeVideoIndex, setActiveVideoIndex] = useState(0);
   const [isPlayingActive, setIsPlayingActive] = useState(false);
   const [activePhotoIndex, setActivePhotoIndex] = useState(null);
+  const [photoTagFilter, setPhotoTagFilter] = useState('All');
   const safeVideoIndex = videos.length > 0 ? Math.min(activeVideoIndex, videos.length - 1) : 0;
   const activeVideo = videos[safeVideoIndex] || null;
-  const featuredPhoto = photos[0] || null;
-  const gridPhotos = photos.slice(1);
+
+  const photoTags = Array.from(
+    new Set(photos.map((p) => String(p.tag || 'Gallery').trim()).filter(Boolean))
+  );
+  const filteredPhotos =
+    photoTagFilter === 'All'
+      ? photos
+      : photos.filter((p) => String(p.tag || 'Gallery').trim() === photoTagFilter);
+
+  const featuredPhoto = filteredPhotos[0] || null;
   const activePhoto =
     activePhotoIndex !== null && activePhotoIndex >= 0 && activePhotoIndex < photos.length
       ? photos[activePhotoIndex]
@@ -260,157 +269,90 @@ export default function ShowcaseSection({ copy, videos = [], photos = [], loadin
           );
         })()}
 
-        {/* Homepage Photo Gallery: 1 Full-Width Featured Image + Grid Below (Clickable Lightbox) */}
-        <h3 style={{ margin: '0 0 16px', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Camera size={22} color="var(--amber-hover)" /> {copy.showcaseGalleryTitle || 'Live Cohort & Workshop Photo Gallery'}
-        </h3>
+        {/* Live Cohort & Workshop Photo Gallery — Editorial Bento Mosaic */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
+          <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Camera size={22} color="var(--amber-hover)" /> {copy.showcaseGalleryTitle || 'Live Cohort & Workshop Photo Gallery'}
+          </h3>
+          {photos.length > 0 && (
+            <span className="badge badge-navy" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <Camera size={12} /> {filteredPhotos.length} {filteredPhotos.length === 1 ? 'Moment' : 'Moments'}
+            </span>
+          )}
+        </div>
+
+        {photoTags.length > 1 && (
+          <div className="filter-pills" style={{ marginBottom: 18 }}>
+            <button
+              type="button"
+              className={`filter-pill ${photoTagFilter === 'All' ? 'active' : ''}`}
+              onClick={() => setPhotoTagFilter('All')}
+            >
+              All ({photos.length})
+            </button>
+            {photoTags.map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                className={`filter-pill ${photoTagFilter === tag ? 'active' : ''}`}
+                onClick={() => setPhotoTagFilter(tag)}
+              >
+                {tag}
+              </button>
+            ))}
+          </div>
+        )}
+
         {loading && !featuredPhoto ? (
-          <div className="skeleton-box" style={{ height: 260, width: '100%' }} aria-busy="true" aria-label="Loading photo gallery" />
-        ) : !featuredPhoto ? (
+          <div className="skeleton-box" style={{ height: 320, width: '100%', borderRadius: 20 }} aria-busy="true" aria-label="Loading photo gallery" />
+        ) : filteredPhotos.length === 0 ? (
           <div className="card" style={{ color: 'var(--slate)' }}>
             No gallery photos added yet. Admins can upload or link photos from the Admin Panel.
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
-            {/* 1 Full-Width Featured Photo */}
-            <article className="card gallery-card animate-fade-up" style={{ padding: 0, overflow: 'hidden' }}>
-              <button
-                type="button"
-                onClick={() => openPhoto(0)}
-                aria-label={`View photo: ${featuredPhoto.title}`}
-                style={{
-                  position: 'relative',
-                  width: '100%',
-                  height: 'clamp(240px, 38vw, 400px)',
-                  background: 'var(--navy)',
-                  border: 0,
-                  padding: 0,
-                  margin: 0,
-                  display: 'block',
-                  textAlign: 'left',
-                  cursor: 'pointer',
-                  touchAction: 'manipulation',
-                  WebkitTapHighlightColor: 'transparent'
-                }}
-              >
-                <img
-                  src={featuredPhoto.image_url}
-                  alt={featuredPhoto.title}
-                  loading="lazy"
-                  decoding="async"
-                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                />
-                <span
-                  aria-hidden="true"
-                  style={{
-                    position: 'absolute',
-                    top: 14,
-                    right: 14,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '6px 12px',
-                    borderRadius: 999,
-                    background: 'rgba(11, 37, 69, 0.78)',
-                    border: '1px solid rgba(245, 158, 11, 0.65)',
-                    color: '#FFFFFF',
-                    fontSize: '0.76rem',
-                    fontWeight: 700,
-                    pointerEvents: 'none'
-                  }}
+          <div className={`pg-bento-grid ${filteredPhotos.length === 1 ? 'single-photo' : filteredPhotos.length === 2 ? 'two-photos' : ''}`}>
+            {filteredPhotos.map((p, idx) => {
+              const originalIndex = photos.findIndex((orig) => orig.id === p.id);
+              const isHeroTile = idx === 0 && filteredPhotos.length >= 3;
+              return (
+                <article
+                  key={p.id}
+                  className={`pg-tile animate-fade-up ${isHeroTile ? 'pg-tile-hero' : ''}`}
                 >
-                  <Maximize2 size={13} color="#F59E0B" /> {copy.viewPhotoLabel || 'View Photo'}
-                </span>
-                <div
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    background: 'linear-gradient(180deg, transparent 45%, rgba(11, 37, 69, 0.88) 100%)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'flex-end',
-                    padding: 24,
-                    color: '#FFFFFF',
-                    pointerEvents: 'none'
-                  }}
-                >
-                  <span className="badge badge-amber" style={{ alignSelf: 'flex-start', marginBottom: 8 }}>
-                    Featured • {featuredPhoto.tag || 'Gallery'}
-                  </span>
-                  <h4 style={{ margin: '0 0 4px', fontSize: '1.45rem', color: '#FFFFFF' }}>{featuredPhoto.title}</h4>
-                  {featuredPhoto.caption && (
-                    <p style={{ margin: 0, fontSize: '0.94rem', color: '#E2E8F0', maxWidth: 680 }}>
-                      {featuredPhoto.caption}
-                    </p>
-                  )}
-                </div>
-              </button>
-            </article>
+                  <button
+                    type="button"
+                    className="pg-tile-btn"
+                    onClick={() => openPhoto(originalIndex >= 0 ? originalIndex : idx)}
+                    aria-label={`View photo: ${p.title}`}
+                  >
+                    <img
+                      src={p.image_url}
+                      alt={p.title}
+                      loading="lazy"
+                      decoding="async"
+                      className="pg-tile-img"
+                    />
+                    <div className="pg-tile-scrim" aria-hidden="true" />
 
-            {/* Grid Below (3+ Photos) */}
-            {gridPhotos.length > 0 && (
-              <div className="gallery-grid">
-                {gridPhotos.map((p, idx) => (
-                  <article key={p.id} className="card gallery-card animate-fade-up" style={{ padding: 0, overflow: 'hidden' }}>
-                    <button
-                      type="button"
-                      onClick={() => openPhoto(idx + 1)}
-                      aria-label={`View photo: ${p.title}`}
-                      style={{
-                        width: '100%',
-                        height: '100%',
-                        border: 0,
-                        padding: 0,
-                        margin: 0,
-                        background: 'transparent',
-                        color: 'inherit',
-                        font: 'inherit',
-                        textAlign: 'left',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        touchAction: 'manipulation',
-                        WebkitTapHighlightColor: 'transparent'
-                      }}
-                    >
-                      <div style={{ position: 'relative', width: '100%', height: 220, background: 'var(--cream)', overflow: 'hidden' }}>
-                        <img
-                          src={p.image_url}
-                          alt={p.title}
-                          loading="lazy"
-                          decoding="async"
-                          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                        />
-                        <span
-                          aria-hidden="true"
-                          style={{
-                            position: 'absolute',
-                            top: 10,
-                            right: 10,
-                            width: 32,
-                            height: 32,
-                            borderRadius: '50%',
-                            background: 'rgba(11, 37, 69, 0.78)',
-                            border: '1px solid rgba(245, 158, 11, 0.65)',
-                            color: '#F59E0B',
-                            display: 'grid',
-                            placeItems: 'center',
-                            pointerEvents: 'none'
-                          }}
-                        >
-                          <Maximize2 size={14} />
-                        </span>
-                      </div>
-                      <div style={{ padding: 16, width: '100%' }}>
-                        <span className="badge badge-navy" style={{ marginBottom: 8 }}>{p.tag || 'Gallery'}</span>
-                        <h4 style={{ margin: '0 0 4px', fontSize: '1.05rem', color: 'var(--navy)' }}>{p.title}</h4>
-                        {p.caption && <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--slate)' }}>{p.caption}</p>}
-                      </div>
-                    </button>
-                  </article>
-                ))}
-              </div>
-            )}
+                    <div className="pg-tile-top" aria-hidden="true">
+                      <span className={`pg-tag-pill ${isHeroTile ? 'is-featured' : ''}`}>
+                        {isHeroTile ? `★ Featured · ${p.tag || 'Gallery'}` : p.tag || 'Gallery'}
+                      </span>
+                      <span className="pg-expand-orb">
+                        <Maximize2 size={14} />
+                      </span>
+                    </div>
+
+                    <div className="pg-tile-bottom">
+                      <h4 className={`pg-tile-title ${isHeroTile ? 'is-hero' : ''}`}>{p.title}</h4>
+                      {p.caption && (
+                        <p className="pg-tile-caption">{p.caption}</p>
+                      )}
+                    </div>
+                  </button>
+                </article>
+              );
+            })}
           </div>
         )}
       </div>
