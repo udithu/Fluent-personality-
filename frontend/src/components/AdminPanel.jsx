@@ -187,6 +187,7 @@ export default function AdminPanel({
   const [editingVocabCatId, setEditingVocabCatId] = useState(null);
   const [vocabCatInput, setVocabCatInput] = useState('');
   const [editingVocabId, setEditingVocabId] = useState(null);
+  const [vocCardType, setVocCardType] = useState('vocabulary');
   const [vocBulkUploading, setVocBulkUploading] = useState(false);
   const [selectedVocabIds, setSelectedVocabIds] = useState([]);
   const [vocAdminSearch, setVocAdminSearch] = useState('');
@@ -747,11 +748,11 @@ export default function AdminPanel({
     }
   };
 
-  const resetVocabForm = () => {
+  const resetVocabForm = (targetType = vocCardType) => {
     setEditingVocabId(null);
     setVocWord('');
     setVocCategory(vocabCategories[0]?.name || 'General');
-    setVocPos('Adjective');
+    setVocPos(targetType === 'idiom' ? 'Idiom' : targetType === 'phrase' ? 'Phrase' : 'Adjective');
     setVocPhonetic('');
     setVocMeaning('');
     setVocMeaningHi('');
@@ -800,21 +801,23 @@ export default function AdminPanel({
       const payload = {
         word: vocWord,
         category: vocCategory || 'General',
-        pos: vocPos,
+        pos: vocPos || (vocCardType === 'idiom' ? 'Idiom' : vocCardType === 'phrase' ? 'Phrase' : 'General'),
         phonetic: vocPhonetic,
         meaning: vocMeaning,
         meaning_hi: vocMeaningHi,
         example: vocExample,
-        example_hi: vocExampleHi
+        example_hi: vocExampleHi,
+        card_type: vocCardType
       };
+      const label = vocCardType === 'idiom' ? 'Idiom' : vocCardType === 'phrase' ? 'Phrase' : 'Vocabulary';
       if (editingVocabId) {
         await api.updateVocabulary(editingVocabId, payload);
-        notify('Vocabulary card updated!');
+        notify(`${label} card updated!`);
       } else {
         await api.addVocabulary(payload);
-        notify('Vocabulary card added!');
+        notify(`${label} card added!`);
       }
-      resetVocabForm();
+      resetVocabForm(vocCardType);
       onRefreshAll();
     } catch (err) {
       notify(err.message);
@@ -969,7 +972,7 @@ export default function AdminPanel({
             <Video size={15} /> Videos & Gallery
           </button>
           <button type="button" className={`tab-btn ${tab === 'vocabulary' ? 'active' : ''}`} onClick={() => setTab('vocabulary')}>
-            <BookMarked size={15} /> Vocabulary ({vocabulary.length})
+            <BookMarked size={15} /> Vocab / Idioms / Phrases ({vocabulary.length})
           </button>
           <button type="button" className={`tab-btn ${tab === 'blogs' ? 'active' : ''}`} onClick={() => setTab('blogs')}>
             <FileText size={15} /> Blog ({adminBlogs.length})
@@ -2123,13 +2126,116 @@ export default function AdminPanel({
           </div>
         )}
 
-        {/* 6. VOCABULARY CRUD + CATEGORIES + SMART EXCEL/CSV UPLOAD */}
-        {tab === 'vocabulary' && (
+        {/* 6. VOCABULARY / IDIOMS / PHRASES CRUD + CATEGORIES + SMART EXCEL/CSV UPLOAD */}
+        {tab === 'vocabulary' && (() => {
+          const vocabOnly = vocabulary.filter((v) => !v.card_type || v.card_type === 'vocabulary');
+          const idiomsOnly = vocabulary.filter((v) => v.card_type === 'idiom');
+          const phrasesOnly = vocabulary.filter((v) => v.card_type === 'phrase');
+          const activeList =
+            vocCardType === 'idiom' ? idiomsOnly : vocCardType === 'phrase' ? phrasesOnly : vocabOnly;
+          const typeMeta =
+            vocCardType === 'idiom'
+              ? {
+                  label: 'Idioms',
+                  singular: 'Idiom',
+                  wordPlaceholder: 'Idiom (e.g. Break the ice)',
+                  posPlaceholder: 'Type (e.g. Idiom)',
+                  sampleFile: 'idioms-sample.xlsx',
+                  sheetName: 'Idioms',
+                  sampleRow: {
+                    Idiom: 'Break the ice',
+                    'Part of Speech': 'Idiom',
+                    Phonetic: '',
+                    'English Meaning': 'To do or say something to relieve tension and start a friendly conversation.',
+                    'Hindi Meaning': 'चुप्पी तोड़ना और बातचीत की सहज शुरुआत करना।',
+                    'English Example 1': 'She told a light joke to break the ice before the client meeting.',
+                    'Hindi Example 1': 'क्लाइंट मीटिंग से पहले माहौल हल्का करने के लिए उन्होंने एक हल्का मजाक किया।',
+                    Category: vocBulkCategory || 'Daily Use'
+                  }
+                }
+              : vocCardType === 'phrase'
+              ? {
+                  label: 'Phrases',
+                  singular: 'Phrase',
+                  wordPlaceholder: 'Phrase (e.g. In a nutshell)',
+                  posPlaceholder: 'Type (e.g. Phrase)',
+                  sampleFile: 'phrases-sample.xlsx',
+                  sheetName: 'Phrases',
+                  sampleRow: {
+                    Phrase: 'In a nutshell',
+                    'Part of Speech': 'Phrase',
+                    Phonetic: '',
+                    'English Meaning': 'In the fewest possible words; briefly and clearly summarized.',
+                    'Hindi Meaning': 'संक्षेप में; कम से कम शब्दों में सार बताना।',
+                    'English Example 1': 'In a nutshell, daily 10-minute speaking practice builds lasting fluency.',
+                    'Hindi Example 1': 'संक्षेप में कहें तो रोज़ 10 मिनट बोलने का अभ्यास स्थायी फ्लुएंसी बनाता है।',
+                    Category: vocBulkCategory || 'Daily Use'
+                  }
+                }
+              : {
+                  label: 'Vocabulary',
+                  singular: 'Word',
+                  wordPlaceholder: 'Word (e.g. Eloquent)',
+                  posPlaceholder: 'Part of Speech',
+                  sampleFile: 'vocabulary-sample.xlsx',
+                  sheetName: 'Vocabulary',
+                  sampleRow: {
+                    Word: 'Egoist',
+                    'Part of Speech': 'Noun',
+                    Phonetic: "EE'-gō-ist",
+                    'English Meaning': "A self-centered person who thinks only of their own welfare ('me first').",
+                    'Hindi Meaning': 'स्वार्थी व्यक्ति',
+                    'English Example 1': 'As a true egoist, he never donates to charity unless it benefits him.',
+                    'Hindi Example 1': 'वह एक पक्का स्वार्थी (egoist) है, उसे केवल अपने फायदे की चिंता रहती है।',
+                    Category: vocBulkCategory || 'Word Power Made Easy'
+                  }
+                };
+
+          const switchCardType = (nextType) => {
+            setVocCardType(nextType);
+            setSelectedVocabIds([]);
+            setVocAdminSearch('');
+            resetVocabForm(nextType);
+          };
+
+          return (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-            {/* Manage Vocabulary Categories (Add / Edit / Delete) */}
+            {/* Card Type Switcher: Vocabulary | Idioms | Phrases */}
+            <div className="card" style={{ padding: '14px 16px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+                <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--navy)' }}>
+                  Select Practice Lab Card Deck to Manage &amp; Upload:
+                </div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${vocCardType === 'vocabulary' ? 'btn-primary' : 'btn-outline'}`}
+                    onClick={() => switchCardType('vocabulary')}
+                  >
+                    Vocabulary Cards ({vocabOnly.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${vocCardType === 'idiom' ? 'btn-primary' : 'btn-outline'}`}
+                    onClick={() => switchCardType('idiom')}
+                  >
+                    Idioms Cards ({idiomsOnly.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${vocCardType === 'phrase' ? 'btn-primary' : 'btn-outline'}`}
+                    onClick={() => switchCardType('phrase')}
+                  >
+                    Phrases Cards ({phrasesOnly.length})
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Manage Categories (Add / Edit / Delete) */}
             <div className="card">
               <h3 style={{ margin: '0 0 10px', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Tag size={18} color="var(--amber-hover)" /> Vocabulary Categories (Add / Edit / Delete)
+                <Tag size={18} color="var(--amber-hover)" /> Card Categories (Add / Edit / Delete)
               </h3>
               <form onSubmit={handleSaveVocabCategory} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
                 <input
@@ -2201,12 +2307,12 @@ export default function AdminPanel({
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 24 }}>
             <form className="card" onSubmit={handleSaveVocab}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <h3 style={{ margin: 0 }}>{editingVocabId ? 'Edit Vocabulary Word' : 'Add Vocabulary Word'}</h3>
-                {editingVocabId && <button type="button" className="btn btn-ghost btn-sm" onClick={resetVocabForm}>Cancel</button>}
+                <h3 style={{ margin: 0 }}>{editingVocabId ? `Edit ${typeMeta.singular}` : `Add ${typeMeta.singular}`}</h3>
+                {editingVocabId && <button type="button" className="btn btn-ghost btn-sm" onClick={() => resetVocabForm(vocCardType)}>Cancel</button>}
               </div>
               <div style={{ display: 'grid', gap: 10 }}>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                  <input className="input" required value={vocWord} onChange={(e) => setVocWord(e.target.value)} placeholder="Word (e.g. Eloquent)" />
+                  <input className="input" required value={vocWord} onChange={(e) => setVocWord(e.target.value)} placeholder={typeMeta.wordPlaceholder} />
                   <select className="input" value={vocCategory} onChange={(e) => setVocCategory(e.target.value)}>
                     {(vocabCategories.length > 0 ? vocabCategories : [{ id: 0, name: 'General' }]).map((c) => (
                       <option key={c.id || c.name} value={c.name}>{c.name}</option>
@@ -2214,28 +2320,28 @@ export default function AdminPanel({
                   </select>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                  <input className="input" required value={vocPos} onChange={(e) => setVocPos(e.target.value)} placeholder="Part of Speech" />
-                  <input className="input" value={vocPhonetic} onChange={(e) => setVocPhonetic(e.target.value)} placeholder="Phonetic (/ˈel.ə.kwənt/)" />
+                  <input className="input" required value={vocPos} onChange={(e) => setVocPos(e.target.value)} placeholder={typeMeta.posPlaceholder} />
+                  <input className="input" value={vocPhonetic} onChange={(e) => setVocPhonetic(e.target.value)} placeholder="Phonetic (optional)" />
                 </div>
                 <textarea className="input" required rows={2} value={vocMeaning} onChange={(e) => setVocMeaning(e.target.value)} placeholder="English Meaning..." />
-                <textarea className="input" rows={2} value={vocMeaningHi} onChange={(e) => setVocMeaningHi(e.target.value)} placeholder="Hindi Meaning (optional, e.g. वाक्पटु)..." />
+                <textarea className="input" rows={2} value={vocMeaningHi} onChange={(e) => setVocMeaningHi(e.target.value)} placeholder="Hindi Meaning (optional)..." />
                 <textarea className="input" rows={2} value={vocExample} onChange={(e) => setVocExample(e.target.value)} placeholder="English Example sentence..." />
                 <textarea className="input" rows={2} value={vocExampleHi} onChange={(e) => setVocExampleHi(e.target.value)} placeholder="Hindi Example sentence (optional)..." />
                 <button type="submit" className="btn btn-primary btn-sm">
-                  {editingVocabId ? 'Update Word' : 'Add Word to Practice Lab'}
+                  {editingVocabId ? `Update ${typeMeta.singular}` : `Add ${typeMeta.singular} to Practice Lab`}
                 </button>
               </div>
 
               {/* Bulk Excel / CSV Upload */}
               <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid var(--border)' }}>
                 <div style={{ fontWeight: 700, fontSize: '0.92rem', marginBottom: 4 }}>
-                  Bulk Upload via Excel / CSV (English + Hindi Supported)
+                  Bulk Upload {typeMeta.label} via Excel / CSV (English + Hindi Supported)
                 </div>
                 <p style={{ margin: '0 0 10px', fontSize: '0.8rem', color: 'var(--slate)' }}>
-                  Upload <code>.xlsx</code>, <code>.xls</code>, or <code>.csv</code> with columns: <strong>Word</strong>, <strong>Part of Speech</strong>, <strong>Phonetic</strong>, <strong>English Meaning</strong>, <strong>Hindi Meaning</strong>, <strong>English Example 1</strong>, <strong>Hindi Example 1</strong>. Auto-detects Hindi/English even if columns are swapped!
+                  Upload <code>.xlsx</code>, <code>.xls</code>, or <code>.csv</code> with columns: <strong>{typeMeta.singular}</strong> (or <strong>Word</strong>), <strong>Part of Speech</strong>, <strong>Phonetic</strong>, <strong>English Meaning</strong>, <strong>Hindi Meaning</strong>, <strong>English Example 1</strong>, <strong>Hindi Example 1</strong>. Auto-detects Hindi/English even if columns are swapped!
                 </p>
                 <div style={{ marginBottom: 10 }}>
-                  <label className="label" style={{ fontSize: '0.78rem' }}>Assign Category to Uploaded Words</label>
+                  <label className="label" style={{ fontSize: '0.78rem' }}>Assign Category to Uploaded {typeMeta.label}</label>
                   <select className="input" value={vocBulkCategory} onChange={(e) => setVocBulkCategory(e.target.value)}>
                     {(vocabCategories.length > 0 ? vocabCategories : [{ id: 0, name: 'General' }]).map((c) => (
                       <option key={c.id || c.name} value={c.name}>{c.name}</option>
@@ -2244,7 +2350,7 @@ export default function AdminPanel({
                 </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <label className="btn btn-navy btn-sm" style={{ cursor: vocBulkUploading ? 'wait' : 'pointer', opacity: vocBulkUploading ? 0.7 : 1 }}>
-                    <Upload size={14} /> {vocBulkUploading ? 'Uploading...' : 'Upload Excel / CSV'}
+                    <Upload size={14} /> {vocBulkUploading ? 'Uploading...' : `Upload ${typeMeta.label} Excel / CSV`}
                     <input
                       type="file"
                       accept=".xlsx,.xls,.csv"
@@ -2272,9 +2378,24 @@ export default function AdminPanel({
                             );
                             return foundKey ? String(row[foundKey] ?? '').trim() : '';
                           };
+                          const defaultPos =
+                            vocCardType === 'idiom' ? 'Idiom' : vocCardType === 'phrase' ? 'Phrase' : 'General';
                           const parsedWords = rows.map((row) => {
-                            const word = pick(row, ['word', 'vocabulary', 'vocab', 'term', 'words']);
-                            const pos = pick(row, ['pos', 'part of speech', 'part_of_speech', 'type', 'grammar']) || 'General';
+                            const word = pick(row, [
+                              'word',
+                              'vocabulary',
+                              'vocab',
+                              'term',
+                              'words',
+                              'idiom',
+                              'idioms',
+                              'phrase',
+                              'phrases',
+                              'expression',
+                              'expressions',
+                              'title'
+                            ]);
+                            const pos = pick(row, ['pos', 'part of speech', 'part_of_speech', 'type', 'grammar']) || defaultPos;
                             const phonetic = pick(row, ['phonetic', 'pronunciation', 'ipa', 'sound']);
                             const cat = pick(row, ['category', 'topic', 'group']) || vocBulkCategory || 'General';
 
@@ -2306,17 +2427,18 @@ export default function AdminPanel({
                               meaning_hi: hiM,
                               example: engEx,
                               example_hi: hiEx,
-                              category: cat
+                              category: cat,
+                              card_type: vocCardType
                             };
                           }).filter((item) => item.word && (item.meaning || item.meaning_hi));
 
                           if (parsedWords.length === 0) {
-                            notify('No valid rows found. Make sure your file has "Word" and "Meaning" columns.');
+                            notify(`No valid rows found. Make sure your file has "${typeMeta.singular}" (or "Word") and "Meaning" columns.`);
                             return;
                           }
-                          const res = await api.bulkAddVocabulary(parsedWords, vocBulkCategory || 'General');
+                          const res = await api.bulkAddVocabulary(parsedWords, vocBulkCategory || 'General', vocCardType);
                           notify(
-                            `Imported ${res.inserted} new words${res.updated ? ` & updated ${res.updated} existing words` : ''} into "${vocBulkCategory || 'General'}"!`
+                            `Imported ${res.inserted} new ${typeMeta.label.toLowerCase()}${res.updated ? ` & updated ${res.updated} existing` : ''} into "${vocBulkCategory || 'General'}"!`
                           );
                           onRefreshAll();
                         } catch (err) {
@@ -2334,22 +2456,10 @@ export default function AdminPanel({
                     onClick={async () => {
                       try {
                         const XLSX = await import('xlsx');
-                        const sample = [
-                          {
-                            Word: 'Egoist',
-                            'Part of Speech': 'Noun',
-                            Phonetic: "EE'-gō-ist",
-                            'English Meaning': "A self-centered person who thinks only of their own welfare ('me first').",
-                            'Hindi Meaning': 'स्वार्थी व्यक्ति',
-                            'English Example 1': 'As a true egoist, he never donates to charity unless it benefits him.',
-                            'Hindi Example 1': 'वह एक पक्का स्वार्थी (egoist) है, उसे केवल अपने फायदे की चिंता रहती है।',
-                            Category: vocBulkCategory || 'Word Power Made Easy'
-                          }
-                        ];
-                        const ws = XLSX.utils.json_to_sheet(sample);
+                        const ws = XLSX.utils.json_to_sheet([typeMeta.sampleRow]);
                         const wb = XLSX.utils.book_new();
-                        XLSX.utils.book_append_sheet(wb, ws, 'Vocabulary');
-                        XLSX.writeFile(wb, 'vocabulary-sample.xlsx');
+                        XLSX.utils.book_append_sheet(wb, ws, typeMeta.sheetName);
+                        XLSX.writeFile(wb, typeMeta.sampleFile);
                       } catch (err) {
                         notify(err.message || 'Failed to generate sample file.');
                       }
@@ -2363,25 +2473,25 @@ export default function AdminPanel({
 
             <div className="card">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-                <h3 style={{ margin: 0 }}>Practice Lab Vocabulary ({vocabulary.length})</h3>
-                {vocabulary.length > 0 && (
+                <h3 style={{ margin: 0 }}>Practice Lab {typeMeta.label} ({activeList.length})</h3>
+                {activeList.length > 0 && (
                   <button
                     type="button"
                     className="btn btn-outline btn-sm"
                     style={{ color: 'var(--rose)', borderColor: 'rgba(225, 29, 72, 0.35)' }}
                     onClick={async () => {
-                      if (!window.confirm(`Delete ALL ${vocabulary.length} vocabulary words? This cannot be undone.`)) return;
+                      if (!window.confirm(`Delete ALL ${activeList.length} ${typeMeta.label.toLowerCase()}? This cannot be undone.`)) return;
                       try {
-                        const res = await api.bulkDeleteVocabulary({ deleteAll: true });
+                        const res = await api.bulkDeleteVocabulary({ deleteAll: true, card_type: vocCardType });
                         setSelectedVocabIds([]);
-                        notify(`Deleted all ${res.deletedCount} vocabulary words.`);
+                        notify(`Deleted all ${res.deletedCount} ${typeMeta.label.toLowerCase()}.`);
                         onRefreshAll();
                       } catch (err) {
                         notify(err.message);
                       }
                     }}
                   >
-                    <Trash2 size={13} /> Delete All ({vocabulary.length})
+                    <Trash2 size={13} /> Delete All ({activeList.length})
                   </button>
                 )}
               </div>
@@ -2389,10 +2499,10 @@ export default function AdminPanel({
               {(() => {
                 const q = vocAdminSearch.trim().toLowerCase();
                 const visibleAdminVocab = q
-                  ? vocabulary.filter((v) =>
+                  ? activeList.filter((v) =>
                       `${v.word || ''} ${v.category || ''} ${v.meaning || ''} ${v.meaning_hi || ''}`.toLowerCase().includes(q)
                     )
-                  : vocabulary;
+                  : activeList;
                 const visibleIds = visibleAdminVocab.map((v) => v.id);
                 const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedVocabIds.includes(id));
 
@@ -2526,7 +2636,8 @@ export default function AdminPanel({
             </div>
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* 7. BLOG CRUD */}
         {tab === 'blogs' && (

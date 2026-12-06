@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, BookMarked, CheckCircle2, Flame, Mic, PenTool, RefreshCw, Save, Square, Volume2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookMarked, CheckCircle2, Flame, MessageSquareQuote, Mic, PenTool, RefreshCw, Save, Sparkles, Square, Volume2 } from 'lucide-react';
 import { api } from '../api';
 import { getPracticeStreak, recordPracticeActivity } from '../utils/practiceStreak';
 
@@ -73,7 +73,69 @@ const VOCAB_CARDS = [
     pos: 'Adjective',
     phonetic: '/rɪˈzɪl.i.ənt/',
     meaning: 'Able to recover quickly from difficulties or setbacks.',
-    example: 'Resilient speakers treat small mistakes as feedback rather than failure.'
+    meaning_hi: 'कठिनाइयों से जल्दी उबरकर आगे बढ़ने की क्षमता रखने वाला।',
+    example: 'Resilient speakers treat small mistakes as feedback rather than failure.',
+    example_hi: 'मजबूत वक्ता छोटी गलतियों को असफलता नहीं बल्कि सीख मानते हैं।'
+  }
+];
+
+const IDIOM_CARDS = [
+  {
+    word: 'Break the ice',
+    pos: 'Idiom',
+    category: 'Daily Use',
+    meaning: 'To do or say something to relieve tension and start a friendly conversation.',
+    meaning_hi: 'चुप्पी तोड़ना और बातचीत की सहज शुरुआत करना।',
+    example: 'She told a light joke to break the ice before the client meeting.',
+    example_hi: 'क्लाइंट मीटिंग से पहले माहौल हल्का करने के लिए उन्होंने एक हल्का मजाक किया।'
+  },
+  {
+    word: 'Hit the nail on the head',
+    pos: 'Idiom',
+    category: 'Interview & Corporate',
+    meaning: 'To describe or identify a problem or solution with exact accuracy.',
+    meaning_hi: 'बिल्कुल सटीक बात कहना या सही कारण पकड़ लेना।',
+    example: 'You hit the nail on the head with your analysis of the presentation.',
+    example_hi: 'प्रेजेंटेशन के अपने विश्लेषण में आपने बिल्कुल सटीक बात कही।'
+  },
+  {
+    word: 'Go the extra mile',
+    pos: 'Idiom',
+    category: 'Personality & Communication',
+    meaning: 'To make an extra effort beyond what is expected to achieve great results.',
+    meaning_hi: 'अपेक्षा से बढ़कर अतिरिक्त मेहनत और प्रयास करना।',
+    example: 'Employers value candidates who go the extra mile to solve problems.',
+    example_hi: 'कंपनियाँ उन उम्मीदवारों को महत्व देती हैं जो समस्या सुलझाने के लिए अतिरिक्त प्रयास करते हैं।'
+  }
+];
+
+const PHRASE_CARDS = [
+  {
+    word: 'In a nutshell',
+    pos: 'Phrase',
+    category: 'Daily Use',
+    meaning: 'In the fewest possible words; briefly and clearly summarized.',
+    meaning_hi: 'संक्षेप में; कम से कम शब्दों में सार बताना।',
+    example: 'In a nutshell, daily 10-minute speaking practice builds lasting fluency.',
+    example_hi: 'संक्षेप में कहें तो रोज़ 10 मिनट बोलने का अभ्यास स्थायी फ्लुएंसी बनाता है।'
+  },
+  {
+    word: 'On the same page',
+    pos: 'Phrase',
+    category: 'Interview & Corporate',
+    meaning: 'Having a shared understanding or agreement about a plan or situation.',
+    meaning_hi: 'एक ही समझ या सहमति पर होना।',
+    example: 'Let us have a quick call so the entire team is on the same page.',
+    example_hi: 'आइए एक छोटी कॉल कर लें ताकि पूरी टीम एक ही समझ पर रहे।'
+  },
+  {
+    word: 'Take it with a pinch of salt',
+    pos: 'Phrase',
+    category: 'Personality & Communication',
+    meaning: 'To view a claim or rumor with healthy skepticism rather than accepting it blindly.',
+    meaning_hi: 'किसी बात पर आँख मूंदकर भरोसा न करके थोड़ा संदेह रखना।',
+    example: 'Always take social media rumors with a pinch of salt.',
+    example_hi: 'सोशल मीडिया की अफवाहों पर हमेशा थोड़ा संदेह रखकर ही विचार करें।'
   }
 ];
 
@@ -151,13 +213,14 @@ export default function PracticeLab({
   onOpenVocabPage
 }) {
   const HeadingTag = standalone ? 'h1' : 'h2';
+  const VALID_TABS = ['speaking', 'writing', 'vocab', 'idioms', 'phrases'];
   const [tab, setTab] = useState(() => {
-    if (initialTab === 'vocab' || initialTab === 'writing' || initialTab === 'speaking') {
+    if (VALID_TABS.includes(initialTab)) {
       return initialTab;
     }
     try {
       const qTab = new URLSearchParams(window.location.search).get('tab');
-      if (qTab === 'vocab' || qTab === 'writing' || qTab === 'speaking') return qTab;
+      if (VALID_TABS.includes(qTab)) return qTab;
     } catch {
       // ignore
     }
@@ -165,7 +228,7 @@ export default function PracticeLab({
   });
 
   useEffect(() => {
-    if (initialTab === 'vocab' || initialTab === 'writing' || initialTab === 'speaking') {
+    if (VALID_TABS.includes(initialTab)) {
       setTab(initialTab);
     }
   }, [initialTab]);
@@ -194,7 +257,31 @@ export default function PracticeLab({
     Array.isArray(speakingTopics) && speakingTopics.length > 0
       ? speakingTopics.map((t) => t.topic)
       : SPEAKING_PROMPTS;
-  const activeVocabList = Array.isArray(vocabCards) && vocabCards.length > 0 ? vocabCards : VOCAB_CARDS;
+  const allCards = Array.isArray(vocabCards) ? vocabCards : [];
+  const vocabOnlyList = allCards.filter((c) => !c?.card_type || c.card_type === 'vocabulary');
+  const idiomsOnlyList = allCards.filter((c) => c?.card_type === 'idiom');
+  const phrasesOnlyList = allCards.filter((c) => c?.card_type === 'phrase');
+
+  const activeVocabList =
+    tab === 'idioms'
+      ? idiomsOnlyList.length > 0
+        ? idiomsOnlyList
+        : IDIOM_CARDS
+      : tab === 'phrases'
+      ? phrasesOnlyList.length > 0
+        ? phrasesOnlyList
+        : PHRASE_CARDS
+      : vocabOnlyList.length > 0
+      ? vocabOnlyList
+      : VOCAB_CARDS;
+
+  const isFlipCardTab = tab === 'vocab' || tab === 'idioms' || tab === 'phrases';
+  const cardTabMeta =
+    tab === 'idioms'
+      ? { plural: 'Idioms', singular: 'Idiom', searchPlaceholder: 'Search idiom, meaning, or example...' }
+      : tab === 'phrases'
+      ? { plural: 'Phrases', singular: 'Phrase', searchPlaceholder: 'Search phrase, meaning, or example...' }
+      : { plural: 'Vocabulary', singular: 'Word', searchPlaceholder: 'Search word, meaning, or example...' };
 
   // Speaking state
   const [promptIdx, setPromptIdx] = useState(0);
@@ -234,6 +321,13 @@ export default function PracticeLab({
   const [vocabCategory, setVocabCategory] = useState('All');
   const [vocabLetter, setVocabLetter] = useState('All');
   const [vocabPage, setVocabPage] = useState(1);
+
+  useEffect(() => {
+    setVocabSearch('');
+    setVocabCategory('All');
+    setVocabLetter('All');
+    setVocabPage(1);
+  }, [tab]);
   const VOCAB_PER_PAGE = 10;
   const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
@@ -649,6 +743,22 @@ export default function PracticeLab({
               <small>A–Z Power Words</small>
             </span>
           </button>
+
+          <button type="button" role="tab" aria-selected={tab === 'idioms'} className={`pl-mode-card ${tab === 'idioms' ? 'active' : ''}`} onClick={() => setTab('idioms')}>
+            <span className="pl-mode-icon"><MessageSquareQuote size={18} /></span>
+            <span className="pl-mode-text">
+              <strong>Idioms Cards</strong>
+              <small>Smart Expressions</small>
+            </span>
+          </button>
+
+          <button type="button" role="tab" aria-selected={tab === 'phrases'} className={`pl-mode-card ${tab === 'phrases' ? 'active' : ''}`} onClick={() => setTab('phrases')}>
+            <span className="pl-mode-icon"><Sparkles size={18} /></span>
+            <span className="pl-mode-text">
+              <strong>Phrases Cards</strong>
+              <small>Daily Conversations</small>
+            </span>
+          </button>
         </div>
 
         {tab === 'speaking' && (
@@ -825,10 +935,10 @@ export default function PracticeLab({
           </div>
         )}
 
-        {tab === 'vocab' && (
+        {isFlipCardTab && (
           <div>
             {!standalone ? (
-              /* Home Page Compact Preview: Show ONLY 1 Vocabulary Flip Card + View More Button */
+              /* Home Page Compact Preview: Show ONLY 1 Flip Card + View More Button */
               <div style={{ maxWidth: 460, margin: '0 auto' }}>
                 {sortedVocabList.slice(0, 1).map((v) => {
                   const isFlipped = Boolean(flipped[v.word]);
@@ -900,13 +1010,13 @@ export default function PracticeLab({
                     className="btn btn-primary"
                     onClick={() => {
                       if (onOpenVocabPage) {
-                        onOpenVocabPage();
+                        onOpenVocabPage(tab);
                       } else {
-                        window.location.href = '/practice?tab=vocab';
+                        window.location.href = `/practice?tab=${tab}`;
                       }
                     }}
                   >
-                    <span>View More Vocabulary ({sortedVocabList.length})</span>
+                    <span>View More {cardTabMeta.plural} ({sortedVocabList.length})</span>
                     <ArrowRight size={16} />
                   </button>
                 </div>
@@ -915,13 +1025,16 @@ export default function PracticeLab({
               <>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
               <span style={{ color: 'var(--slate)', fontSize: '0.92rem' }}>
-                Click any card to flip for meaning & example. Mastered: <strong>{masteredWords.length}/{activeVocabList.length}</strong>
+                Click any card to flip for English &amp; Hindi meaning. Mastered:{' '}
+                <strong>
+                  {activeVocabList.filter((item) => masteredWords.includes(item.word)).length}/{activeVocabList.length}
+                </strong>
               </span>
               <input
                 type="search"
                 className="input"
                 style={{ maxWidth: 360, width: '100%' }}
-                placeholder="Search word, meaning, or example..."
+                placeholder={cardTabMeta.searchPlaceholder}
                 value={vocabSearch}
                 onChange={(e) => {
                   setVocabSearch(e.target.value);
@@ -1012,7 +1125,7 @@ export default function PracticeLab({
 
             {paginatedVocab.length === 0 ? (
               <div className="card" style={{ textAlign: 'center', color: 'var(--slate)' }}>
-                No vocabulary words match {vocabLetter !== 'All' ? `letter "${vocabLetter}"` : ''}
+                No {cardTabMeta.plural.toLowerCase()} match {vocabLetter !== 'All' ? `letter "${vocabLetter}"` : ''}
                 {vocabLetter !== 'All' && vocabSearch ? ' and ' : ''}
                 {vocabSearch ? `“${vocabSearch}”` : ''}.
               </div>

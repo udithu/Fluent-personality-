@@ -613,8 +613,8 @@ export default function App() {
               onMasteredChange={() => loadUserData()}
               onRequireAuth={() => setAuthOpen(true)}
               onLogSaved={() => loadUserData()}
-              onOpenVocabPage={() => {
-                setPracticeTab('vocab');
+              onOpenVocabPage={(targetTab = 'vocab') => {
+                setPracticeTab(targetTab || 'vocab');
                 handleNavigate('/practice');
               }}
             />

@@ -515,7 +515,8 @@ export async function initDb() {
     ['speaking_materials', 'category', "VARCHAR(128) NOT NULL DEFAULT 'General'"],
     ['vocabulary', 'category', "VARCHAR(128) NOT NULL DEFAULT 'General'"],
     ['vocabulary', 'meaning_hi', 'TEXT'],
-    ['vocabulary', 'example_hi', 'TEXT']
+    ['vocabulary', 'example_hi', 'TEXT'],
+    ['vocabulary', 'card_type', "VARCHAR(32) NOT NULL DEFAULT 'vocabulary'"]
   ];
 
   for (const [tableName, colName, colDef] of columnMigrations) {

@@ -50,7 +50,10 @@ const FALLBACK_WORDS = [
 ];
 
 function getDailyWord(vocabulary) {
-  const list = Array.isArray(vocabulary) && vocabulary.length > 0 ? vocabulary : FALLBACK_WORDS;
+  const onlyVocab = Array.isArray(vocabulary)
+    ? vocabulary.filter((item) => !item?.card_type || item.card_type === 'vocabulary')
+    : [];
+  const list = onlyVocab.length > 0 ? onlyVocab : FALLBACK_WORDS;
   const now = new Date();
   const daySeed = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
   const idx = ((daySeed % list.length) + list.length) % list.length;
