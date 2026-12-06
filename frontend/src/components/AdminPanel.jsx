@@ -102,6 +102,9 @@ export default function AdminPanel({
   const [certSignatoryTitle, setCertSignatoryTitle] = useState(settings.certificate_signatory_title || 'Founder & Public Speaking Coach');
   const [gaMeasurementId, setGaMeasurementId] = useState(settings.ga_measurement_id || '');
   const [whatsappFloatEnabled, setWhatsappFloatEnabled] = useState(settings.whatsapp_float_enabled !== false);
+  const [whatsappFloatNumber, setWhatsappFloatNumber] = useState(settings.whatsapp_float_number || '');
+  const [whatsappFloatLabel, setWhatsappFloatLabel] = useState(settings.whatsapp_float_label || '');
+  const [whatsappFloatMessage, setWhatsappFloatMessage] = useState(settings.whatsapp_float_message || '');
   const [heroHighlights, setHeroHighlights] = useState(settings.hero_highlights || []);
   const [socialLinks, setSocialLinks] = useState(settings.social_links || []);
 
@@ -224,6 +227,9 @@ export default function AdminPanel({
     setCertSignatoryTitle(settings.certificate_signatory_title || 'Founder & Public Speaking Coach');
     setGaMeasurementId(settings.ga_measurement_id || '');
     setWhatsappFloatEnabled(settings.whatsapp_float_enabled !== false);
+    setWhatsappFloatNumber(settings.whatsapp_float_number || '');
+    setWhatsappFloatLabel(settings.whatsapp_float_label || '');
+    setWhatsappFloatMessage(settings.whatsapp_float_message || '');
     setHeroHighlights(settings.hero_highlights || []);
     setSocialLinks(settings.social_links || []);
   }, [settings]);
@@ -554,6 +560,9 @@ export default function AdminPanel({
         certificate_signatory_title: certSignatoryTitle,
         ga_measurement_id: gaMeasurementId.trim(),
         whatsapp_float_enabled: whatsappFloatEnabled,
+        whatsapp_float_number: whatsappFloatNumber.trim(),
+        whatsapp_float_label: whatsappFloatLabel.trim(),
+        whatsapp_float_message: whatsappFloatMessage.trim(),
         hero_highlights: heroHighlights,
         social_links: socialLinks
       });
@@ -1264,26 +1273,116 @@ export default function AdminPanel({
             </div>
 
             <div style={{ borderTop: '1px solid var(--border)', paddingTop: 18 }}>
-              <h4 style={{ margin: '0 0 6px' }}>Growth, Analytics & WhatsApp Quick Help</h4>
-              <p style={{ margin: '0 0 12px', fontSize: '0.82rem', color: 'var(--slate)' }}>
-                Paste your Google Analytics 4 Measurement ID (e.g. G-XXXXXXXXXX) to track daily visitors and conversions, and toggle the floating WhatsApp button.
-              </p>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12, alignItems: 'center' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
+                <div>
+                  <h4 style={{ margin: '0 0 4px' }}>Floating WhatsApp Button (Add / Edit / Disable / Delete)</h4>
+                  <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--slate)' }}>
+                    Manage the floating WhatsApp icon shown on the bottom-right corner of the website.
+                  </p>
+                </div>
+                <span className={`badge ${whatsappFloatEnabled ? 'badge-emerald' : 'badge-amber'}`}>
+                  {whatsappFloatEnabled ? 'Enabled (Live)' : 'Disabled (Hidden)'}
+                </span>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, marginBottom: 12 }}>
                 <input
                   className="input"
-                  value={gaMeasurementId}
-                  onChange={(e) => setGaMeasurementId(e.target.value)}
-                  placeholder="Google Analytics ID (e.g. G-XXXXXXXXXX)"
+                  value={whatsappFloatNumber}
+                  onChange={(e) => setWhatsappFloatNumber(e.target.value)}
+                  placeholder="WhatsApp Number or Link (e.g. 919876543210)"
                 />
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, fontSize: '0.88rem', cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={whatsappFloatEnabled}
-                    onChange={(e) => setWhatsappFloatEnabled(e.target.checked)}
-                  />
-                  Show Floating WhatsApp &quot;Ask / Free Demo&quot; Button
-                </label>
+                <input
+                  className="input"
+                  value={whatsappFloatLabel}
+                  onChange={(e) => setWhatsappFloatLabel(e.target.value)}
+                  placeholder="Button Text (e.g. Chat on WhatsApp / Free Demo)"
+                />
+                <input
+                  className="input"
+                  value={whatsappFloatMessage}
+                  onChange={(e) => setWhatsappFloatMessage(e.target.value)}
+                  placeholder="Optional Pre-filled Message"
+                />
               </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 18 }}>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={async () => {
+                    try {
+                      await api.adminUpdateSettings({
+                        whatsapp_float_enabled: whatsappFloatEnabled,
+                        whatsapp_float_number: whatsappFloatNumber.trim(),
+                        whatsapp_float_label: whatsappFloatLabel.trim(),
+                        whatsapp_float_message: whatsappFloatMessage.trim()
+                      });
+                      notify('Floating WhatsApp button saved!');
+                      onRefreshAll();
+                    } catch (err) {
+                      notify(err.message);
+                    }
+                  }}
+                >
+                  Save / Update WhatsApp
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={async () => {
+                    const next = !whatsappFloatEnabled;
+                    setWhatsappFloatEnabled(next);
+                    try {
+                      await api.adminUpdateSettings({ whatsapp_float_enabled: next });
+                      notify(next ? 'Floating WhatsApp enabled!' : 'Floating WhatsApp disabled!');
+                      onRefreshAll();
+                    } catch (err) {
+                      notify(err.message);
+                    }
+                  }}
+                >
+                  {whatsappFloatEnabled ? 'Disable WhatsApp Button' : 'Enable WhatsApp Button'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  style={{ color: 'var(--rose)', borderColor: 'rgba(225, 29, 72, 0.35)' }}
+                  onClick={async () => {
+                    if (!window.confirm('Delete floating WhatsApp config and hide the button?')) return;
+                    setWhatsappFloatNumber('');
+                    setWhatsappFloatLabel('');
+                    setWhatsappFloatMessage('');
+                    setWhatsappFloatEnabled(false);
+                    try {
+                      await api.adminUpdateSettings({
+                        whatsapp_float_enabled: false,
+                        whatsapp_float_number: '',
+                        whatsapp_float_label: '',
+                        whatsapp_float_message: ''
+                      });
+                      notify('Floating WhatsApp deleted & hidden!');
+                      onRefreshAll();
+                    } catch (err) {
+                      notify(err.message);
+                    }
+                  }}
+                >
+                  Delete WhatsApp Button
+                </button>
+              </div>
+
+              <h4 style={{ margin: '0 0 6px' }}>Google Analytics 4 (GA4)</h4>
+              <p style={{ margin: '0 0 10px', fontSize: '0.82rem', color: 'var(--slate)' }}>
+                Paste your Google Analytics 4 Measurement ID (e.g. G-XXXXXXXXXX) to track daily visitors and conversions.
+              </p>
+              <input
+                className="input"
+                style={{ maxWidth: 360 }}
+                value={gaMeasurementId}
+                onChange={(e) => setGaMeasurementId(e.target.value)}
+                placeholder="Google Analytics ID (e.g. G-XXXXXXXXXX)"
+              />
             </div>
 
             <div style={{ borderTop: '1px solid var(--border)', paddingTop: 18 }}>

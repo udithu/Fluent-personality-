@@ -51,6 +51,9 @@ async function formatSettings() {
     certificate_signatory_title: raw.certificate_signatory_title || 'Founder & Academic Director',
     ga_measurement_id: raw.ga_measurement_id || '',
     whatsapp_float_enabled: raw.whatsapp_float_enabled !== 'false',
+    whatsapp_float_number: raw.whatsapp_float_number || '',
+    whatsapp_float_label: raw.whatsapp_float_label || '',
+    whatsapp_float_message: raw.whatsapp_float_message || '',
     hero_highlights: heroHighlights,
     social_links: socialLinks,
     payment_gateway: {
@@ -102,7 +105,10 @@ router.put('/', requireAuth, requireAdmin, async (req, res) => {
       'certificate_signature_image',
       'certificate_signatory_title',
       'ga_measurement_id',
-      'whatsapp_float_enabled'
+      'whatsapp_float_enabled',
+      'whatsapp_float_number',
+      'whatsapp_float_label',
+      'whatsapp_float_message'
     ];
 
     for (const key of scalarKeys) {

@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, Calendar, Volume2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, BookOpen, Calendar, Pause, Volume2 } from 'lucide-react';
 
 const FALLBACK_WORDS = [
   {
@@ -56,11 +56,29 @@ export default function WordOfTheDayCard({ vocabulary = [], lang = 'en', onExplo
     []
   );
 
+  // Stop speech cleanly if component unmounts or user navigates away
+  useEffect(() => {
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, []);
+
   if (!todayWord || !todayWord.word) return null;
 
-  const speakWord = () => {
+  const toggleSpeakWord = () => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     try {
+      if (speaking || window.speechSynthesis.speaking) {
+        window.speechSynthesis.cancel();
+        setSpeaking(false);
+        return;
+      }
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(`${todayWord.word}. ${todayWord.example || ''}`);
       utter.lang = 'en-IN';
@@ -68,6 +86,7 @@ export default function WordOfTheDayCard({ vocabulary = [], lang = 'en', onExplo
       utter.onstart = () => setSpeaking(true);
       utter.onend = () => setSpeaking(false);
       utter.onerror = () => setSpeaking(false);
+      setSpeaking(true);
       window.speechSynthesis.speak(utter);
     } catch {
       setSpeaking(false);
@@ -93,12 +112,20 @@ export default function WordOfTheDayCard({ vocabulary = [], lang = 'en', onExplo
               {todayWord.pos && <span className="wotd-pos">{todayWord.pos}</span>}
               <button
                 type="button"
-                className="btn btn-outline btn-sm"
-                onClick={speakWord}
-                aria-label={`Pronounce ${todayWord.word}`}
-                style={{ padding: '5px 10px', fontSize: '0.78rem' }}
+                className={`btn btn-sm ${speaking ? 'btn-primary' : 'btn-outline'}`}
+                onClick={toggleSpeakWord}
+                aria-label={speaking ? `Pause ${todayWord.word}` : `Pronounce ${todayWord.word}`}
+                style={{ padding: '5px 11px', fontSize: '0.78rem' }}
               >
-                <Volume2 size={14} /> {speaking ? 'Speaking...' : lang === 'hi' ? 'Sunein' : 'Listen'}
+                {speaking ? (
+                  <>
+                    <Pause size={14} /> {lang === 'hi' ? 'Rokein' : 'Pause'}
+                  </>
+                ) : (
+                  <>
+                    <Volume2 size={14} /> {lang === 'hi' ? 'Sunein' : 'Listen'}
+                  </>
+                )}
               </button>
             </div>
 

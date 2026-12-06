@@ -1910,40 +1910,85 @@ a,
 }
 
 /* Floating WhatsApp Quick-Help Button */
+@keyframes waPulse {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.65;
+  }
+  70% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
 .floating-whatsapp-btn {
   position: fixed;
-  right: 18px;
-  bottom: 20px;
+  right: 20px;
+  bottom: 22px;
   z-index: 45;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 11px 16px;
+  gap: 10px;
+  padding: 8px 16px 8px 8px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #16A34A 0%, #15803D 100%);
+  background: linear-gradient(135deg, #25D366 0%, #128C7E 100%);
   color: #FFFFFF !important;
   text-decoration: none;
-  font-size: 0.86rem;
+  font-size: 0.87rem;
   font-weight: 700;
-  box-shadow: 0 10px 24px rgba(21, 128, 61, 0.35);
-  border: 1px solid rgba(255, 255, 255, 0.24);
+  letter-spacing: 0.01em;
+  box-shadow: 0 12px 28px rgba(18, 140, 126, 0.38), 0 0 0 2px rgba(255, 255, 255, 0.9);
   transition: transform 180ms ease, box-shadow 180ms ease;
 }
 
+[data-theme="dark"] .floating-whatsapp-btn {
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(37, 211, 102, 0.45);
+}
+
 .floating-whatsapp-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 14px 28px rgba(21, 128, 61, 0.45);
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 16px 34px rgba(18, 140, 126, 0.48), 0 0 0 2px #FFFFFF;
+}
+
+.floating-whatsapp-icon-wrap {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.floating-whatsapp-pulse {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  animation: waPulse 2.2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+  pointer-events: none;
 }
 
 @media (max-width: 640px) {
   .floating-whatsapp-btn {
     right: 14px;
     bottom: 16px;
-    padding: 12px;
+    padding: 0;
     border-radius: 50%;
-    width: 48px;
-    height: 48px;
+    width: 54px;
+    height: 54px;
     justify-content: center;
+  }
+  .floating-whatsapp-icon-wrap {
+    width: 54px;
+    height: 54px;
+    background: transparent;
   }
   .floating-whatsapp-label {
     display: none;
