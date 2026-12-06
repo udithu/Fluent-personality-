@@ -653,8 +653,28 @@ export default function SpeakingPartnerPage({
   };
 
   return (
-    <section className="section" id="ai-speaking-partner" style={{ paddingTop: 20, paddingBottom: 32 }}>
-      <div className="container" style={{ maxWidth: 960 }}>
+    <section
+      id="ai-speaking-partner"
+      style={{
+        minHeight: '100dvh',
+        height: setupComplete ? '100dvh' : 'auto',
+        display: 'flex',
+        flexDirection: 'column',
+        background: 'var(--cream)',
+        padding: setupComplete ? 0 : '20px 16px'
+      }}
+    >
+      <div
+        style={{
+          width: '100%',
+          maxWidth: setupComplete ? '100%' : 920,
+          margin: setupComplete ? 0 : 'auto',
+          flex: setupComplete ? 1 : 'initial',
+          display: 'flex',
+          flexDirection: 'column',
+          minHeight: setupComplete ? '100dvh' : 'auto'
+        }}
+      >
         {/* ENTRY ONBOARDING MODAL: Level + Category First */}
         {!setupComplete ? (
           <div className="card" style={{ padding: 'clamp(20px, 4vw, 32px)', border: '2px solid #F59E0B' }}>
@@ -737,19 +757,19 @@ export default function SpeakingPartnerPage({
             </div>
           </div>
         ) : (
-          /* CLEAN, DISTRACTION-FREE MAIN SCREEN */
+          /* CLEAN, DISTRACTION-FREE FULL-PAGE MAIN SCREEN */
           <div
-            className="card"
             style={{
               padding: 0,
               overflow: 'hidden',
               display: 'flex',
               flexDirection: 'column',
-              minHeight: '72vh',
-              border: '1.5px solid var(--border)'
+              flex: 1,
+              height: '100dvh',
+              background: 'var(--white)'
             }}
           >
-            {/* TOP BAR: Style Mode + Real Browser Voice Output Selector + Mute/Unmute + Settings (⚙️) */}
+            {/* TOP BAR: Back Home + Style Mode + Real Browser Voice Output Selector + Mute/Unmute + Settings (⚙️) */}
             <div
               style={{
                 padding: '12px 16px',
@@ -764,6 +784,25 @@ export default function SpeakingPartnerPage({
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/')}
+                  aria-label="Back to Home"
+                  title="Back to Home"
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 8,
+                    border: '1px solid rgba(255,255,255,0.25)',
+                    background: 'rgba(255,255,255,0.1)',
+                    color: '#FFFFFF',
+                    display: 'grid',
+                    placeItems: 'center',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <ArrowLeft size={16} />
+                </button>
                 <img
                   src="/favicon.png"
                   alt="FP"
@@ -916,7 +955,6 @@ export default function SpeakingPartnerPage({
               style={{
                 padding: 18,
                 flex: 1,
-                maxHeight: 500,
                 overflowY: 'auto',
                 display: 'flex',
                 flexDirection: 'column',

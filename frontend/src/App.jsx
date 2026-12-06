@@ -621,24 +621,28 @@ export default function App() {
     };
   }
 
+  const isDedicatedFullPage = currentRoute === '/chat' || currentRoute === '/speaking-partner';
+
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
       <SeoHead {...seoProps} />
-      <Header
-        copy={copy}
-        lang={lang}
-        setLang={setLang}
-        theme={theme}
-        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-        cartCount={cart.reduce((a, b) => a + b.qty, 0)}
-        onOpenCart={() => setCartOpen(true)}
-        user={user}
-        paymentGateway={settings.payment_gateway}
-        onOpenAuth={() => setAuthOpen(true)}
-        currentRoute={currentRoute}
-        onNavigate={handleNavigate}
-        settings={settings}
-      />
+      {!isDedicatedFullPage && (
+        <Header
+          copy={copy}
+          lang={lang}
+          setLang={setLang}
+          theme={theme}
+          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          cartCount={cart.reduce((a, b) => a + b.qty, 0)}
+          onOpenCart={() => setCartOpen(true)}
+          user={user}
+          paymentGateway={settings.payment_gateway}
+          onOpenAuth={() => setAuthOpen(true)}
+          currentRoute={currentRoute}
+          onNavigate={handleNavigate}
+          settings={settings}
+        />
+      )}
 
       <main style={{ flex: 1, minHeight: '100dvh' }}>
         <Suspense
@@ -652,11 +656,11 @@ export default function App() {
         </Suspense>
       </main>
 
-      {currentRoute !== '/admin' && currentRoute !== '/chat' && (
+      {currentRoute !== '/admin' && !isDedicatedFullPage && (
         <AutoPopupModal settings={settings} onNavigate={handleNavigate} />
       )}
 
-      {currentRoute !== '/chat' && (
+      {!isDedicatedFullPage && (
         <Footer copy={copy} settings={settings} onNavigate={handleNavigate} />
       )}
 

@@ -404,7 +404,7 @@ export default function GhostChatRoom({ onNavigate }) {
   return (
     <section
       style={{
-        height: 'calc(100dvh - 78px)',
+        height: '100dvh',
         minHeight: 440,
         display: 'flex',
         flexDirection: 'column',
