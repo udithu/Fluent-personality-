@@ -144,6 +144,8 @@ export default function SpeakingPartnerPage({
   const utteranceRef = useRef(null);
   const silenceTimerRef = useRef(null);
   const speakTimerRef = useRef(null);
+  const speakFallbackTimerRef = useRef(null);
+  const speechUnlockedRef = useRef(false);
   const handsFreeRef = useRef(false);
   const capturedSpeechRef = useRef('');
   const sendingRef = useRef(false);
@@ -217,10 +219,33 @@ export default function SpeakingPartnerPage({
       clearTimeout(speakTimerRef.current);
       speakTimerRef.current = null;
     }
+    if (speakFallbackTimerRef.current) {
+      clearTimeout(speakFallbackTimerRef.current);
+      speakFallbackTimerRef.current = null;
+    }
+  };
+
+  // Unlock mobile SpeechSynthesis inside a direct user tap (Android Chrome & iOS Safari require this)
+  const unlockMobileSpeech = () => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    try {
+      const synth = window.speechSynthesis;
+      synth.getVoices();
+      if (synth.paused) synth.resume();
+      if (!speechUnlockedRef.current) {
+        const primer = new SpeechSynthesisUtterance(' ');
+        primer.volume = 0;
+        primer.rate = 10;
+        primer.lang = 'en-IN';
+        synth.speak(primer);
+        speechUnlockedRef.current = true;
+      }
+    } catch {}
   };
 
   const detachRecognition = () => {
     const rec = recognitionRef.current;
+    const hadActive = Boolean(rec);
     recognitionRef.current = null;
     if (rec) {
       rec.onstart = null;
@@ -236,6 +261,7 @@ export default function SpeakingPartnerPage({
       }
     }
     setIsListening(false);
+    return hadActive;
   };
 
   const stopHandsFreeMic = () => {
@@ -341,60 +367,117 @@ export default function SpeakingPartnerPage({
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [messages.length, sending]);
 
-  // Fixed TTS: detach mic -> cancel() -> wait 100ms -> fresh SpeechSynthesisUtterance -> assign exact voice by voiceURI -> speak()
+  // Mobile-safe TTS: release mic focus -> resume synth -> prefer localService voice on mobile -> auto-retry with system voice if silent
   const speakText = (text, onFinished = null, voiceURIOverride = null) => {
     if (!text || latestMetaRef.current.muted || typeof window === 'undefined' || !('speechSynthesis' in window)) {
       if (onFinished) onFinished();
       return;
     }
     try {
-      // Ensure mic does not capture AI's own voice
-      detachRecognition();
+      const synth = window.speechSynthesis;
+      const hadActiveMic = detachRecognition();
       clearSpeakTimer();
       utteranceRef.current = null;
-      window.speechSynthesis.cancel();
+      if (synth.speaking || synth.pending) {
+        synth.cancel();
+      }
 
-      speakTimerRef.current = setTimeout(() => {
+      const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+
+      const runSpeak = (useSystemDefaultVoice = false) => {
         try {
           const utter = new SpeechSynthesisUtterance(text);
           utteranceRef.current = utter;
-          const targetURI = voiceURIOverride || latestMetaRef.current.selectedVoiceURI;
-          const liveVoices = window.speechSynthesis.getVoices() || [];
-          const chosenVoice =
-            liveVoices.find((v) => v.voiceURI === targetURI) ||
-            liveVoices.find((v) => /en[-_]in/i.test(v.lang)) ||
-            liveVoices.find((v) => /^en/i.test(v.lang)) ||
-            null;
 
-          if (chosenVoice) {
-            utter.voice = chosenVoice;
-            utter.lang = chosenVoice.lang;
+          if (!useSystemDefaultVoice) {
+            const targetURI = voiceURIOverride || latestMetaRef.current.selectedVoiceURI;
+            const liveVoices = synth.getVoices() || [];
+            // On mobile phones, remote (localService === false) voices often hang silently — prefer local voices first
+            const localVoices = liveVoices.filter((v) => v.localService);
+            const pool = isMobile && localVoices.length > 0 ? localVoices : liveVoices;
+            const chosenVoice =
+              (!isMobile && liveVoices.find((v) => v.voiceURI === targetURI)) ||
+              pool.find((v) => /en[-_]in/i.test(v.lang)) ||
+              pool.find((v) => /^en[-_](us|gb)/i.test(v.lang)) ||
+              pool.find((v) => /^en/i.test(v.lang)) ||
+              liveVoices.find((v) => /en[-_]in/i.test(v.lang)) ||
+              liveVoices.find((v) => /^en/i.test(v.lang)) ||
+              null;
+
+            if (chosenVoice) {
+              utter.voice = chosenVoice;
+              utter.lang = chosenVoice.lang;
+            } else {
+              utter.lang = 'en-IN';
+            }
           } else {
             utter.lang = 'en-IN';
           }
 
-          const isMale = chosenVoice && /prabhat|rishi|ravi|guy|ryan|andrew|george|daniel|david|mark|male|alex/i.test(chosenVoice.name);
-          utter.rate = latestMetaRef.current.level === 'Beginner' ? 0.88 : 0.95;
-          utter.pitch = isMale ? 0.95 : 1.0;
+          utter.volume = 1;
+          utter.rate = latestMetaRef.current.level === 'Beginner' ? 0.9 : 0.98;
+          utter.pitch = 1.0;
 
-          utter.onstart = () => setIsAiSpeaking(true);
-          utter.onend = () => {
+          let started = false;
+          let finished = false;
+          const finishOnce = () => {
+            if (finished) return;
+            finished = true;
+            if (speakFallbackTimerRef.current) {
+              clearTimeout(speakFallbackTimerRef.current);
+              speakFallbackTimerRef.current = null;
+            }
             utteranceRef.current = null;
             setIsAiSpeaking(false);
             if (onFinished) onFinished();
           };
+
+          utter.onstart = () => {
+            started = true;
+            if (speakFallbackTimerRef.current) {
+              clearTimeout(speakFallbackTimerRef.current);
+              speakFallbackTimerRef.current = null;
+            }
+            setIsAiSpeaking(true);
+          };
+          utter.onend = finishOnce;
           utter.onerror = () => {
-            utteranceRef.current = null;
-            setIsAiSpeaking(false);
-            if (onFinished) onFinished();
+            if (!useSystemDefaultVoice && !started) {
+              runSpeak(true);
+              return;
+            }
+            finishOnce();
           };
-          window.speechSynthesis.speak(utter);
+
+          if (synth.paused) synth.resume();
+          synth.speak(utter);
+
+          // Mobile safety fallback: if chosen voice stays silent for 1.6s, retry once with default device voice
+          if (!useSystemDefaultVoice) {
+            speakFallbackTimerRef.current = setTimeout(() => {
+              if (!started && !finished && utteranceRef.current === utter) {
+                try {
+                  synth.cancel();
+                } catch {}
+                runSpeak(true);
+              }
+            }, 1600);
+          }
         } catch {
           utteranceRef.current = null;
           setIsAiSpeaking(false);
           if (onFinished) onFinished();
         }
-      }, 100);
+      };
+
+      // When mic was just active on Android, give audio focus 260ms to switch from mic to speaker;
+      // otherwise speak immediately so direct taps (e.g. Listen button) keep the mobile user-gesture token!
+      const delayMs = hadActiveMic ? (isMobile ? 280 : 120) : 0;
+      if (delayMs > 0) {
+        speakTimerRef.current = setTimeout(() => runSpeak(false), delayMs);
+      } else {
+        runSpeak(false);
+      }
     } catch {
       utteranceRef.current = null;
       setIsAiSpeaking(false);
@@ -523,6 +606,7 @@ export default function SpeakingPartnerPage({
 
   // Single Toggle Mic Button: Click 1 = ON & Auto-Talk, Click 2 = OFF / Exit cleanly
   const handleToggleMic = () => {
+    unlockMobileSpeech();
     if (handsFreeActive) {
       stopHandsFreeMic();
       return;
@@ -537,6 +621,7 @@ export default function SpeakingPartnerPage({
   };
 
   const handleSend = async (textOverride = null) => {
+    unlockMobileSpeech();
     const clean = String(textOverride !== null ? textOverride : inputText).trim();
     if (!clean || sendingRef.current) return;
 
@@ -879,7 +964,14 @@ export default function SpeakingPartnerPage({
               <span style={{ fontSize: '0.82rem', color: 'var(--slate)' }}>
                 {getSubscriptionSummary()}
               </span>
-              <button type="button" className="btn btn-primary" onClick={() => setSetupComplete(true)}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  unlockMobileSpeech();
+                  setSetupComplete(true);
+                }}
+              >
                 <Mic size={16} /> Start Practicing ({selectedLevel} • {category})
               </button>
             </div>
@@ -986,7 +1078,11 @@ export default function SpeakingPartnerPage({
                 <button
                   type="button"
                   onClick={() => {
-                    if (!muted) window.speechSynthesis?.cancel();
+                    if (!muted) {
+                      window.speechSynthesis?.cancel();
+                    } else {
+                      unlockMobileSpeech();
+                    }
                     setMuted((m) => !m);
                   }}
                   aria-label={muted ? 'Unmute AI Voice' : 'Mute AI Voice'}
