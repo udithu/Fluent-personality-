@@ -30,13 +30,8 @@ function buildWhatsAppUrl(rawValue) {
 export default function FloatingWhatsApp({ settings, currentRoute, lang }) {
   if (settings?.whatsapp_float_enabled === false) return null;
 
-  // Keep full-screen interactive apps and Admin Studio completely unobstructed
-  if (
-    currentRoute === '/chat' ||
-    currentRoute === '/speaking-partner' ||
-    currentRoute === '/practice' ||
-    currentRoute === '/admin'
-  ) {
+  // Show floating WhatsApp button only on the Home page
+  if (currentRoute !== '/') {
     return null;
   }
 
