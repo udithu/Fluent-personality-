@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookOpen, Check, Clock, Search, ShoppingCart, Sparkles, Zap } from 'lucide-react';
+import { Award, BookOpen, Check, Clock, Search, ShoppingCart, Sparkles, Zap } from 'lucide-react';
 
 const CATEGORIES = [
   'All',
@@ -49,47 +49,58 @@ export default function CourseCatalog({
     );
   });
 
+  const freeCount = courses.filter((c) => c.is_free || c.price_inr === 0).length;
+  const paidCount = Math.max(0, courses.length - freeCount);
+
   return (
     <section className="section" id="courses">
       <div className="container">
-        <div className="section-header">
+        <div className="cc-header">
           <div>
-            <div className="section-eyebrow">Courses & Programs</div>
-            <HeadingTag className="section-title">{copy.coursesTitle}</HeadingTag>
-            <p className="section-desc">{copy.coursesDesc}</p>
+            <div className="section-eyebrow">Courses &amp; Programs</div>
+            <HeadingTag className="section-title" style={{ marginBottom: 6 }}>{copy.coursesTitle}</HeadingTag>
+            <p className="section-desc" style={{ margin: 0 }}>{copy.coursesDesc}</p>
           </div>
 
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-            <div style={{ position: 'relative', minWidth: 230 }}>
-              <Search
-                size={16}
-                style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--slate)' }}
-              />
+          <div className="cc-controls">
+            <div className="cc-search-wrap">
+              <Search size={16} className="cc-search-icon" />
               <input
                 type="search"
-                className="input"
-                style={{ paddingLeft: 36 }}
+                className="input cc-search-input"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={copy.searchPlaceholder}
               />
             </div>
 
-            <div className="lang-toggle">
-              <button type="button" className={pricingFilter === 'all' ? 'active' : ''} onClick={() => setPricingFilter('all')}>
-                All
+            <div className="cc-segment" role="group" aria-label="Filter by pricing">
+              <button
+                type="button"
+                className={`cc-seg-btn ${pricingFilter === 'all' ? 'active' : ''}`}
+                onClick={() => setPricingFilter('all')}
+              >
+                All <span className="cc-seg-count">{courses.length}</span>
               </button>
-              <button type="button" className={pricingFilter === 'free' ? 'active' : ''} onClick={() => setPricingFilter('free')}>
-                Free
+              <button
+                type="button"
+                className={`cc-seg-btn ${pricingFilter === 'free' ? 'active is-free' : ''}`}
+                onClick={() => setPricingFilter('free')}
+              >
+                Free <span className="cc-seg-count">{freeCount}</span>
               </button>
-              <button type="button" className={pricingFilter === 'paid' ? 'active' : ''} onClick={() => setPricingFilter('paid')}>
-                Paid
+              <button
+                type="button"
+                className={`cc-seg-btn ${pricingFilter === 'paid' ? 'active' : ''}`}
+                onClick={() => setPricingFilter('paid')}
+              >
+                Paid <span className="cc-seg-count">{paidCount}</span>
               </button>
             </div>
           </div>
         </div>
 
-        <div className="filter-pills" role="tablist" aria-label="Course categories">
+        <div className="filter-pills cc-cat-pills" role="tablist" aria-label="Course categories">
           {categoryList.map((cat) => (
             <button
               key={cat}
@@ -107,7 +118,7 @@ export default function CourseCatalog({
         {loading && courses.length === 0 ? (
           <div className="courses-grid" aria-busy="true" aria-label="Loading courses">
             {[1, 2, 3].map((n) => (
-              <div key={n} className="card course-card" style={{ gap: 14 }}>
+              <div key={n} className="cc-card" style={{ padding: 22, gap: 14 }}>
                 <div className="skeleton-box" style={{ height: 22, width: '42%' }} />
                 <div className="skeleton-box" style={{ height: 26, width: '85%' }} />
                 <div className="skeleton-box" style={{ height: 54, width: '100%' }} />
@@ -142,78 +153,100 @@ export default function CourseCatalog({
                 !isFree && course.original_price_inr > course.price_inr
                   ? Math.round(((course.original_price_inr - course.price_inr) / course.original_price_inr) * 100)
                   : 0;
+              const tierClass = course.is_coming_soon
+                ? 'is-soon'
+                : isFree
+                ? 'is-free'
+                : 'is-paid';
 
               return (
-                <article key={course.id} className="card course-card animate-fade-up">
-                  <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
-                      <span className="badge badge-navy">{course.category}</span>
+                <article key={course.id} className={`cc-card ${tierClass} animate-fade-up`}>
+                  {/* Sleek top accent bar */}
+                  <div className="cc-accent-bar" aria-hidden="true" />
+
+                  {/* Clean tinted header band */}
+                  <div className="cc-card-head">
+                    <div className="cc-card-badges">
+                      <span className="cc-cat-tag">{course.category}</span>
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                         {course.is_coming_soon && (
-                          <span className="badge badge-amber">
-                            <Clock size={12} /> Coming Soon
+                          <span className="cc-pill cc-pill-soon">
+                            <Clock size={11} /> Coming Soon
                           </span>
                         )}
                         {isFree ? (
-                          <span className="badge badge-emerald">
-                            <Zap size={12} /> FREE
+                          <span className="cc-pill cc-pill-free">
+                            <Zap size={11} /> FREE
                           </span>
                         ) : course.badge ? (
-                          <span className="badge badge-amber">
-                            <Sparkles size={12} /> {course.badge}
+                          <span className="cc-pill cc-pill-gold">
+                            <Sparkles size={11} /> {course.badge}
                           </span>
                         ) : null}
                       </div>
                     </div>
 
-                    <h3 style={{ margin: '0 0 8px', fontSize: '1.22rem' }}>{title}</h3>
+                    <h3 className="cc-title">{title}</h3>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: '0.82rem', color: 'var(--slate)', marginBottom: 12 }}>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                        <Clock size={14} /> {course.duration}
-                      </span>
+                    <div className="cc-meta-row">
+                      {course.duration && (
+                        <span className="cc-meta-item">
+                          <Clock size={13} /> {course.duration}
+                        </span>
+                      )}
+                      {course.level && (
+                        <span className="cc-meta-item">
+                          <Award size={13} /> {course.level}
+                        </span>
+                      )}
                     </div>
+                  </div>
 
-                    <p style={{ margin: '0 0 16px', fontSize: '0.92rem', color: 'var(--slate)' }}>{desc}</p>
+                  {/* Airy card body */}
+                  <div className="cc-card-body">
+                    <p className="cc-desc">{desc}</p>
 
-                    <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 20px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <ul className="cc-highlights">
                       {course.highlights.slice(0, 3).map((h, i) => (
-                        <li key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: '0.86rem' }}>
-                          <Check size={16} color="var(--emerald)" style={{ flexShrink: 0, marginTop: 2 }} />
+                        <li key={i} className="cc-highlight-item">
+                          <span className="cc-check-dot" aria-hidden="true">
+                            <Check size={11} strokeWidth={3} />
+                          </span>
                           <span>{h}</span>
                         </li>
                       ))}
                     </ul>
                   </div>
 
-                  <div style={{ borderTop: '1px solid var(--border)', paddingTop: 16 }}>
-                    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 14 }}>
+                  {/* Clean pricing & CTA footer */}
+                  <div className="cc-card-footer">
+                    <div className="cc-price-row">
                       {isFree ? (
-                        <div>
-                          <span style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--emerald)' }}>FREE</span>
+                        <div className="cc-price-group">
+                          <span className="cc-price-val is-free">FREE</span>
                           {course.original_price_inr > 0 && (
-                            <span style={{ marginLeft: 8, textDecoration: 'line-through', color: 'var(--slate)', fontSize: '0.88rem' }}>
+                            <span className="cc-price-mrp">
                               ₹{course.original_price_inr.toLocaleString('en-IN')}
                             </span>
                           )}
                         </div>
                       ) : (
-                        <div>
-                          <span style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--navy)' }}>
+                        <div className="cc-price-group">
+                          <span className="cc-price-val">
                             ₹{course.price_inr.toLocaleString('en-IN')}
                           </span>
                           {course.original_price_inr > course.price_inr && (
-                            <span style={{ marginLeft: 8, textDecoration: 'line-through', color: 'var(--slate)', fontSize: '0.88rem' }}>
+                            <span className="cc-price-mrp">
                               ₹{course.original_price_inr.toLocaleString('en-IN')}
                             </span>
                           )}
                         </div>
                       )}
-                      {discountPct > 0 && <span className="badge badge-emerald">{discountPct}% OFF</span>}
+                      {discountPct > 0 && <span className="cc-discount-tag">{discountPct}% OFF</span>}
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 10 }}>
-                      <button type="button" className="btn btn-outline btn-sm" onClick={() => onViewSyllabus(course)}>
+                    <div className="cc-actions">
+                      <button type="button" className="btn btn-outline btn-sm cc-btn" onClick={() => onViewSyllabus(course)}>
                         <BookOpen size={15} />
                         <span>{copy.syllabusBtn || 'Syllabus'}</span>
                       </button>
@@ -221,7 +254,7 @@ export default function CourseCatalog({
                       {course.is_coming_soon ? (
                         <button
                           type="button"
-                          className="btn btn-outline btn-sm"
+                          className="btn btn-outline btn-sm cc-btn"
                           disabled
                           style={{ opacity: 0.65, cursor: 'not-allowed' }}
                         >
@@ -229,19 +262,19 @@ export default function CourseCatalog({
                           <span>{copy.comingSoonLabel || 'Coming Soon'}</span>
                         </button>
                       ) : isEnrolled ? (
-                        <button type="button" className="btn btn-navy btn-sm" onClick={() => onViewSyllabus(course)}>
+                        <button type="button" className="btn btn-navy btn-sm cc-btn" onClick={() => onViewSyllabus(course)}>
                           <Check size={15} />
                           <span>{copy.enrolledLabel || 'Enrolled'}</span>
                         </button>
                       ) : isFree ? (
-                        <button type="button" className="btn btn-primary btn-sm" onClick={() => onEnrollFree(course)}>
+                        <button type="button" className="btn btn-sm cc-btn cc-btn-free" onClick={() => onEnrollFree(course)}>
                           <Zap size={15} />
                           <span>{copy.enrollFreeBtn || 'Enroll Free'}</span>
                         </button>
                       ) : (
                         <button
                           type="button"
-                          className={`btn btn-sm ${paymentGateway?.configured ? 'btn-primary' : 'btn-outline'}`}
+                          className={`btn btn-sm cc-btn ${paymentGateway?.configured ? 'btn-primary' : 'btn-outline'}`}
                           onClick={() => onAddToCart(course)}
                           title={
                             paymentGateway?.configured
