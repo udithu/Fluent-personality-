@@ -423,7 +423,9 @@ async function generateAiCoachReply({ userText, category, styleMode, level, hist
   }
 
   // Auto-detect provider from key prefix so Admin can't hit a mismatch error
-  const effectiveProvider = /^sk-/i.test(apiKey)
+  const effectiveProvider = /^gsk_/i.test(apiKey)
+    ? 'groq'
+    : /^sk-/i.test(apiKey)
     ? 'openai'
     : /^AIza|^AQ\./i.test(apiKey)
     ? 'gemini'
@@ -460,73 +462,89 @@ async function generateAiCoachReply({ userText, category, styleMode, level, hist
     : `User Message: "${userText}"`;
 
   let rawJsonText = '';
-  if (effectiveProvider === 'openai') {
-    const model = /^gpt|^o1|^o3/i.test(settings.ai_model || '') ? settings.ai_model : 'gpt-4o-mini';
-    const resp = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model,
-        temperature: 0.5,
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt }
-        ]
-      }),
-      signal: AbortSignal.timeout(20000)
-    });
-    if (resp.status === 401 || resp.status === 403) {
-      const err = new Error('AI API key is invalid or unauthorized. Please update the API key in Admin → AI Speaking Partner.');
-      err.statusCode = 502;
-      throw err;
+  try {
+    if (effectiveProvider === 'openai' || effectiveProvider === 'groq') {
+      const isGroq = effectiveProvider === 'groq';
+      const endpoint = isGroq
+        ? 'https://api.groq.com/openai/v1/chat/completions'
+        : 'https://api.openai.com/v1/chat/completions';
+      const model = isGroq
+        ? (/^llama|^mixtral|^gemma/i.test(settings.ai_model || '') ? settings.ai_model : 'llama-3.3-70b-versatile')
+        : (/^gpt|^o1|^o3/i.test(settings.ai_model || '') ? settings.ai_model : 'gpt-4o-mini');
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({
+          model,
+          temperature: 0.5,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt }
+          ]
+        }),
+        signal: AbortSignal.timeout(20000)
+      });
+      if (resp.status === 402 || resp.status === 429) {
+        return {
+          ...buildLocalCoachResponse(userText, category, styleMode, level, history),
+          ai_notice: `AI API credits/quota exhausted (HTTP ${resp.status}). Using built-in coach — add credits or a new API key in Admin → AI Speaking Partner.`
+        };
+      }
+      if (resp.status === 401 || resp.status === 403) {
+        const err = new Error('AI API key is invalid or unauthorized. Please update the API key in Admin → AI Speaking Partner.');
+        err.statusCode = 502;
+        throw err;
+      }
+      if (!resp.ok) {
+        const err = new Error(`AI service returned HTTP ${resp.status}. Please try again shortly.`);
+        err.statusCode = 502;
+        throw err;
+      }
+      const data = await resp.json();
+      rawJsonText = data?.choices?.[0]?.message?.content || '';
+    } else {
+      const rawModel = String(settings.ai_model || '').trim();
+      const model =
+        !rawModel || /^gemini-(1\.5|2\.0|2\.5)-flash$/i.test(rawModel)
+          ? 'gemini-3.8-flash'
+          : rawModel;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+          generationConfig: { temperature: 0.5, responseMimeType: 'application/json' }
+        }),
+        signal: AbortSignal.timeout(20000)
+      });
+      if (resp.status === 402 || resp.status === 429) {
+        return {
+          ...buildLocalCoachResponse(userText, category, styleMode, level, history),
+          ai_notice: `Gemini API credits/quota depleted (HTTP ${resp.status}). Using built-in coach — top up credits at ai.studio/projects or paste a new Gemini/Groq/OpenAI key in Admin.`
+        };
+      }
+      if (resp.status === 400 || resp.status === 401 || resp.status === 403) {
+        const err = new Error('Gemini API key is invalid or restricted. Please check your API key in Admin → AI Speaking Partner.');
+        err.statusCode = 502;
+        throw err;
+      }
+      if (!resp.ok) {
+        const err = new Error(`AI service returned HTTP ${resp.status}. Please try again shortly.`);
+        err.statusCode = 502;
+        throw err;
+      }
+      const data = await resp.json();
+      rawJsonText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     }
-    if (resp.status === 429) {
-      const err = new Error('AI API rate limit reached. Please wait a moment and try again.');
-      err.statusCode = 429;
-      throw err;
-    }
-    if (!resp.ok) {
-      const err = new Error(`AI service returned HTTP ${resp.status}. Please try again shortly.`);
-      err.statusCode = 502;
-      throw err;
-    }
-    const data = await resp.json();
-    rawJsonText = data?.choices?.[0]?.message?.content || '';
-  } else {
-    const rawModel = String(settings.ai_model || '').trim();
-    const model =
-      !rawModel || /^gemini-(1\.5|2\.0|2\.5)-flash$/i.test(rawModel)
-        ? 'gemini-3.8-flash'
-        : rawModel;
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const resp = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-        generationConfig: { temperature: 0.5, responseMimeType: 'application/json' }
-      }),
-      signal: AbortSignal.timeout(20000)
-    });
-    if (resp.status === 400 || resp.status === 401 || resp.status === 403) {
-      const err = new Error('Gemini API key is invalid or restricted. Please check your API key in Admin → AI Speaking Partner.');
-      err.statusCode = 502;
-      throw err;
-    }
-    if (resp.status === 429) {
-      const err = new Error('Gemini API quota/rate limit reached. Please wait a moment and try again.');
-      err.statusCode = 429;
-      throw err;
-    }
-    if (!resp.ok) {
-      const err = new Error(`AI service returned HTTP ${resp.status}. Please try again shortly.`);
-      err.statusCode = 502;
-      throw err;
-    }
-    const data = await resp.json();
-    rawJsonText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  } catch (err) {
+    if (err.statusCode) throw err;
+    return {
+      ...buildLocalCoachResponse(userText, category, styleMode, level, history),
+      ai_notice: 'AI service temporarily unreachable — using built-in coach for this turn.'
+    };
   }
 
   const cleaned = rawJsonText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
