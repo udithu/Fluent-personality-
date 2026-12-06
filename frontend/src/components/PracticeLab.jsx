@@ -198,13 +198,27 @@ export default function PracticeLab({
   const [writingText, setWritingText] = useState(WRITING_TEMPLATES[0].starter);
   const [writeStatus, setWriteStatus] = useState('');
 
-  // Vocab state (search + 10 items per page)
+  // Vocab state (alphabetical A-Z sorting + letter filter + search + 10 items per page)
   const [flipped, setFlipped] = useState({});
   const [vocabSearch, setVocabSearch] = useState('');
+  const [vocabLetter, setVocabLetter] = useState('All');
   const [vocabPage, setVocabPage] = useState(1);
   const VOCAB_PER_PAGE = 10;
+  const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
-  const filteredVocab = activeVocabList.filter((v) => {
+  const sortedVocabList = [...activeVocabList].sort((a, b) =>
+    String(a.word || '').trim().localeCompare(String(b.word || '').trim(), 'en', { sensitivity: 'base' })
+  );
+
+  const availableLetters = new Set(
+    sortedVocabList.map((v) => String(v.word || '').trim().charAt(0).toUpperCase()).filter(Boolean)
+  );
+
+  const filteredVocab = sortedVocabList.filter((v) => {
+    if (vocabLetter !== 'All') {
+      const firstChar = String(v.word || '').trim().charAt(0).toUpperCase();
+      if (firstChar !== vocabLetter) return false;
+    }
     const q = vocabSearch.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -732,9 +746,60 @@ export default function PracticeLab({
               />
             </div>
 
+            {/* A–Z Alphabet Filter Bar */}
+            <div
+              role="group"
+              aria-label="Filter vocabulary alphabetically"
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 6,
+                marginBottom: 18
+              }}
+            >
+              <button
+                type="button"
+                className={`filter-pill ${vocabLetter === 'All' ? 'active' : ''}`}
+                style={{ padding: '4px 11px', fontSize: '0.78rem' }}
+                onClick={() => {
+                  setVocabLetter('All');
+                  setVocabPage(1);
+                }}
+              >
+                All ({sortedVocabList.length})
+              </button>
+              {ALPHABET.map((letter) => {
+                const hasWords = availableLetters.has(letter);
+                const isActive = vocabLetter === letter;
+                return (
+                  <button
+                    key={letter}
+                    type="button"
+                    disabled={!hasWords}
+                    className={`filter-pill ${isActive ? 'active' : ''}`}
+                    style={{
+                      padding: '4px 9px',
+                      minWidth: 32,
+                      fontSize: '0.78rem',
+                      opacity: hasWords ? 1 : 0.35,
+                      cursor: hasWords ? 'pointer' : 'not-allowed'
+                    }}
+                    onClick={() => {
+                      setVocabLetter(letter);
+                      setVocabPage(1);
+                    }}
+                  >
+                    {letter}
+                  </button>
+                );
+              })}
+            </div>
+
             {paginatedVocab.length === 0 ? (
               <div className="card" style={{ textAlign: 'center', color: 'var(--slate)' }}>
-                No vocabulary words match “{vocabSearch}”.
+                No vocabulary words match {vocabLetter !== 'All' ? `letter "${vocabLetter}"` : ''}
+                {vocabLetter !== 'All' && vocabSearch ? ' and ' : ''}
+                {vocabSearch ? `“${vocabSearch}”` : ''}.
               </div>
             ) : (
               <div className="vocab-grid">

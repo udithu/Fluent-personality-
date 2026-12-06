@@ -6,7 +6,7 @@ const router = express.Router();
 
 router.get('/', async (req, res) => {
   try {
-    const words = await queryAll('SELECT * FROM vocabulary ORDER BY id ASC');
+    const words = await queryAll('SELECT * FROM vocabulary ORDER BY LOWER(word) ASC, id ASC');
     res.json({ words });
   } catch (err) {
     console.error('Get vocabulary error:', err);
