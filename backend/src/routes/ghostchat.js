@@ -1,4 +1,5 @@
 import express from 'express';
+import crypto from 'crypto';
 import { queryAll, queryOne, runSql } from '../db.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
 
@@ -9,7 +10,13 @@ const MAX_MESSAGES = 50;
 const DM_TTL_MS = 3600 * 1000; // 1 hour
 const liveMessages = [];
 const privateMessages = [];
-const activeUsers = new Map(); // guestId -> { guestId, lastSeen }
+const activeUsers = new Map(); // lowerGuestId -> { guestId, sessionToken, lastSeen }
+
+function toPublicMessage(m) {
+  if (!m) return m;
+  const { senderSessionToken, ...pub } = m;
+  return pub;
+}
 
 function pruneExpiredDms() {
   const now = Date.now();
@@ -220,14 +227,14 @@ router.post('/join', async (req, res) => {
       });
     }
 
-    const { guestId, humanVerified } = req.body || {};
+    const { guestId, humanVerified, sessionToken: incomingToken = '' } = req.body || {};
     const cleanGuest = String(guestId || '')
       .trim()
       .replace(/[^a-zA-Z0-9_.-]/g, '')
       .slice(0, 24);
 
     if (!cleanGuest || cleanGuest.length < 2) {
-      return res.status(400).json({ error: 'Please enter a Guest ID (at least 2 characters).' });
+      return res.status(400).json({ error: 'Please enter a username (at least 2 characters).' });
     }
     if (!humanVerified) {
       return res.status(400).json({ error: 'Please complete the "You are not a robot" verification first.' });
@@ -244,12 +251,33 @@ router.post('/join', async (req, res) => {
       });
     }
 
-    activeUsers.set(cleanGuest, { guestId: cleanGuest, lastSeen: Date.now() });
-    res.json({ ok: true, guestId: cleanGuest });
+    pruneActiveUsers();
+    const key = cleanGuest.toLowerCase();
+    const existing = activeUsers.get(key);
+    if (existing && (!incomingToken || existing.sessionToken !== incomingToken)) {
+      return res.status(409).json({
+        code: 'DUPLICATE_USERNAME',
+        error: `Username "${existing.guestId}" is already in the room. Please choose a different name.`
+      });
+    }
+
+    const sessionToken = existing?.sessionToken || crypto.randomBytes(16).toString('hex');
+    activeUsers.set(key, { guestId: cleanGuest, sessionToken, lastSeen: Date.now() });
+    res.json({ ok: true, guestId: cleanGuest, sessionToken });
   } catch (err) {
     console.error('GhostChat join error:', err);
     res.status(500).json({ error: 'Failed to join chat room.' });
   }
+});
+
+router.post('/leave', (req, res) => {
+  const { guestId = '', sessionToken = '' } = req.body || {};
+  const key = String(guestId || '').trim().toLowerCase();
+  const existing = activeUsers.get(key);
+  if (existing && (!sessionToken || existing.sessionToken === sessionToken)) {
+    activeUsers.delete(key);
+  }
+  res.json({ ok: true });
 });
 
 router.get('/messages', async (req, res) => {
@@ -264,24 +292,34 @@ router.get('/messages', async (req, res) => {
       });
     }
 
-    const guestId = String(req.query.guestId || '').trim();
-    if (guestId) {
-      activeUsers.set(guestId, { guestId, lastSeen: Date.now() });
-    }
     pruneActiveUsers();
     pruneExpiredDms();
+
+    const guestId = String(req.query.guestId || '').trim();
+    const sessionToken = String(req.query.sessionToken || '').trim();
+    if (guestId) {
+      const key = guestId.toLowerCase();
+      const existing = activeUsers.get(key);
+      if (existing) {
+        if (!sessionToken || existing.sessionToken === sessionToken) {
+          existing.lastSeen = Date.now();
+        }
+      } else if (sessionToken) {
+        activeUsers.set(key, { guestId, sessionToken, lastSeen: Date.now() });
+      }
+    }
 
     // Public room messages + non-expired private 1-on-1 DMs involving this guestId
     const userDms = guestId
       ? privateMessages.filter((m) => m.senderId === guestId || m.recipientId === guestId)
       : [];
-    const visible = [...liveMessages, ...userDms].sort(
-      (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-    );
+    const visible = [...liveMessages, ...userDms]
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+      .map(toPublicMessage);
 
     res.json({
       messages: visible,
-      activeUsers: Array.from(activeUsers.keys())
+      activeUsers: Array.from(activeUsers.values()).map((u) => u.guestId)
     });
   } catch (err) {
     console.error('GhostChat get messages error:', err);
@@ -302,10 +340,10 @@ router.post('/messages', async (req, res) => {
       });
     }
 
-    const { senderId, text = '', imageData = '', audioData = '', recipientId = null } = req.body || {};
+    const { senderId, sessionToken = '', text = '', imageData = '', audioData = '', recipientId = null } = req.body || {};
     const cleanSender = String(senderId || '').trim();
     if (!cleanSender) {
-      return res.status(400).json({ error: 'Guest ID is required.' });
+      return res.status(400).json({ error: 'Username is required.' });
     }
     if (!String(text).trim() && !imageData && !audioData) {
       return res.status(400).json({ error: 'Please enter a message, photo, or voice note.' });
@@ -322,7 +360,19 @@ router.post('/messages', async (req, res) => {
       });
     }
 
+    pruneActiveUsers();
     pruneExpiredDms();
+
+    const senderKey = cleanSender.toLowerCase();
+    const activeSender = activeUsers.get(senderKey);
+    if (activeSender && sessionToken && activeSender.sessionToken !== sessionToken) {
+      return res.status(409).json({
+        code: 'DUPLICATE_USERNAME',
+        error: 'This username belongs to another active session. Please rejoin with a different name.'
+      });
+    }
+    const effectiveToken = activeSender?.sessionToken || sessionToken || crypto.randomBytes(16).toString('hex');
+    activeUsers.set(senderKey, { guestId: cleanSender, sessionToken: effectiveToken, lastSeen: Date.now() });
 
     const cleanRecipient = recipientId ? String(recipientId).trim() : null;
     const cleanText = String(text || '').trim().slice(0, 1000);
@@ -330,6 +380,7 @@ router.post('/messages', async (req, res) => {
     const msg = {
       id: `${nowMs}-${Math.random().toString(36).slice(2, 8)}`,
       senderId: cleanSender,
+      senderSessionToken: effectiveToken,
       recipientId: cleanRecipient,
       text: cleanText,
       correctedText: quickGrammarFix(cleanText),
@@ -354,11 +405,50 @@ router.post('/messages', async (req, res) => {
       enrichMessageCorrectionAsync(msg);
     }
 
-    activeUsers.set(cleanSender, { guestId: cleanSender, lastSeen: Date.now() });
-    res.status(201).json({ message: msg });
+    res.status(201).json({ message: toPublicMessage(msg) });
   } catch (err) {
     console.error('GhostChat post message error:', err);
     res.status(500).json({ error: 'Failed to send message.' });
+  }
+});
+
+// Delete a message (photo / voice / text) for EVERYONE in the room — strictly verified by sender + sessionToken
+router.delete('/messages/:id', (req, res) => {
+  try {
+    const id = String(req.params.id || '').trim();
+    const senderId = String(req.body?.senderId || req.query?.senderId || '').trim();
+    const sessionToken = String(req.body?.sessionToken || req.query?.sessionToken || '').trim();
+    if (!id || !senderId) {
+      return res.status(400).json({ error: 'Message ID and username are required.' });
+    }
+
+    const tryRemove = (arr) => {
+      const idx = arr.findIndex((m) => m.id === id);
+      if (idx === -1) return { found: false };
+      const target = arr[idx];
+      if (target.senderId.toLowerCase() !== senderId.toLowerCase()) {
+        return { found: true, forbidden: true };
+      }
+      if (target.senderSessionToken && sessionToken && target.senderSessionToken !== sessionToken) {
+        return { found: true, forbidden: true };
+      }
+      arr.splice(idx, 1);
+      return { found: true, deleted: true };
+    };
+
+    let resCheck = tryRemove(liveMessages);
+    if (!resCheck.found) resCheck = tryRemove(privateMessages);
+
+    if (!resCheck.found) {
+      return res.status(404).json({ error: 'Message not found or already deleted.' });
+    }
+    if (resCheck.forbidden) {
+      return res.status(403).json({ error: 'You can only delete your own messages.' });
+    }
+    res.json({ deleted: true, id });
+  } catch (err) {
+    console.error('GhostChat delete message error:', err);
+    res.status(500).json({ error: 'Failed to delete message.' });
   }
 });
 

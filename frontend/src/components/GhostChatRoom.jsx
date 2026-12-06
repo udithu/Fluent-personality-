@@ -15,12 +15,14 @@ import {
   ShieldCheck,
   Smile,
   Square,
+  Trash2,
   Users,
   X
 } from 'lucide-react';
 import { api } from '../api';
 
 const GUEST_STORAGE_KEY = 'fp_ghostchat_guest_id';
+const SESSION_TOKEN_KEY = 'fp_ghostchat_session_token';
 const DM_TTL_MS = 3600 * 1000; // 1 hour auto-expiry for private DMs
 const QUICK_EMOJIS = ['😊', '👍', '🔥', '👏', '🎉', '❤️', '😂', '🙌', '💡', '✨'];
 
@@ -68,6 +70,7 @@ function getLiveDraftSuggestion(rawText) {
 export default function GhostChatRoom({ onNavigate }) {
   const [guestInput, setGuestInput] = useState('');
   const [guestId, setGuestId] = useState(() => localStorage.getItem(GUEST_STORAGE_KEY) || '');
+  const [sessionToken, setSessionToken] = useState(() => localStorage.getItem(SESSION_TOKEN_KEY) || '');
   const [robotChecked, setRobotChecked] = useState(false);
   const [challengeNums] = useState(() => {
     const a = Math.floor(2 + Math.random() * 6);
@@ -133,22 +136,23 @@ export default function GhostChatRoom({ onNavigate }) {
   const fetchMessages = useCallback(async () => {
     if (!guestId) return;
     try {
-      const res = await api.getGhostChatMessages(guestId);
+      const res = await api.getGhostChatMessages(guestId, sessionToken);
       const raw = Array.isArray(res.messages) ? res.messages : [];
       const nowMs = Date.now();
       const publicMsgs = raw.filter((m) => !m.recipientId).slice(-50);
       const activeDms = raw.filter((m) => m.recipientId && isDmActive(m, nowMs));
       setMessages([...publicMsgs, ...activeDms]);
       if (Array.isArray(res.activeUsers)) setActiveUsers(res.activeUsers);
-      if (Array.isArray(res.activeAds)) setActiveAds(res.activeAds);
     } catch (err) {
       if (/blocked|ban/i.test(err.message)) {
         setBanInfo({ reason: err.message });
         localStorage.removeItem(GUEST_STORAGE_KEY);
+        localStorage.removeItem(SESSION_TOKEN_KEY);
         setGuestId('');
+        setSessionToken('');
       }
     }
-  }, [guestId]);
+  }, [guestId, sessionToken]);
 
   useEffect(() => {
     checkStatus();
@@ -205,9 +209,14 @@ export default function GhostChatRoom({ onNavigate }) {
     try {
       const res = await api.joinGhostChat({
         guestId: guestInput,
-        humanVerified: true
+        humanVerified: true,
+        sessionToken
       });
       localStorage.setItem(GUEST_STORAGE_KEY, res.guestId);
+      if (res.sessionToken) {
+        localStorage.setItem(SESSION_TOKEN_KEY, res.sessionToken);
+        setSessionToken(res.sessionToken);
+      }
       setGuestId(res.guestId);
       setGuestInput('');
     } catch (err) {
@@ -219,11 +228,26 @@ export default function GhostChatRoom({ onNavigate }) {
   };
 
   const handleLogoutChat = () => {
+    if (guestId) {
+      api.leaveGhostChat({ guestId, sessionToken }).catch(() => {});
+    }
     localStorage.removeItem(GUEST_STORAGE_KEY);
+    localStorage.removeItem(SESSION_TOKEN_KEY);
     setGuestId('');
+    setSessionToken('');
     setMessages([]);
     setPrivatePeer(null);
     setSelectedUser(null);
+  };
+
+  const handleDeleteForEveryone = async (msgId) => {
+    if (!msgId || !guestId) return;
+    try {
+      await api.deleteGhostChatMessage(msgId, { senderId: guestId, sessionToken });
+      setMessages((prev) => prev.filter((m) => m.id !== msgId));
+    } catch (err) {
+      setSendError(err.message || 'Could not delete message.');
+    }
   };
 
   const handleImagePick = (e) => {
@@ -277,6 +301,7 @@ export default function GhostChatRoom({ onNavigate }) {
     try {
       await api.sendGhostChatMessage({
         senderId: guestId,
+        sessionToken,
         recipientId: privatePeer || null,
         text,
         imageData,
@@ -525,7 +550,7 @@ export default function GhostChatRoom({ onNavigate }) {
               <div style={{ minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                   <h2 style={{ margin: 0, fontSize: '1rem', color: '#FFFFFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {privatePeer ? `DM: @${privatePeer}` : 'English Room'}
+                    {privatePeer ? `DM: ${privatePeer}` : 'English Room'}
                   </h2>
                   <span className="badge badge-emerald" style={{ fontSize: '0.7rem', padding: '2px 7px' }}>
                     <Users size={11} /> {activeUsers.length || 1}
@@ -537,7 +562,7 @@ export default function GhostChatRoom({ onNavigate }) {
                   )}
                 </div>
                 <div style={{ fontSize: '0.72rem', color: '#CBD5E1', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  @{guestId} • Tap ID to @mention/DM
+                  {guestId} • Tap any name to Mention or DM
                 </div>
               </div>
             </div>
@@ -661,7 +686,7 @@ export default function GhostChatRoom({ onNavigate }) {
                       borderColor: unread > 0 ? 'var(--rose)' : undefined
                     }}
                   >
-                    <MessageCircle size={12} /> @{peer}
+                    <MessageCircle size={12} /> {peer}
                     {unread > 0 && (
                       <span
                         style={{
@@ -703,7 +728,7 @@ export default function GhostChatRoom({ onNavigate }) {
               }}
             >
               <span style={{ fontSize: '0.86rem', fontWeight: 700 }}>
-                Selected Learner: <strong>@{selectedUser}</strong>
+                Selected: <strong>{selectedUser}</strong>
               </span>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button
@@ -753,7 +778,7 @@ export default function GhostChatRoom({ onNavigate }) {
                   <MessageCircle size={32} style={{ marginBottom: 8, opacity: 0.6 }} />
                   <p style={{ margin: 0 }}>
                     {privatePeer
-                      ? `Start a private English practice chat with @${privatePeer}.`
+                      ? `Start a private English practice chat with ${privatePeer}.`
                       : 'No messages in the stream yet. Say hello in English to kick off the conversation!'}
                   </p>
                 </div>
@@ -773,45 +798,71 @@ export default function GhostChatRoom({ onNavigate }) {
                         border: isMe ? '1px solid #1E3A5F' : '1px solid var(--border)'
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, fontSize: '0.78rem' }}>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedUser(m.senderId)}
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            padding: '2px 4px 2px 0',
-                            cursor: 'pointer',
-                            touchAction: 'manipulation',
-                            fontWeight: 800,
-                            color: isMe ? '#FCD34D' : 'var(--amber-hover)'
-                          }}
-                          title="Click to @mention or start 1-on-1 private chat"
-                        >
-                          @{m.senderId}
-                        </button>
-                        {!isMe && !privatePeer && (
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 4, fontSize: '0.78rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           <button
                             type="button"
-                            onClick={() => openPrivateDm(m.senderId)}
+                            onClick={() => setSelectedUser(m.senderId)}
                             style={{
-                              background: 'rgba(245, 158, 11, 0.16)',
-                              color: 'var(--amber-hover)',
-                              border: '1px solid rgba(245, 158, 11, 0.35)',
-                              borderRadius: 6,
-                              padding: '1px 6px',
-                              fontSize: '0.7rem',
-                              fontWeight: 700,
-                              cursor: 'pointer'
+                              background: 'none',
+                              border: 'none',
+                              padding: '2px 4px 2px 0',
+                              cursor: 'pointer',
+                              touchAction: 'manipulation',
+                              fontWeight: 800,
+                              color: isMe ? '#FCD34D' : 'var(--amber-hover)'
                             }}
-                            title={`Send 1-on-1 private DM to @${m.senderId}`}
+                            title="Click to Mention or start 1-on-1 private DM"
                           >
-                            DM
+                            {m.senderId}
+                          </button>
+                          {!isMe && !privatePeer && (
+                            <button
+                              type="button"
+                              onClick={() => openPrivateDm(m.senderId)}
+                              style={{
+                                background: 'rgba(245, 158, 11, 0.16)',
+                                color: 'var(--amber-hover)',
+                                border: '1px solid rgba(245, 158, 11, 0.35)',
+                                borderRadius: 6,
+                                padding: '1px 6px',
+                                fontSize: '0.7rem',
+                                fontWeight: 700,
+                                cursor: 'pointer'
+                              }}
+                              title={`Send 1-on-1 private DM to ${m.senderId}`}
+                            >
+                              DM
+                            </button>
+                          )}
+                          <span style={{ opacity: 0.7 }}>
+                            {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        </div>
+                        {isMe && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteForEveryone(m.id)}
+                            title="Delete for Everyone"
+                            aria-label="Delete for Everyone"
+                            style={{
+                              background: 'rgba(239, 68, 68, 0.16)',
+                              color: '#FCA5A5',
+                              border: '1px solid rgba(239, 68, 68, 0.35)',
+                              borderRadius: 6,
+                              padding: '2px 6px',
+                              fontSize: '0.68rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 4
+                            }}
+                          >
+                            <Trash2 size={11} />
+                            {m.imageData ? <span>Delete for Everyone</span> : null}
                           </button>
                         )}
-                        <span style={{ opacity: 0.7 }}>
-                          {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </span>
                       </div>
                       {m.text && <div style={{ whiteSpace: 'pre-wrap', fontSize: '0.93rem', lineHeight: 1.45 }}>{m.text}</div>}
                       {m.correctedText && (
@@ -879,6 +930,52 @@ export default function GhostChatRoom({ onNavigate }) {
               gap: 6
             }}
           >
+            {/* Live @mention keyboard autocomplete bar */}
+            {(() => {
+              const mentionMatch = text.match(/(?:^|\s)@([a-zA-Z0-9_.-]*)$/);
+              if (!mentionMatch) return null;
+              const q = mentionMatch[1].toLowerCase();
+              const matches = activeUsers
+                .filter((u) => u && u !== guestId && u.toLowerCase().includes(q))
+                .slice(0, 6);
+              if (matches.length === 0) return null;
+              return (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    flexWrap: 'wrap',
+                    padding: '5px 8px',
+                    borderRadius: 10,
+                    background: 'var(--white)',
+                    border: '1px solid var(--border)'
+                  }}
+                >
+                  <span style={{ fontSize: '0.72rem', color: 'var(--slate)', fontWeight: 700 }}>Mention:</span>
+                  {matches.map((u) => (
+                    <button
+                      key={u}
+                      type="button"
+                      onClick={() => setText((prev) => prev.replace(/@([a-zA-Z0-9_.-]*)$/, `@${u} `))}
+                      style={{
+                        border: '1px solid rgba(245, 158, 11, 0.45)',
+                        background: 'rgba(245, 158, 11, 0.12)',
+                        color: 'var(--navy)',
+                        borderRadius: 999,
+                        padding: '2px 9px',
+                        fontSize: '0.76rem',
+                        fontWeight: 700,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {u}
+                    </button>
+                  ))}
+                </div>
+              );
+            })()}
+
             {(() => {
               const liveSuggestion = getLiveDraftSuggestion(text);
               if (!liveSuggestion) return null;

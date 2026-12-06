@@ -158,10 +158,18 @@ export const api = {
 
   getGhostChatStatus: () => request('/ghostchat/status'),
   joinGhostChat: (payload) => request('/ghostchat/join', { method: 'POST', body: JSON.stringify(payload) }),
-  getGhostChatMessages: (guestId) =>
-    request(`/ghostchat/messages${guestId ? `?guestId=${encodeURIComponent(guestId)}` : ''}`),
+  leaveGhostChat: (payload) => request('/ghostchat/leave', { method: 'POST', body: JSON.stringify(payload) }),
+  getGhostChatMessages: (guestId, sessionToken = '') => {
+    const qs = new URLSearchParams();
+    if (guestId) qs.set('guestId', guestId);
+    if (sessionToken) qs.set('sessionToken', sessionToken);
+    const q = qs.toString();
+    return request(`/ghostchat/messages${q ? `?${q}` : ''}`);
+  },
   sendGhostChatMessage: (payload) =>
     request('/ghostchat/messages', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteGhostChatMessage: (id, payload) =>
+    request(`/ghostchat/messages/${encodeURIComponent(id)}`, { method: 'DELETE', body: JSON.stringify(payload) }),
   getGhostChatAds: () => request('/ghostchat/ads'),
   addGhostChatAd: (payload) => request('/admin/ghostchat/ads', { method: 'POST', body: JSON.stringify(payload) }),
   updateGhostChatAd: (id, payload) => request(`/admin/ghostchat/ads/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
