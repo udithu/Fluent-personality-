@@ -425,7 +425,7 @@ async function generateAiCoachReply({ userText, category, styleMode, level, hist
   // Auto-detect provider from key prefix so Admin can't hit a mismatch error
   const effectiveProvider = /^sk-/i.test(apiKey)
     ? 'openai'
-    : /^AIza/i.test(apiKey)
+    : /^AIza|^AQ\./i.test(apiKey)
     ? 'gemini'
     : settings.ai_provider;
 
@@ -494,7 +494,11 @@ async function generateAiCoachReply({ userText, category, styleMode, level, hist
     const data = await resp.json();
     rawJsonText = data?.choices?.[0]?.message?.content || '';
   } else {
-    const model = settings.ai_model || 'gemini-2.0-flash';
+    const rawModel = String(settings.ai_model || '').trim();
+    const model =
+      !rawModel || /^gemini-(1\.5|2\.0|2\.5)-flash$/i.test(rawModel)
+        ? 'gemini-3.8-flash'
+        : rawModel;
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const resp = await fetch(url, {
       method: 'POST',

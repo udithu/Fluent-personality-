@@ -13,7 +13,7 @@ export default function AdminSpeakingPartnerTab({ notify, onRefreshAll }) {
     free_trial_limit: 5,
     unlock_price: 199,
     ai_provider: 'gemini',
-    ai_model: 'gemini-2.0-flash',
+    ai_model: 'gemini-3.8-flash',
     ai_api_key: '',
     tts_api_key: ''
   });
@@ -200,7 +200,7 @@ export default function AdminSpeakingPartnerTab({ notify, onRefreshAll }) {
                   setForm((f) => ({
                     ...f,
                     ai_provider: e.target.value,
-                    ai_model: e.target.value === 'openai' ? 'gpt-4o-mini' : 'gemini-2.0-flash'
+                    ai_model: e.target.value === 'openai' ? 'gpt-4o-mini' : 'gemini-3.8-flash'
                   }))
                 }
               >
