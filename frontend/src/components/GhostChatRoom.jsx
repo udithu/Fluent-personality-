@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
+  ArrowLeft,
   AtSign,
   Ban,
   CheckCircle2,
   Clock,
-  ExternalLink,
   Image as ImageIcon,
   LogOut,
   MessageCircle,
@@ -359,14 +359,24 @@ export default function GhostChatRoom({ onNavigate }) {
 
   if (!guestId) {
     return (
-      <section className="section">
-        <div className="container" style={{ maxWidth: 560 }}>
-          <div className="card">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
-              <span className="badge badge-amber">
-                <MessageCircle size={13} /> English Room
-              </span>
-              <span className="badge badge-emerald">No Password Needed</span>
+      <section className="section" style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', padding: '20px 14px' }}>
+        <div className="container" style={{ maxWidth: 540, width: '100%', padding: 0 }}>
+          <div className="card" style={{ padding: 'clamp(18px, 4vw, 28px)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span className="badge badge-amber">
+                  <MessageCircle size={13} /> English Room
+                </span>
+                <span className="badge badge-emerald">No Password Needed</span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => onNavigate('/')}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+              >
+                <ArrowLeft size={14} /> Back
+              </button>
             </div>
             <h1 style={{ margin: '0 0 8px', fontSize: '1.7rem' }}>Join English Room</h1>
             <p style={{ color: 'var(--slate)', fontSize: '0.92rem', marginBottom: 20 }}>
@@ -445,136 +455,123 @@ export default function GhostChatRoom({ onNavigate }) {
   return (
     <section
       style={{
+        position: 'fixed',
+        inset: 0,
         height: '100dvh',
-        minHeight: 440,
+        width: '100%',
         display: 'flex',
         flexDirection: 'column',
-        padding: '10px 0 calc(10px + env(safe-area-inset-bottom))',
-        overflow: 'hidden'
+        background: 'var(--white)',
+        overflow: 'hidden',
+        zIndex: 100
       }}
     >
       <div
-        className="container"
         style={{
-          maxWidth: 980,
           flex: 1,
           minHeight: 0,
+          width: '100%',
           display: 'flex',
           flexDirection: 'column',
-          gap: 8
+          overflow: 'hidden'
         }}
       >
-        {/* Compact Horizontal Banner-Style Ad Strip */}
-        {activeAds.length > 0 && (
-          <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {activeAds.slice(0, 1).map((ad) => (
-              <div
-                key={ad.id}
-                style={{
-                  padding: '8px 14px',
-                  borderRadius: 12,
-                  background: 'linear-gradient(90deg, #0B2545 0%, #13315C 100%)',
-                  color: '#FFFFFF',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  gap: 8,
-                  border: '1px solid rgba(245, 158, 11, 0.55)'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0, flex: '1 1 200px' }}>
-                  <span className="badge badge-amber" style={{ fontSize: '0.7rem', padding: '2px 8px' }}>
-                    {ad.badge_text || 'Sponsored'}
-                  </span>
-                  <strong style={{ color: '#FFFFFF', fontSize: '0.86rem' }}>{ad.title}</strong>
-                  {ad.subtitle && (
-                    <span style={{ fontSize: '0.78rem', color: '#CBD5E1' }}>{ad.subtitle}</span>
-                  )}
-                </div>
-                {ad.cta_text && (
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    style={{ padding: '4px 10px', fontSize: '0.76rem', flexShrink: 0 }}
-                    onClick={() => {
-                      if (/^https?:\/\//i.test(ad.cta_link)) {
-                        window.open(ad.cta_link, '_blank', 'noopener,noreferrer');
-                      } else {
-                        onNavigate(ad.cta_link || '/courses');
-                      }
-                    }}
-                  >
-                    <span>{ad.cta_text}</span>
-                    <ExternalLink size={12} />
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-
         <div
-          className="card"
           style={{
             padding: 0,
             overflow: 'hidden',
             flex: 1,
             minHeight: 0,
             display: 'flex',
-            flexDirection: 'column'
+            flexDirection: 'column',
+            background: 'var(--white)'
           }}
         >
-          {/* Room Header */}
+          {/* Full-Screen Top Header with Back Button */}
           <div
             style={{
               flexShrink: 0,
-              padding: '10px 14px',
-              borderBottom: '1px solid var(--border)',
+              padding: '10px 12px',
+              borderBottom: '2px solid #F59E0B',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              flexWrap: 'wrap',
               gap: 8,
-              background: 'var(--cream)'
+              background: '#0B2545',
+              color: '#FFFFFF'
             }}
           >
-            <div style={{ minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <h2 style={{ margin: 0, fontSize: '1.1rem' }}>
-                  {privatePeer ? `Private DM: @${privatePeer}` : 'English Room'}
-                </h2>
-                <span className="badge badge-emerald" style={{ fontSize: '0.74rem' }}>
-                  <Users size={12} /> {activeUsers.length || 1} Online
-                </span>
-                {privatePeer && (
-                  <span className="badge badge-amber" style={{ fontSize: '0.72rem' }} title="Private DMs automatically expire after 1 hour">
-                    <Clock size={12} /> Auto-deletes in 1 hr
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+              <button
+                type="button"
+                onClick={() => onNavigate('/')}
+                aria-label="Back to Home"
+                title="Back to Home"
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 9,
+                  border: '1px solid rgba(255,255,255,0.25)',
+                  background: 'rgba(255,255,255,0.1)',
+                  color: '#FFFFFF',
+                  display: 'grid',
+                  placeItems: 'center',
+                  cursor: 'pointer',
+                  flexShrink: 0
+                }}
+              >
+                <ArrowLeft size={16} />
+              </button>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <h2 style={{ margin: 0, fontSize: '1rem', color: '#FFFFFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {privatePeer ? `DM: @${privatePeer}` : 'English Room'}
+                  </h2>
+                  <span className="badge badge-emerald" style={{ fontSize: '0.7rem', padding: '2px 7px' }}>
+                    <Users size={11} /> {activeUsers.length || 1}
                   </span>
-                )}
-              </div>
-              <div style={{ fontSize: '0.76rem', color: 'var(--slate)', marginTop: 2 }}>
-                @{guestId} • Tap any Guest ID to @mention or DM
+                  {privatePeer && (
+                    <span className="badge badge-amber" style={{ fontSize: '0.68rem', padding: '2px 7px' }} title="Private DMs automatically expire after 1 hour">
+                      <Clock size={11} /> 1 hr
+                    </span>
+                  )}
+                </div>
+                <div style={{ fontSize: '0.72rem', color: '#CBD5E1', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  @{guestId} • Tap ID to @mention/DM
+                </div>
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
               <button
                 type="button"
-                className={`btn btn-sm ${totalUnreadDms > 0 ? 'btn-primary' : showMessagesBox ? 'btn-navy' : 'btn-outline'}`}
                 onClick={() => setShowMessagesBox((v) => !v)}
-                style={{ touchAction: 'manipulation' }}
+                style={{
+                  height: 34,
+                  padding: '0 10px',
+                  borderRadius: 9,
+                  border: '1px solid rgba(255,255,255,0.25)',
+                  background: totalUnreadDms > 0 ? '#F59E0B' : showMessagesBox ? 'rgba(245,158,11,0.25)' : 'rgba(255,255,255,0.1)',
+                  color: totalUnreadDms > 0 ? '#0B2545' : '#FFFFFF',
+                  fontSize: '0.76rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                  touchAction: 'manipulation'
+                }}
               >
                 <MessageCircle size={14} />
-                <span>Messages</span>
+                <span>DMs</span>
                 {totalUnreadDms > 0 && (
                   <span
                     style={{
                       background: 'var(--rose)',
                       color: '#fff',
                       borderRadius: 999,
-                      padding: '1px 6px',
-                      fontSize: '0.7rem',
+                      padding: '1px 5px',
+                      fontSize: '0.68rem',
                       fontWeight: 800
                     }}
                   >
@@ -583,12 +580,44 @@ export default function GhostChatRoom({ onNavigate }) {
                 )}
               </button>
               {privatePeer && (
-                <button type="button" className="btn btn-navy btn-sm" onClick={() => setPrivatePeer(null)}>
-                  Public Room
+                <button
+                  type="button"
+                  onClick={() => setPrivatePeer(null)}
+                  style={{
+                    height: 34,
+                    padding: '0 10px',
+                    borderRadius: 9,
+                    border: '1px solid rgba(245,158,11,0.55)',
+                    background: 'rgba(245,158,11,0.18)',
+                    color: '#FDE68A',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
+                  Room
                 </button>
               )}
-              <button type="button" className="btn btn-outline btn-sm" onClick={handleLogoutChat}>
-                <LogOut size={14} /> Leave
+              <button
+                type="button"
+                onClick={handleLogoutChat}
+                title="Leave Chat Room"
+                style={{
+                  height: 34,
+                  padding: '0 10px',
+                  borderRadius: 9,
+                  border: '1px solid rgba(255,255,255,0.22)',
+                  background: 'rgba(239,68,68,0.18)',
+                  color: '#FECACA',
+                  fontSize: '0.76rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4
+                }}
+              >
+                <LogOut size={13} />
               </button>
             </div>
           </div>
@@ -837,19 +866,63 @@ export default function GhostChatRoom({ onNavigate }) {
             )}
           </div>
 
-          {/* Composer */}
+          {/* Mobile-Friendly Composer with Live Suggestion Above Keyboard */}
           <form
             onSubmit={handleSend}
             style={{
               flexShrink: 0,
-              padding: '10px 14px',
+              padding: '8px 10px calc(10px + env(safe-area-inset-bottom))',
               borderTop: '1px solid var(--border)',
               background: 'var(--cream)',
               display: 'flex',
               flexDirection: 'column',
-              gap: 8
+              gap: 6
             }}
           >
+            {(() => {
+              const liveSuggestion = getLiveDraftSuggestion(text);
+              if (!liveSuggestion) return null;
+              return (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    padding: '5px 10px',
+                    borderRadius: 10,
+                    background: 'rgba(11, 37, 69, 0.06)',
+                    border: '1px dashed rgba(11, 37, 69, 0.16)',
+                    fontSize: '0.8rem',
+                    color: 'var(--navy)',
+                    opacity: 0.72
+                  }}
+                >
+                  <span style={{ fontStyle: 'italic', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    ✨ <strong>{liveSuggestion}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setText(liveSuggestion)}
+                    style={{
+                      border: '1px solid rgba(11, 37, 69, 0.25)',
+                      background: 'var(--white)',
+                      color: 'var(--navy)',
+                      borderRadius: 999,
+                      padding: '2px 10px',
+                      fontSize: '0.73rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                      touchAction: 'manipulation'
+                    }}
+                  >
+                    Use
+                  </button>
+                </div>
+              );
+            })()}
+
             {(imageData || audioData || sendError) && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 {imageData && (
@@ -868,7 +941,7 @@ export default function GhostChatRoom({ onNavigate }) {
                     </button>
                   </span>
                 )}
-                {sendError && <span style={{ color: 'var(--rose)', fontSize: '0.84rem', fontWeight: 700 }}>{sendError}</span>}
+                {sendError && <span style={{ color: 'var(--rose)', fontSize: '0.82rem', fontWeight: 700 }}>{sendError}</span>}
               </div>
             )}
 
@@ -905,7 +978,7 @@ export default function GhostChatRoom({ onNavigate }) {
               </div>
             )}
 
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'nowrap' }}>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -916,86 +989,66 @@ export default function GhostChatRoom({ onNavigate }) {
               <button
                 type="button"
                 className="btn btn-outline btn-sm"
+                style={{ padding: '8px', flexShrink: 0 }}
                 onClick={() => fileInputRef.current?.click()}
                 title="Attach photo"
+                aria-label="Attach photo"
               >
                 <ImageIcon size={16} />
               </button>
               <button
                 type="button"
                 className={`btn btn-sm ${showEmojiPicker ? 'btn-primary' : 'btn-outline'}`}
+                style={{ padding: '8px', flexShrink: 0 }}
                 onClick={() => setShowEmojiPicker((v) => !v)}
                 title="Insert emoji"
+                aria-label="Insert emoji"
               >
                 <Smile size={16} />
               </button>
               {!recording ? (
-                <button type="button" className="btn btn-outline btn-sm" onClick={startVoiceRecord} title="Record voice note">
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  style={{ padding: '8px', flexShrink: 0 }}
+                  onClick={startVoiceRecord}
+                  title="Record voice note"
+                  aria-label="Record voice note"
+                >
                   <Mic size={16} />
                 </button>
               ) : (
-                <button type="button" className="btn btn-sm" style={{ background: 'var(--rose)', color: '#fff' }} onClick={stopVoiceRecord}>
-                  <Square size={14} /> Stop
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  style={{ background: 'var(--rose)', color: '#fff', padding: '8px 10px', flexShrink: 0 }}
+                  onClick={stopVoiceRecord}
+                >
+                  <Square size={14} />
                 </button>
               )}
 
               <input
                 className="input"
-                style={{ flex: '1 1 200px' }}
+                style={{ flex: 1, minWidth: 0, fontSize: '16px', padding: '9px 12px' }}
                 placeholder={
                   privatePeer
-                    ? `Message @${privatePeer} privately...`
-                    : 'Type in English (use @GuestID to mention)...'
+                    ? `Message @${privatePeer}...`
+                    : 'Type in English...'
                 }
                 value={text}
                 onChange={(e) => setText(e.target.value)}
               />
-              <button type="submit" className="btn btn-primary" disabled={sending}>
-                <Send size={16} /> Send
+              <button
+                type="submit"
+                className="btn btn-primary btn-sm"
+                style={{ padding: '9px 13px', flexShrink: 0 }}
+                disabled={sending}
+                aria-label="Send message"
+              >
+                <Send size={16} />
               </button>
             </div>
-
-            {(() => {
-              const liveSuggestion = getLiveDraftSuggestion(text);
-              if (!liveSuggestion) return null;
-              return (
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 8,
-                    padding: '4px 10px',
-                    borderRadius: 8,
-                    background: 'rgba(11, 37, 69, 0.05)',
-                    fontSize: '0.79rem',
-                    color: 'var(--navy)',
-                    opacity: 0.72
-                  }}
-                >
-                  <span style={{ fontStyle: 'italic', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    ✨ Better English: <strong>{liveSuggestion}</strong>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setText(liveSuggestion)}
-                    style={{
-                      border: '1px solid rgba(11, 37, 69, 0.25)',
-                      background: 'var(--white)',
-                      color: 'var(--navy)',
-                      borderRadius: 999,
-                      padding: '2px 9px',
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      flexShrink: 0
-                    }}
-                  >
-                    Use
-                  </button>
-                </div>
-              );
-            })()}
           </form>
         </div>
       </div>

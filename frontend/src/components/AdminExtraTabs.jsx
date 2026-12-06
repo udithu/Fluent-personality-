@@ -89,8 +89,7 @@ export default function AdminExtraTabs({ tab, onRefreshAll, notify }) {
         const res = await api.getMaterials(1, 50);
         setMaterials(res.materials || []);
       } else if (tab === 'ghostchat') {
-        const [adRes, banRes] = await Promise.all([api.getGhostChatAds(), api.getGhostChatBans()]);
-        setAds(adRes.ads || []);
+        const banRes = await api.getGhostChatBans();
         setBans(banRes.bans || []);
       } else if (tab === 'bin') {
         const res = await api.getBinItems();
@@ -739,118 +738,30 @@ export default function AdminExtraTabs({ tab, onRefreshAll, notify }) {
 
   if (tab === 'ghostchat') {
     return (
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 24 }}>
-        <div className="card">
-          <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <MessageCircle size={18} color="var(--amber-hover)" />
-            {editingAdId ? 'Edit English Room Ad Banner' : 'Add English Room Ad Banner'}
-          </h3>
-          <form onSubmit={handleSaveAd} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div>
-              <label className="label">Ad Title</label>
-              <input className="input" required value={adTitle} onChange={(e) => setAdTitle(e.target.value)} />
-            </div>
-            <div>
-              <label className="label">Subtitle</label>
-              <input className="input" value={adSubtitle} onChange={(e) => setAdSubtitle(e.target.value)} />
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <div>
-                <label className="label">CTA Button Text</label>
-                <input className="input" value={adCtaText} onChange={(e) => setAdCtaText(e.target.value)} />
-              </div>
-              <div>
-                <label className="label">CTA Link</label>
-                <input className="input" value={adCtaLink} onChange={(e) => setAdCtaLink(e.target.value)} />
-              </div>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <div>
-                <label className="label">Badge Text</label>
-                <input className="input" value={adBadge} onChange={(e) => setAdBadge(e.target.value)} />
-              </div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 22, cursor: 'pointer' }}>
-                <input type="checkbox" checked={adActive} onChange={(e) => setAdActive(e.target.checked)} />
-                Active in Chat Room
-              </label>
-            </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button type="submit" className="btn btn-primary">
-                <Plus size={15} /> {editingAdId ? 'Update Ad' : 'Add Ad Banner'}
-              </button>
-              {editingAdId && (
-                <button type="button" className="btn btn-outline" onClick={() => setEditingAdId(null)}>
-                  Cancel
-                </button>
-              )}
-            </div>
-          </form>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div className="card">
-            <h3 style={{ marginTop: 0 }}>English Room Ad Banners ({ads.length})</h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {ads.map((ad) => (
-                <div key={ad.id} style={{ padding: 12, borderRadius: 10, border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
-                  <div>
-                    <span className={`badge ${ad.is_active ? 'badge-emerald' : 'badge-navy'}`} style={{ marginRight: 6 }}>
-                      {ad.is_active ? 'Active' : 'Paused'}
-                    </span>
-                    <strong>{ad.title}</strong>
-                    {ad.subtitle && <div style={{ fontSize: '0.82rem', color: 'var(--slate)', marginTop: 2 }}>{ad.subtitle}</div>}
-                  </div>
-                  <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                    <button type="button" className="btn btn-outline btn-sm" onClick={() => handleToggleAd(ad)}>
-                      {ad.is_active ? 'Pause' : 'Activate'}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      onClick={() => {
-                        setEditingAdId(ad.id);
-                        setAdTitle(ad.title);
-                        setAdSubtitle(ad.subtitle || '');
-                        setAdCtaText(ad.cta_text || 'Explore Courses');
-                        setAdCtaLink(ad.cta_link || '/courses');
-                        setAdBadge(ad.badge_text || 'Sponsored');
-                        setAdActive(Boolean(ad.is_active));
-                      }}
-                    >
-                      <Edit3 size={14} />
-                    </button>
-                    <button type="button" className="btn btn-outline btn-sm" onClick={() => handleDeleteAd(ad.id)}>
-                      <Trash2 size={14} color="var(--rose)" />
-                    </button>
-                  </div>
+      <div className="card">
+        <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Ban size={18} color="var(--rose)" /> English Room — Active 24h IP Bans ({bans.length})
+        </h3>
+        <p style={{ marginTop: 0, fontSize: '0.86rem', color: 'var(--slate)' }}>
+          Ad banners have been removed so English Room stays 100% full-screen and distraction-free. Manage active safety bans below.
+        </p>
+        {bans.length === 0 ? (
+          <div style={{ color: 'var(--slate)', fontSize: '0.88rem' }}>No active IP bans.</div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {bans.map((b) => (
+              <div key={b.id} style={{ padding: 10, borderRadius: 10, border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <div>
+                  <strong>{b.ip}</strong>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--slate)' }}>{b.reason}</div>
                 </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="card">
-            <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Ban size={18} color="var(--rose)" /> Active 24h IP Bans ({bans.length})
-            </h3>
-            {bans.length === 0 ? (
-              <div style={{ color: 'var(--slate)', fontSize: '0.88rem' }}>No active IP bans.</div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {bans.map((b) => (
-                  <div key={b.id} style={{ padding: 10, borderRadius: 10, border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <div>
-                      <strong>{b.ip}</strong>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--slate)' }}>{b.reason}</div>
-                    </div>
-                    <button type="button" className="btn btn-outline btn-sm" onClick={() => handleUnban(b.id)}>
-                      Unban
-                    </button>
-                  </div>
-                ))}
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => handleUnban(b.id)}>
+                  Unban
+                </button>
               </div>
-            )}
+            ))}
           </div>
-        </div>
+        )}
       </div>
     );
   }

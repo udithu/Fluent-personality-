@@ -195,13 +195,11 @@ router.get('/status', async (req, res) => {
   try {
     const ip = getClientIp(req);
     const ban = await getActiveIpBan(ip);
-    const ads = await queryAll('SELECT * FROM ghostchat_ads WHERE is_active = 1 ORDER BY id DESC');
     pruneActiveUsers();
     res.json({
       banned: Boolean(ban),
       expiresAt: ban?.expires_at || null,
       reason: ban?.reason || '',
-      activeAds: ads,
       onlineCount: Math.max(1, activeUsers.size)
     });
   } catch (err) {
@@ -281,11 +279,9 @@ router.get('/messages', async (req, res) => {
       (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
     );
 
-    const ads = await queryAll('SELECT * FROM ghostchat_ads WHERE is_active = 1 ORDER BY id DESC');
     res.json({
       messages: visible,
-      activeUsers: Array.from(activeUsers.keys()),
-      activeAds: ads
+      activeUsers: Array.from(activeUsers.keys())
     });
   } catch (err) {
     console.error('GhostChat get messages error:', err);
@@ -363,70 +359,6 @@ router.post('/messages', async (req, res) => {
   } catch (err) {
     console.error('GhostChat post message error:', err);
     res.status(500).json({ error: 'Failed to send message.' });
-  }
-});
-
-// Admin Ad Banners CRUD
-router.get('/ads', async (req, res) => {
-  try {
-    const ads = await queryAll('SELECT * FROM ghostchat_ads ORDER BY id DESC');
-    res.json({ ads });
-  } catch (err) {
-    res.status(500).json({ error: 'Failed to load chat ads.' });
-  }
-});
-
-router.post('/ads', requireAuth, requireAdmin, async (req, res) => {
-  try {
-    const { title, subtitle = '', cta_text = 'Explore Courses', cta_link = '/courses', badge_text = 'Sponsored', is_active = true } = req.body || {};
-    if (!title || !String(title).trim()) {
-      return res.status(400).json({ error: 'Ad title is required.' });
-    }
-    const { lastInsertRowid } = await runSql(
-      `INSERT INTO ghostchat_ads (title, subtitle, cta_text, cta_link, badge_text, is_active)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [String(title).trim(), String(subtitle).trim(), String(cta_text).trim(), String(cta_link).trim(), String(badge_text).trim(), is_active ? 1 : 0]
-    );
-    const created = await queryOne('SELECT * FROM ghostchat_ads WHERE id = ?', [lastInsertRowid]);
-    res.status(201).json({ ad: created });
-  } catch (err) {
-    res.status(500).json({ error: 'Failed to create chat ad.' });
-  }
-});
-
-router.put('/ads/:id', requireAuth, requireAdmin, async (req, res) => {
-  try {
-    const id = Number(req.params.id);
-    const existing = await queryOne('SELECT * FROM ghostchat_ads WHERE id = ?', [id]);
-    if (!existing) return res.status(404).json({ error: 'Ad not found.' });
-
-    const { title, subtitle, cta_text, cta_link, badge_text, is_active } = req.body || {};
-    await runSql(
-      `UPDATE ghostchat_ads SET title = ?, subtitle = ?, cta_text = ?, cta_link = ?, badge_text = ?, is_active = ? WHERE id = ?`,
-      [
-        title !== undefined ? String(title).trim() : existing.title,
-        subtitle !== undefined ? String(subtitle).trim() : existing.subtitle,
-        cta_text !== undefined ? String(cta_text).trim() : existing.cta_text,
-        cta_link !== undefined ? String(cta_link).trim() : existing.cta_link,
-        badge_text !== undefined ? String(badge_text).trim() : existing.badge_text,
-        is_active !== undefined ? (is_active ? 1 : 0) : existing.is_active,
-        id
-      ]
-    );
-    const updated = await queryOne('SELECT * FROM ghostchat_ads WHERE id = ?', [id]);
-    res.json({ ad: updated });
-  } catch (err) {
-    res.status(500).json({ error: 'Failed to update chat ad.' });
-  }
-});
-
-router.delete('/ads/:id', requireAuth, requireAdmin, async (req, res) => {
-  try {
-    const id = Number(req.params.id);
-    await runSql('DELETE FROM ghostchat_ads WHERE id = ?', [id]);
-    res.json({ deleted: true, id });
-  } catch (err) {
-    res.status(500).json({ error: 'Failed to delete chat ad.' });
   }
 });
 
