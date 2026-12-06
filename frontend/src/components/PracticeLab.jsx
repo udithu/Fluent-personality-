@@ -571,59 +571,61 @@ export default function PracticeLab({
       style={standalone ? { minHeight: '100dvh', padding: '22px 0 48px' } : undefined}
     >
       <div className="container">
-        {standalone && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 18, flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
-              onClick={() => (onBack ? onBack() : window.history.back())}
-              aria-label="Go back"
-            >
-              <ArrowLeft size={16} /> Back
-            </button>
-            <div className={`streak-pill ${streak.practicedToday ? 'active' : ''}`} title="Practice daily to grow your English fluency streak">
-              <Flame size={16} />
-              <span>
-                {streak.count > 0
-                  ? `${streak.count}-Day Streak${streak.practicedToday ? ' · Active Today' : ''}`
-                  : 'Start Your Daily Streak'}
-              </span>
+        <div className="pl-studio-shell animate-fade-up">
+          {/* Royal Navy & Gold Studio Header + Tab Bar */}
+          <div className="pl-hero-banner">
+            <div className="pl-top-row">
+              {standalone ? (
+                <button
+                  type="button"
+                  className="pl-back-btn"
+                  onClick={() => (onBack ? onBack() : window.history.back())}
+                  aria-label="Go back"
+                >
+                  <ArrowLeft size={16} /> Back
+                </button>
+              ) : (
+                <span className="pl-eyebrow-pill">
+                  <Flame size={13} /> Daily Skill Gym
+                </span>
+              )}
+
+              <div className={`pl-streak-badge ${streak.practicedToday ? 'active' : ''}`} title="Practice daily to grow your English fluency streak">
+                <Flame size={15} />
+                <span>
+                  {streak.count > 0
+                    ? `${streak.count}-Day Streak${streak.practicedToday ? ' · Active Today' : ''}`
+                    : 'Start Your Daily Streak'}
+                </span>
+              </div>
+            </div>
+
+            <div className="pl-title-wrap">
+              {standalone && (
+                <div className="pl-eyebrow-pill" style={{ marginBottom: 8 }}>
+                  <Flame size={13} /> Daily Skill Gym
+                </div>
+              )}
+              <HeadingTag className="pl-title">{copy.labTitle}</HeadingTag>
+              <p className="pl-desc">{copy.labDesc}</p>
+            </div>
+
+            <div className="pl-tabs-bar" role="tablist">
+              <button type="button" className={`pl-tab-btn ${tab === 'speaking' ? 'active' : ''}`} onClick={() => setTab('speaking')}>
+                <Mic size={16} /> <span>{copy.labTabSpeaking || 'Speaking Practice'}</span>
+              </button>
+              <button type="button" className={`pl-tab-btn ${tab === 'writing' ? 'active' : ''}`} onClick={() => setTab('writing')}>
+                <PenTool size={16} /> <span>{copy.labTabWriting || 'Writing Studio'}</span>
+              </button>
+              <button type="button" className={`pl-tab-btn ${tab === 'vocab' ? 'active' : ''}`} onClick={() => setTab('vocab')}>
+                <BookMarked size={16} /> <span>{copy.labTabVocab || 'Vocabulary Flip Cards'}</span>
+              </button>
             </div>
           </div>
-        )}
 
-        <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 14 }}>
-          <div>
-            <div className="section-eyebrow">Daily Skill Gym</div>
-            <HeadingTag className="section-title">{copy.labTitle}</HeadingTag>
-            <p className="section-desc">{copy.labDesc}</p>
-          </div>
-          {!standalone && (
-            <div className={`streak-pill ${streak.practicedToday ? 'active' : ''}`} title="Practice daily to grow your English fluency streak">
-              <Flame size={16} />
-              <span>
-                {streak.count > 0
-                  ? `${streak.count}-Day Streak${streak.practicedToday ? ' · Active Today' : ''}`
-                  : 'Start Your Daily Streak'}
-              </span>
-            </div>
-          )}
-        </div>
-
-        <div className="tabs-bar" role="tablist">
-          <button type="button" className={`tab-btn ${tab === 'speaking' ? 'active' : ''}`} onClick={() => setTab('speaking')}>
-            <Mic size={17} /> {copy.labTabSpeaking || 'Speaking Practice'}
-          </button>
-          <button type="button" className={`tab-btn ${tab === 'writing' ? 'active' : ''}`} onClick={() => setTab('writing')}>
-            <PenTool size={17} /> {copy.labTabWriting || 'Writing Studio'}
-          </button>
-          <button type="button" className={`tab-btn ${tab === 'vocab' ? 'active' : ''}`} onClick={() => setTab('vocab')}>
-            <BookMarked size={17} /> {copy.labTabVocab || 'Vocabulary Flip Cards'}
-          </button>
-        </div>
-
+          <div className="pl-stage-body">
         {tab === 'speaking' && (
-          <div className="card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 28 }}>
+          <div className="card pl-inner-card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 28 }}>
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
                 <span className="badge badge-amber">{copy.labDrillBadge || '60-Second Fluency Drill'}</span>
@@ -635,10 +637,10 @@ export default function PracticeLab({
                   <RefreshCw size={14} /> {copy.labNewTopic || 'New Topic'}
                 </button>
               </div>
-              <h3 style={{ margin: '0 0 14px', fontSize: '1.35rem' }}>{currentPromptText}</h3>
+              <h3 style={{ margin: '0 0 14px', fontSize: '1.3rem', lineHeight: 1.35 }}>{currentPromptText}</h3>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginBottom: 18, padding: 16, borderRadius: 12, background: 'var(--cream)', border: '1px solid var(--border)' }}>
-                <div style={{ fontSize: '2.1rem', fontWeight: 800, color: secondsLeft <= 10 ? 'var(--rose)' : 'var(--navy)', minWidth: 92, flexShrink: 0 }}>
+              <div className="pl-timer-console">
+                <div className={`pl-timer-digits ${secondsLeft <= 10 ? 'is-urgent' : ''}`}>
                   00:{String(secondsLeft).padStart(2, '0')}
                 </div>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', flex: '1 1 180px' }}>
@@ -952,6 +954,8 @@ export default function PracticeLab({
             )}
           </div>
         )}
+          </div>
+        </div>
       </div>
     </section>
   );

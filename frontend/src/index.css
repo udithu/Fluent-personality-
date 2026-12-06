@@ -3214,3 +3214,204 @@ a,
     justify-content: center;
   }
 }
+
+/* Daily Skill Gym (PracticeLab) — Royal Navy & Gold Studio Theme */
+.pl-studio-shell {
+  border-radius: 22px;
+  overflow: hidden;
+  background: var(--white);
+  border: 1px solid rgba(11, 37, 69, 0.14);
+  box-shadow: 0 18px 42px rgba(11, 37, 69, 0.1);
+}
+
+[data-theme="dark"] .pl-studio-shell {
+  background: #0B192C;
+  border-color: rgba(245, 158, 11, 0.28);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.42);
+}
+
+.pl-hero-banner {
+  padding: 26px 26px 22px;
+  background: radial-gradient(circle at top right, rgba(245, 158, 11, 0.2), transparent 52%),
+    linear-gradient(135deg, #07172E 0%, #0B2545 58%, #13315C 100%);
+  border-bottom: 2px solid rgba(245, 158, 11, 0.45);
+}
+
+.pl-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.pl-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #FFFFFF;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.pl-back-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: #F59E0B;
+}
+
+.pl-eyebrow-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.48);
+  color: #FDE68A;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pl-streak-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(253, 230, 138, 0.36);
+  color: #FDE68A;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.pl-streak-badge.active {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.28) 0%, rgba(234, 88, 12, 0.28) 100%);
+  border-color: #F59E0B;
+  color: #FEF08A;
+}
+
+.pl-title-wrap {
+  margin-bottom: 18px;
+}
+
+.pl-title {
+  margin: 0 0 6px;
+  font-size: clamp(1.45rem, 2.8vw, 2.05rem);
+  color: #FFFFFF;
+  line-height: 1.2;
+}
+
+.pl-desc {
+  margin: 0;
+  font-size: 0.94rem;
+  color: #CBD5E1;
+  max-width: 680px;
+}
+
+.pl-tabs-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pl-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #E2E8F0;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.pl-tab-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #FFFFFF;
+}
+
+.pl-tab-btn.active {
+  background: linear-gradient(135deg, #FDE68A 0%, #F59E0B 100%);
+  border-color: #FEF08A;
+  color: #07172E;
+  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.35);
+}
+
+.pl-stage-body {
+  padding: 22px 24px 26px;
+  background: var(--cream);
+}
+
+[data-theme="dark"] .pl-stage-body {
+  background: #0B192C;
+}
+
+.pl-inner-card {
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 22px rgba(11, 37, 69, 0.06);
+}
+
+.pl-timer-console {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #07172E 0%, #0B2545 100%);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  box-shadow: 0 8px 20px rgba(11, 37, 69, 0.18);
+}
+
+.pl-timer-digits {
+  font-size: 2.05rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #FDE68A;
+  min-width: 96px;
+  flex-shrink: 0;
+  letter-spacing: 0.02em;
+}
+
+.pl-timer-digits.is-urgent {
+  color: #FB7185;
+}
+
+@media (max-width: 640px) {
+  .pl-hero-banner {
+    padding: 18px 16px 18px;
+  }
+  .pl-stage-body {
+    padding: 14px;
+  }
+  .pl-tab-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 9px 12px;
+    font-size: 0.82rem;
+  }
+  .pl-timer-console {
+    padding: 12px 14px;
+  }
+  .pl-timer-digits {
+    font-size: 1.75rem;
+    min-width: 82px;
+  }
+}
