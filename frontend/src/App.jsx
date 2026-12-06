@@ -26,6 +26,7 @@ const GhostChatRoom = lazy(() => import('./components/GhostChatRoom'));
 const SpeakingMaterialPage = lazy(() => import('./components/SpeakingMaterialPage'));
 const ChallengesLeaderboardPage = lazy(() => import('./components/ChallengesLeaderboardPage'));
 const ReviewsPage = lazy(() => import('./components/ReviewsPage'));
+const SpeakingPartnerPage = lazy(() => import('./components/SpeakingPartnerPage'));
 const AnonymousComplaintPage = lazy(() => import('./components/AnonymousComplaintPage'));
 const AboutPage = lazy(() => import('./components/StaticPages').then((m) => ({ default: m.AboutPage })));
 const PrivacyPolicyPage = lazy(() => import('./components/StaticPages').then((m) => ({ default: m.PrivacyPolicyPage })));
@@ -50,6 +51,7 @@ const VALID_ROUTES = [
   '/chat',
   '/challenges-leaderboard',
   '/reviews',
+  '/speaking-partner',
   '/contact',
   '/complaint',
   '/about',
@@ -62,6 +64,7 @@ const VALID_ROUTES = [
 const ROUTE_ALIASES = {
   '/practice-lab': '/practice',
   '/challenges': '/challenges-leaderboard',
+  '/ai-speaking-partner': '/speaking-partner',
   '/anonymous-complaint': '/complaint'
 };
 
@@ -438,6 +441,16 @@ export default function App() {
             reviews={reviews}
             stats={reviewsStats}
             courses={courses}
+            onNavigate={handleNavigate}
+            onShowToast={showToast}
+          />
+        );
+      case '/speaking-partner':
+        return (
+          <SpeakingPartnerPage
+            copy={copy}
+            user={user}
+            onRequireAuth={() => setAuthOpen(true)}
             onNavigate={handleNavigate}
             onShowToast={showToast}
           />

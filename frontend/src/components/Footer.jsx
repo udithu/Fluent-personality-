@@ -39,6 +39,7 @@ export default function Footer({ copy = {}, settings, onNavigate }) {
             <h4 style={{ color: '#fff', marginTop: 0, marginBottom: 12 }}>{copy.footerTools || 'Interactive Tools'}</h4>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: '0.88rem' }}>
               <a href="/practice" style={{ color: '#CBD5E1', textDecoration: 'none' }} onClick={(e) => { e.preventDefault(); onNavigate('/practice'); }}>{copy.footerPracticeLab || 'Speaking Practice Lab'}</a>
+              <a href="/speaking-partner" style={{ color: '#FCD34D', fontWeight: 700, textDecoration: 'none' }} onClick={(e) => { e.preventDefault(); onNavigate('/speaking-partner'); }}>{copy.footerSpeakingPartner || 'AI English Speaking Partner'}</a>
               <a href="/speaking-material" style={{ color: '#CBD5E1', textDecoration: 'none' }} onClick={(e) => { e.preventDefault(); onNavigate('/speaking-material'); }}>{copy.footerSpeakingMaterial || 'English Speaking Material'}</a>
               <a href="/chat" style={{ color: '#CBD5E1', textDecoration: 'none' }} onClick={(e) => { e.preventDefault(); onNavigate('/chat'); }}>{copy.footerChat || 'English Live Chat Room'}</a>
               <a href="/quiz" style={{ color: '#CBD5E1', textDecoration: 'none' }} onClick={(e) => { e.preventDefault(); onNavigate('/quiz'); }}>{copy.footerQuiz || '2-Min Fluency Quiz'}</a>

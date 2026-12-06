@@ -272,7 +272,12 @@ export const COPY = {
     durationLabel: 'Duration',
     participantsLabel: 'Participants',
     daysCompletedLabel: 'Days Completed',
-    backToHomeLabel: 'Back to Home'
+    backToHomeLabel: 'Back to Home',
+    navSpeakingPartner: 'AI Partner',
+    footerSpeakingPartner: 'AI English Speaking Partner',
+    spEyebrow: 'AI Spoken English Coach',
+    spTitle: 'AI English Speaking Partner',
+    spDesc: 'Practice real English conversations with instant "Say It Like This" corrections, voice output, and exportable study notes.'
   },
   hi: {
     tagline: 'Behtar Sochein, Behtar Bolein, Behtar Banein.',
@@ -547,6 +552,11 @@ export const COPY = {
     durationLabel: 'Duration',
     participantsLabel: 'Participants',
     daysCompletedLabel: 'Din Poore Hue',
-    backToHomeLabel: 'Home Par Wapas Jayein'
+    backToHomeLabel: 'Home Par Wapas Jayein',
+    navSpeakingPartner: 'AI Partner',
+    footerSpeakingPartner: 'AI English Speaking Partner',
+    spEyebrow: 'AI Spoken English Coach',
+    spTitle: 'AI English Speaking Partner',
+    spDesc: 'Instant "Say It Like This" corrections, voice output aur exportable practice notes ke saath real English conversation practice karein.'
   }
 };

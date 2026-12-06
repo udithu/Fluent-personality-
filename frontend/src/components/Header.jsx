@@ -23,6 +23,7 @@ export default function Header({
     { path: '/', label: copy.navHome },
     { path: '/courses', label: copy.navCourses },
     { path: '/practice', label: copy.navLab },
+    { path: '/speaking-partner', label: copy.navSpeakingPartner || 'AI Partner' },
     { path: '/speaking-material', label: copy.navSpeakingMaterial || 'Speaking Material' },
     { path: '/chat', label: copy.navChat || 'Live Chat' },
     { path: '/quiz', label: copy.navQuiz },

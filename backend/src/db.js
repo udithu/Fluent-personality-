@@ -391,6 +391,59 @@ export async function initDb() {
       participant_id INT NULL,
       sort_order INT NOT NULL DEFAULT 0,
       created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+    `CREATE TABLE IF NOT EXISTS wallet_transactions (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      user_id INT NOT NULL,
+      type VARCHAR(16) NOT NULL,
+      amount DECIMAL(10,2) NOT NULL,
+      balance_after DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+      source VARCHAR(64) NOT NULL DEFAULT 'recharge',
+      description VARCHAR(255) DEFAULT '',
+      reference_id VARCHAR(128) DEFAULT '',
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_wallet_tx_user (user_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+    `CREATE TABLE IF NOT EXISTS speaking_partner_settings (
+      id INT PRIMARY KEY DEFAULT 1,
+      is_free_enabled TINYINT(1) NOT NULL DEFAULT 0,
+      free_trial_limit INT NOT NULL DEFAULT 5,
+      pricing_mode VARCHAR(32) NOT NULL DEFAULT 'session_pass',
+      session_price DECIMAL(10,2) NOT NULL DEFAULT 19.00,
+      session_duration_mins INT NOT NULL DEFAULT 30,
+      pack_messages INT NOT NULL DEFAULT 25,
+      ai_provider VARCHAR(32) NOT NULL DEFAULT 'gemini',
+      ai_model VARCHAR(128) NOT NULL DEFAULT 'gemini-2.0-flash',
+      ai_api_key TEXT,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+    `CREATE TABLE IF NOT EXISTS speaking_partner_usage (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      user_id INT NOT NULL UNIQUE,
+      free_messages_used INT NOT NULL DEFAULT 0,
+      paid_messages_remaining INT NOT NULL DEFAULT 0,
+      active_pass_expires_at DATETIME NULL,
+      total_sessions INT NOT NULL DEFAULT 0,
+      total_messages INT NOT NULL DEFAULT 0,
+      last_active_at DATETIME NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+    `CREATE TABLE IF NOT EXISTS speaking_partner_logs (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      user_id INT NOT NULL,
+      category VARCHAR(64) NOT NULL DEFAULT 'Daily Routine',
+      style_mode VARCHAR(32) NOT NULL DEFAULT 'standard',
+      user_text TEXT NOT NULL,
+      has_error TINYINT(1) NOT NULL DEFAULT 0,
+      corrected_text TEXT,
+      correction_reason TEXT,
+      ai_reply TEXT NOT NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_sp_logs_user (user_id),
+      INDEX idx_sp_logs_created (created_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
   ];
 
@@ -421,7 +474,8 @@ export async function initDb() {
     ['challenge_30day_finishers', 'challenge_id', 'INT NULL'],
     ['blogs', 'title_hi', "VARCHAR(255) DEFAULT ''"],
     ['blogs', 'excerpt_hi', 'TEXT'],
-    ['blogs', 'content_hi', 'LONGTEXT']
+    ['blogs', 'content_hi', 'LONGTEXT'],
+    ['users', 'wallet_balance', 'DECIMAL(10,2) NOT NULL DEFAULT 0.00']
   ];
 
   for (const [tableName, colName, colDef] of columnMigrations) {

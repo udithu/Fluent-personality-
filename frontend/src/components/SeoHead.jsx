@@ -251,6 +251,14 @@ export const ROUTE_SEO = {
     ogType: 'website',
     robots: 'index,follow'
   },
+  '/speaking-partner': {
+    title: 'AI English Speaking Partner — Live Fluency Coach | Fluent Personality',
+    description:
+      'Practice spoken English anytime with our AI Speaking Partner featuring instant Say It Like This corrections, Standard & Casual accent modes, and voice feedback.',
+    canonicalPath: '/speaking-partner',
+    ogType: 'website',
+    robots: 'index,follow'
+  },
   '/about': {
     title: 'About Fluent Personality — Our Mission & Teaching Philosophy',
     description:

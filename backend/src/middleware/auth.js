@@ -20,7 +20,7 @@ export async function requireAuth(req, res, next) {
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
     const user = await queryOne(
-      'SELECT id, name, email, phone, role, streak_days, streak_freezes, last_active_date, created_at FROM users WHERE id = ?',
+      'SELECT id, name, email, phone, role, streak_days, streak_freezes, last_active_date, wallet_balance, created_at FROM users WHERE id = ?',
       [decoded.id]
     );
     if (!user) {
@@ -43,7 +43,7 @@ export async function optionalAuth(req, res, next) {
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
     const user = await queryOne(
-      'SELECT id, name, email, phone, role, streak_days, streak_freezes, last_active_date FROM users WHERE id = ?',
+      'SELECT id, name, email, phone, role, streak_days, streak_freezes, last_active_date, wallet_balance FROM users WHERE id = ?',
       [decoded.id]
     );
     req.user = user || null;

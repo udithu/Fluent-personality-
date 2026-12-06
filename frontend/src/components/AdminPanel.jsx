@@ -35,6 +35,7 @@ import { api } from '../api';
 import AdminExtraTabs from './AdminExtraTabs';
 import AdminChallengesTab from './AdminChallengesTab';
 import AdminReviewsTab from './AdminReviewsTab';
+import AdminSpeakingPartnerTab from './AdminSpeakingPartnerTab';
 import AdminNewFeatureTabs, { InquiryForwardSettingsBox } from './AdminNewFeatureTabs';
 
 function readFileAsDataUrl(file, cb) {
@@ -864,6 +865,9 @@ export default function AdminPanel({
           </button>
           <button type="button" className={`tab-btn ${tab === 'reviews' ? 'active' : ''}`} onClick={() => setTab('reviews')}>
             <Star size={15} /> Reviews
+          </button>
+          <button type="button" className={`tab-btn ${tab === 'speaking_partner' ? 'active' : ''}`} onClick={() => setTab('speaking_partner')}>
+            <Mic size={15} /> AI Speaking Partner
           </button>
           <button type="button" className={`tab-btn ${tab === 'topics' ? 'active' : ''}`} onClick={() => setTab('topics')}>
             <Mic size={15} /> Fluency Topics
@@ -2155,6 +2159,9 @@ export default function AdminPanel({
 
         {/* REVIEWS MANAGEMENT */}
         {tab === 'reviews' && <AdminReviewsTab notify={notify} onRefreshAll={onRefreshAll} />}
+
+        {/* AI SPEAKING PARTNER SETTINGS & ANALYTICS */}
+        {tab === 'speaking_partner' && <AdminSpeakingPartnerTab notify={notify} onRefreshAll={onRefreshAll} />}
 
         <AdminExtraTabs tab={tab} onRefreshAll={onRefreshAll} notify={notify} />
         {tab === 'challenges' && <AdminChallengesTab onRefreshAll={onRefreshAll} notify={notify} />}
