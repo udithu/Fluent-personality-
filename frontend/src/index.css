@@ -4386,15 +4386,17 @@ a,
   color: #FCD34D;
 }
 
-/* Smooth GPU-Friendly Offscreen Rendering for Heavy Home Sections */
-#mentors,
-#showcase,
-#reviews-preview,
-#blog,
-#quiz,
-#contact {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 540px;
+/* Smooth GPU-Friendly Rendering (Desktop only — avoid mobile scroll-height jumps) */
+@media (min-width: 769px) {
+  #mentors,
+  #showcase,
+  #reviews-preview,
+  #blog,
+  #quiz,
+  #contact {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 540px;
+  }
 }
 
 /* Crisp Card & Button Micro-Motion */
@@ -4416,24 +4418,62 @@ a,
 .filter-pills {
   scrollbar-width: thin;
   scrollbar-color: rgba(245, 158, 11, 0.4) transparent;
+  -webkit-overflow-scrolling: touch;
 }
 
-/* 60fps Mobile Smoothness: Disable Heavy Blur & Sticky Hover Lift on Touch */
+/* 60fps / 120fps Native Mobile Touch Smoothness */
 @media (max-width: 768px) {
-  .section {
-    padding: 38px 0;
+  html {
+    scroll-behavior: auto;
+    -webkit-overflow-scrolling: touch;
   }
 
+  body {
+    overscroll-behavior-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .section {
+    padding: 36px 0;
+  }
+
+  /* Eliminate GPU-heavy blur & continuous box-shadow/filter repaints during thumb scroll */
   .vs-featured-pill,
   .pg-tag-pill,
   .bj-time-pill,
-  .cl-podium-card {
+  .cl-podium-card,
+  .site-header {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }
 
+  .fp-champ-ring-gold {
+    animation: none !important;
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35), 0 4px 10px rgba(11, 37, 69, 0.22) !important;
+  }
+
+  .fp-champ-laurel {
+    filter: none !important;
+  }
+
+  .floating-whatsapp-pulse {
+    animation: none !important;
+    display: none;
+  }
+
+  .cl-arena,
+  .vs-theater-wrap,
+  .cc-card,
+  .bj-card,
+  .mf-card,
+  .rv-card,
+  .pg-tile {
+    box-shadow: 0 6px 16px rgba(11, 37, 69, 0.14) !important;
+    transition: none;
+  }
+
   .cl-podium-card {
-    background: rgba(15, 30, 51, 0.88);
+    background: rgba(15, 30, 51, 0.9);
   }
 }
 
